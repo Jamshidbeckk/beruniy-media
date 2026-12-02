@@ -1,4 +1,4 @@
-"""Beruniy FC player card generator (virtual ratings, in-story only)."""
+"""Beruniy FC player card generator."""
 import hashlib
 import io
 import os
@@ -179,9 +179,9 @@ def render(name, pos, num=None, photo=None):
         cy = 840 + (i // 2) * 120
         d.text((cx - 90, cy), str(v), font=fv, fill=GOLD)
         d.text((cx + 20, cy + 30), lab, font=fl, fill=(230, 236, 250))
-    foot = font(30, 700)
-    s = 'BERUNIY FC · virtual reyting (serial o‘yini)'
-    d.text((W / 2 - d.textlength(s, font=foot) / 2, 1205), s, font=foot, fill=(200, 210, 235))
+    foot = font(40, 900)
+    s = 'BERUNIY.FCC'
+    d.text((W / 2 - d.textlength(s, font=foot) / 2, 1195), s, font=foot, fill=GOLD)
     out = io.BytesIO()
     im.convert('RGB').save(out, 'JPEG', quality=92)
     return out.getvalue()

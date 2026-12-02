@@ -121,8 +121,7 @@ def make_card(chat, uid, p, photo=None):
                                    'made': dt.datetime.utcnow().isoformat()})
     tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat,
        caption=f'🃏 <b>{name.upper()}</b> — {pos}{f" · #{num}" if num is not None else ""}\n'
-               'Reyting virtual (Beruniy FC serial o‘yini).\n\n'
-               'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc',
+                              'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc',
        parse_mode='HTML', reply_markup=KB)
     STATE.pop(uid, None)
 

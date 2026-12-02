@@ -12,4 +12,4 @@
 | `DATABASE_URL` | ixtiyoriy: Postgres; bo‘lmasa SQLite |
 
 Admin buyruqlari: `/admin`, `/ovoz_yangi Savol | A | B`, `/natija`, `/ovoz_yop`, `/stat`, `/xabar matn`.
-Kartalardagi reytinglar virtual — serial o‘yini uchun.
+
