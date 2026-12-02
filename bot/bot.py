@@ -1,0 +1,334 @@
+"""Beruniy FC Telegram bot: player cards, votes, series episodes, admin video upload.
+
+Env:
+  BOT_TOKEN        token from @BotFather (required, set it in the host's dashboard, never in git)
+  ADMIN_IDS        comma-separated Telegram user ids allowed to use admin commands
+  DATABASE_URL     optional Postgres URL (otherwise SQLite file)
+  GITHUB_TOKEN     optional, fine-grained token with Contents read/write on GITHUB_REPO (for video upload)
+  GITHUB_REPO      default Jamshidbeckk/beruniy-media
+  RENDER_EXTERNAL_URL / PUBLIC_URL  public base URL -> webhook mode; absent -> long polling
+"""
+import base64
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import threading
+import time
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import requests
+
+import card
+import store
+
+TOKEN = os.environ.get('BOT_TOKEN', '')
+API = f'https://api.telegram.org/bot{TOKEN}'
+FILE_API = f'https://api.telegram.org/file/bot{TOKEN}'
+ADMINS = {int(x) for x in re.findall(r'\d+', os.environ.get('ADMIN_IDS', ''))}
+GH_TOKEN = os.environ.get('GITHUB_TOKEN', '')
+GH_REPO = os.environ.get('GITHUB_REPO', 'Jamshidbeckk/beruniy-media')
+BASE = os.environ.get('PUBLIC_URL') or os.environ.get('RENDER_EXTERNAL_URL') or ''
+SECRET = hashlib.sha256(('wh' + TOKEN).encode()).hexdigest()[:32]
+IG = 'https://www.instagram.com/beruniy.fcc/'
+EPS = os.path.join(os.path.dirname(__file__), 'episodes.json')
+
+B_CARD, B_VOTE, B_EPS, B_IG = '🃏 Kartam', '🗳 Ovoz berish', '🎬 Serial qismlari', '📲 Instagram'
+KB = {'keyboard': [[{'text': B_CARD}, {'text': B_VOTE}], [{'text': B_EPS}, {'text': B_IG}]], 'resize_keyboard': True}
+STATE = {}
+
+
+def tg(method, files=None, **data):
+    for k, v in list(data.items()):
+        if isinstance(v, (dict, list)):
+            data[k] = json.dumps(v, ensure_ascii=False)
+    r = requests.post(f'{API}/{method}', data=data, files=files, timeout=120)
+    j = r.json()
+    if not j.get('ok'):
+        print('TG ERR', method, j)
+    return j.get('result')
+
+
+def send(chat, text, **kw):
+    return tg('sendMessage', chat_id=chat, text=text, parse_mode='HTML', disable_web_page_preview=True, **kw)
+
+
+def episodes():
+    try:
+        eps = json.load(open(EPS, encoding='utf-8'))
+    except Exception:
+        return []
+    now = dt.datetime.utcnow().isoformat()
+    return [e for e in eps if e.get('release', '') <= now]
+
+
+def is_admin(uid):
+    return uid in ADMINS
+
+
+# ---------- features
+def start(msg):
+    u = msg['from']
+    store.upsert('users', ['id'], {'id': u['id'], 'name': u.get('first_name', ''), 'username': u.get('username', ''),
+                                   'joined': dt.datetime.utcnow().isoformat()})
+    send(msg['chat']['id'],
+         f"Assalomu alaykum, <b>{u.get('first_name', '')}</b>! ⚽\n\n"
+         "Bu — <b>BERUNIY FC</b> rasmiy boti.\n\n"
+         f"{B_CARD} — ismingiz bilan futbolchi kartasi\n"
+         f"{B_VOTE} — serial qahramoni haqida ovoz bering\n"
+         f"{B_EPS} — «Noldan yulduzgacha» qismlari\n"
+         f"{B_IG} — Instagram sahifamiz", reply_markup=KB)
+
+
+def ask_card(chat, uid):
+    STATE[uid] = 'card'
+    send(chat, "Ismingiz, pozitsiyangiz va raqamingizni yozing.\n\nMasalan: <code>Asror, LW, 7</code>\n"
+               "Pozitsiyalar: GK, CB, LB, RB, CM, CAM, LW, RW, ST yoki o‘zbekcha (darvozabon, himoyachi, hujumchi, qanot…)")
+
+
+def make_card(chat, uid, text):
+    p = card.parse(text)
+    if not p:
+        return send(chat, 'Ismingizni yozing, masalan: <code>Asror, LW, 7</code>')
+    name, pos, num = p
+    img = card.render(name, pos, num)
+    store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num,
+                                   'made': dt.datetime.utcnow().isoformat()})
+    tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat,
+       caption=f'🃏 <b>{name.upper()}</b> — {pos}{f" · #{num}" if num is not None else ""}\n'
+               'Reyting virtual (Beruniy FC serial o‘yini).\n\n'
+               'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc',
+       parse_mode='HTML', reply_markup=KB)
+    STATE.pop(uid, None)
+
+
+def poll_markup(p, counts):
+    return {'inline_keyboard': [[{'text': f'{o}  ·  {counts.get(i, 0)}', 'callback_data': f'v:{p["id"]}:{i}'}]
+                                for i, o in enumerate(p['opts'])]}
+
+
+def counts_of(pid):
+    rows = store.q('SELECT opt, COUNT(*) FROM votes WHERE poll=? GROUP BY opt', (pid,), True)
+    return {int(o): int(n) for o, n in rows}
+
+
+def show_vote(chat):
+    p = store.kv_get('poll')
+    if not p:
+        return send(chat, 'Hozir ochiq ovoz berish yo‘q. Yangi qism chiqishi bilan e’lon qilamiz! ⚽')
+    send(chat, f'🗳 <b>{p["q"]}</b>\n\nVariantni tanlang (ovozni o‘zgartirsa bo‘ladi):',
+         reply_markup=poll_markup(p, counts_of(p['id'])))
+
+
+def on_vote(cq, pid, opt):
+    p = store.kv_get('poll')
+    if not p or p['id'] != pid:
+        return tg('answerCallbackQuery', callback_query_id=cq['id'], text='Bu ovoz berish yopilgan.')
+    store.upsert('votes', ['poll', 'uid'], {'poll': pid, 'uid': cq['from']['id'], 'opt': opt})
+    tg('answerCallbackQuery', callback_query_id=cq['id'], text=f'✅ Ovozingiz: {p["opts"][opt]}')
+    m = cq.get('message')
+    if m:
+        tg('editMessageReplyMarkup', chat_id=m['chat']['id'], message_id=m['message_id'],
+           reply_markup=poll_markup(p, counts_of(pid)))
+
+
+def show_eps(chat):
+    eps = episodes()
+    if not eps:
+        return send(chat, 'Qismlar tez orada qo‘shiladi.')
+    kb = {'inline_keyboard': [[{'text': f'▶ {e["n"]}-qism · {e["title"]}', 'callback_data': f'e:{e["n"]}'}] for e in eps]}
+    send(chat, '🎬 <b>«Noldan yulduzgacha»</b> — qismni tanlang:', reply_markup=kb)
+
+
+def send_ep(chat, n):
+    e = next((e for e in episodes() if str(e['n']) == str(n)), None)
+    if not e:
+        return send(chat, 'Qism topilmadi.')
+    cap = f'🎬 <b>{e["n"]}-qism · {e["title"]}</b>\n{e.get("text", "")}\n\nInstagram: {e.get("instagram") or IG}'
+    cache = store.kv_get(f'fid:{e["video"]}')
+    if cache:
+        return tg('sendVideo', chat_id=chat, video=cache, caption=cap, parse_mode='HTML', supports_streaming=True)
+    tg('sendChatAction', chat_id=chat, action='upload_video')
+    data = requests.get(e['video'], timeout=120).content
+    r = tg('sendVideo', files={'video': (f'qism{e["n"]}.mp4', data, 'video/mp4')}, chat_id=chat, caption=cap,
+           parse_mode='HTML', supports_streaming=True, width=1080, height=1920)
+    if r and r.get('video'):
+        store.kv_set(f'fid:{e["video"]}', r['video']['file_id'])
+
+
+# ---------- admin
+def gh_put(path, data, message):
+    url = f'https://api.github.com/repos/{GH_REPO}/contents/{path}'
+    h = {'Authorization': f'Bearer {GH_TOKEN}', 'Accept': 'application/vnd.github+json'}
+    ex = requests.get(url, headers=h, timeout=30)
+    body = {'message': message, 'content': base64.b64encode(data).decode()}
+    if ex.status_code == 200:
+        body['sha'] = ex.json()['sha']
+    r = requests.put(url, headers=h, json=body, timeout=300)
+    r.raise_for_status()
+    return f'https://raw.githubusercontent.com/{GH_REPO}/main/{path}'
+
+
+def admin_upload(chat, m):
+    f = m.get('video') or m.get('document') or (m.get('photo') or [None])[-1]
+    if not GH_TOKEN:
+        return send(chat, 'GITHUB_TOKEN sozlanmagan — yuklash o‘chiq.')
+    if f.get('file_size', 0) > 20 * 1024 * 1024:
+        return send(chat, '⚠️ Telegram botlarga 20 MB dan katta faylni yuklab olishga ruxsat bermaydi.\n'
+                          'Kattaroq videoni Claude orqali yuklang yoki 20 MB gacha siqing.')
+    send(chat, '⏳ Yuklanmoqda…')
+    fp = tg('getFile', file_id=f['file_id'])['file_path']
+    data = requests.get(f'{FILE_API}/{fp}', timeout=300).content
+    ext = os.path.splitext(fp)[1] or ('.mp4' if m.get('video') else '.bin')
+    name = (m.get('document') or {}).get('file_name') or f'video{ext}'
+    name = re.sub(r'[^A-Za-z0-9._-]+', '_', name)
+    path = f'media/{dt.datetime.utcnow():%Y%m%d_%H%M%S}_{name}'
+    url = gh_put(path, data, f'bot upload {name}')
+    send(chat, f'✅ Yuklandi ({len(data) / 1e6:.1f} MB):\n<code>{url}</code>\n\nShu havolani Metricool/Buffer’ga bering.')
+
+
+def admin_cmd(chat, uid, text):
+    if text.startswith('/ovoz_yangi'):
+        parts = [x.strip() for x in text[len('/ovoz_yangi'):].split('|') if x.strip()]
+        if len(parts) < 3:
+            return send(chat, 'Format: <code>/ovoz_yangi Savol | Variant 1 | Variant 2 | …</code>')
+        p = {'id': hashlib.md5(text.encode()).hexdigest()[:8], 'q': parts[0], 'opts': parts[1:10]}
+        store.kv_set('poll', p)
+        send(chat, '✅ Yangi ovoz berish ochildi.')
+        return show_vote(chat)
+    if text.startswith('/ovoz_yop'):
+        store.kv_set('poll', None)
+        return send(chat, 'Ovoz berish yopildi.')
+    if text.startswith('/natija'):
+        p = store.kv_get('poll')
+        if not p:
+            return send(chat, 'Ochiq ovoz berish yo‘q.')
+        c = counts_of(p['id'])
+        lines = sorted(((c.get(i, 0), o) for i, o in enumerate(p['opts'])), reverse=True)
+        return send(chat, f'📊 <b>{p["q"]}</b>\n\n' + '\n'.join(f'{n} — {o}' for n, o in lines))
+    if text.startswith('/stat'):
+        u = store.q('SELECT COUNT(*) FROM users', (), True)[0][0]
+        k = store.q('SELECT COUNT(*) FROM cards', (), True)[0][0]
+        return send(chat, f'👥 Foydalanuvchilar: {u}\n🃏 Kartalar: {k}')
+    if text.startswith('/xabar'):
+        body = text[len('/xabar'):].strip()
+        if not body:
+            return send(chat, 'Format: <code>/xabar matn</code> — hamma obunachilarga yuboriladi.')
+        ids = [r[0] for r in store.q('SELECT id FROM users', (), True)]
+        ok = 0
+        for i in ids:
+            if send(i, body):
+                ok += 1
+            time.sleep(0.05)
+        return send(chat, f'Yuborildi: {ok}/{len(ids)}')
+    return False
+
+
+ADMIN_HELP = ('Admin buyruqlari:\n/ovoz_yangi Savol | A | B — ovoz berish ochish\n/natija — natijalar\n'
+              '/ovoz_yop — yopish\n/stat — statistika\n/xabar matn — hammaga xabar\n'
+              'Video yoki fayl yuborsangiz — GitHub’ga yuklab, havola beraman (20 MB gacha).')
+
+
+def handle(u):
+    try:
+        if 'callback_query' in u:
+            cq = u['callback_query']
+            d = cq.get('data', '')
+            if d.startswith('v:'):
+                _, pid, opt = d.split(':')
+                return on_vote(cq, pid, int(opt))
+            if d.startswith('e:'):
+                tg('answerCallbackQuery', callback_query_id=cq['id'])
+                return send_ep(cq['message']['chat']['id'], d[2:])
+            return
+        m = u.get('message')
+        if not m:
+            return
+        chat, uid = m['chat']['id'], m['from']['id']
+        text = (m.get('text') or '').strip()
+        if text.startswith('/start'):
+            return start(m)
+        if text.startswith('/id'):
+            return send(chat, f'Sizning ID: <code>{uid}</code>')
+        if is_admin(uid):
+            if text.startswith('/admin'):
+                return send(chat, ADMIN_HELP)
+            if m.get('video') or m.get('document'):
+                return admin_upload(chat, m)
+            if text.startswith('/') and admin_cmd(chat, uid, text) is not False:
+                return
+        if text == B_CARD or text.startswith('/karta'):
+            return ask_card(chat, uid)
+        if text == B_VOTE or text.startswith('/ovoz'):
+            return show_vote(chat)
+        if text == B_EPS or text.startswith('/qismlar'):
+            return show_eps(chat)
+        if text == B_IG:
+            return send(chat, f'📲 Instagram: {IG}')
+        if STATE.get(uid) == 'card' and text:
+            return make_card(chat, uid, text)
+        if text:
+            send(chat, 'Pastdagi tugmalardan birini tanlang 👇', reply_markup=KB)
+    except Exception:
+        traceback.print_exc()
+
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b'Beruniy FC bot: ok')
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        if self.path != '/tg' or self.headers.get('X-Telegram-Bot-Api-Secret-Token') != SECRET:
+            self.send_response(403)
+            self.end_headers()
+            return
+        body = self.rfile.read(int(self.headers.get('Content-Length', 0)))
+        self.send_response(200)
+        self.end_headers()
+        try:
+            threading.Thread(target=handle, args=(json.loads(body),), daemon=True).start()
+        except Exception:
+            traceback.print_exc()
+
+    def log_message(self, *a):
+        pass
+
+
+def main():
+    store.init()
+    if not TOKEN:
+        print('BOT_TOKEN yo‘q — botni ishga tushirish uchun uni muhit o‘zgaruvchisiga qo‘shing.')
+    tg_cmds = [{'command': 'start', 'description': 'Boshlash'}, {'command': 'karta', 'description': 'Futbolchi kartasi'},
+               {'command': 'ovoz', 'description': 'Ovoz berish'}, {'command': 'qismlar', 'description': 'Serial qismlari'}]
+    if BASE:
+        if TOKEN:
+            tg('setMyCommands', commands=tg_cmds)
+            tg('setWebhook', url=BASE.rstrip('/') + '/tg', secret_token=SECRET,
+               allowed_updates=['message', 'callback_query'], drop_pending_updates=False)
+        port = int(os.environ.get('PORT', 10000))
+        print('webhook mode on port', port)
+        ThreadingHTTPServer(('0.0.0.0', port), H).serve_forever()
+    else:
+        tg('deleteWebhook')
+        tg('setMyCommands', commands=tg_cmds)
+        off = 0
+        print('polling mode')
+        while True:
+            try:
+                r = requests.get(f'{API}/getUpdates', params={'offset': off, 'timeout': 50}, timeout=60).json()
+                for u in r.get('result', []):
+                    off = u['update_id'] + 1
+                    threading.Thread(target=handle, args=(u,), daemon=True).start()
+            except Exception:
+                traceback.print_exc()
+                time.sleep(3)
+
+
+if __name__ == '__main__':
+    main()
