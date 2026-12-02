@@ -4,7 +4,7 @@ import io
 import os
 import re
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 A = os.path.join(os.path.dirname(__file__), 'assets')
 W, H = 1080, 1350
@@ -84,7 +84,7 @@ def grad(w, h, top, bot):
     return g.resize((w, h))
 
 
-def render(name, pos, num=None):
+def render(name, pos, num=None, photo=None):
     ovr, stats = seeded(name, pos)
     im = grad(W, H, (16, 32, 78), (4, 6, 18)).convert('RGBA')
     d = ImageDraw.Draw(im)
@@ -112,11 +112,47 @@ def render(name, pos, num=None):
     # rating + position
     d.text((200, 140), str(ovr), font=font(200, anton=True), fill=GOLD)
     d.text((208, 380), pos, font=font(78, 900), fill=(255, 255, 255))
+    pimg = None
+    if photo:
+        try:
+            from PIL import ImageOps
+            pimg = ImageOps.exif_transpose(Image.open(io.BytesIO(photo))).convert('RGB')
+        except Exception:
+            pimg = None
+    if pimg is not None:
+        # player photo: portrait box top-right, fades into the card at the bottom
+        bw, bh = 400, 540
+        x0, y0 = 530, 120
+        sw, sh = pimg.size
+        sc = max(bw / sw, bh / sh)
+        pimg = pimg.resize((int(sw * sc) + 1, int(sh * sc) + 1), Image.LANCZOS)
+        cx = (pimg.width - bw) // 2
+        cy = int((pimg.height - bh) * 0.25)  # keep faces (upper part) in frame
+        pimg = pimg.crop((cx, cy, cx + bw, cy + bh)).convert('RGBA')
+        m = Image.new('L', (bw, bh), 0)
+        ImageDraw.Draw(m).rounded_rectangle((0, 0, bw - 1, bh - 1), 36, fill=255)
+        fade = Image.new('L', (bw, bh), 255)
+        fd = ImageDraw.Draw(fade)
+        for y in range(bh - 140, bh):
+            fd.line((0, y, bw, y), fill=int(255 * (bh - y) / 140))
+        pimg.putalpha(ImageChops.multiply(m, fade))
+        ring = Image.new('RGBA', (bw + 16, bh + 16), (0, 0, 0, 0))
+        ImageDraw.Draw(ring).rounded_rectangle((0, 0, bw + 15, bh + 15), 42, outline=GOLD, width=7)
+        rf = Image.new('L', ring.size, 255)
+        rfd = ImageDraw.Draw(rf)
+        for y in range(bh - 220, bh + 16):
+            rfd.line((0, y, bw + 16, y), fill=max(0, int(255 * (bh - 60 - y) / 160)))
+        ring.putalpha(ImageChops.multiply(ring.getchannel('A'), rf))
+        im.alpha_composite(ring, (x0 - 8, y0 - 8))
+        im.alpha_composite(pimg, (x0, y0))
+        logo_box, logo_at = (96, 96), (x0 + bw - 112, y0 + 16)
+    else:
+        logo_box, logo_at = (250, 250), None
     # logo
     try:
         lg = Image.open(os.path.join(A, 'logo.png')).convert('RGBA')
-        lg.thumbnail((250, 250))
-        im.alpha_composite(lg, (W - 200 - lg.width + 40, 150))
+        lg.thumbnail(logo_box)
+        im.alpha_composite(lg, logo_at or (W - 200 - lg.width + 40, 150))
     except Exception:
         pass
     # jersey number disc
@@ -155,4 +191,5 @@ if __name__ == '__main__':
     import sys
     p = parse(' '.join(sys.argv[1:]) or 'Asror, LW 7')
     print(p)
-    open('/tmp/card.jpg', 'wb').write(render(*p))
+    ph = open(os.environ['PHOTO'], 'rb').read() if os.environ.get('PHOTO') else None
+    open('/tmp/card.jpg', 'wb').write(render(*p, photo=ph))

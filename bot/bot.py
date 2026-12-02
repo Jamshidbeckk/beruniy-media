@@ -83,17 +83,40 @@ def start(msg):
 
 
 def ask_card(chat, uid):
-    STATE[uid] = 'card'
-    send(chat, "Ismingiz, pozitsiyangiz va raqamingizni yozing.\n\nMasalan: <code>Asror, LW, 7</code>\n"
+    STATE[uid] = {'step': 'card'}
+    send(chat, "Ismingiz, pozitsiyangiz va raqamingizni yozing (keyin rasmingizni so‘rayman).\n\nMasalan: <code>Asror, LW, 7</code>\n"
                "Pozitsiyalar: GK, CB, LB, RB, CM, CAM, LW, RW, ST yoki o‘zbekcha (darvozabon, himoyachi, hujumchi, qanot…)")
 
 
-def make_card(chat, uid, text):
+B_NOPHOTO = '⏭ Rasmsiz davom etish'
+
+
+def card_text(chat, uid, text):
     p = card.parse(text)
     if not p:
         return send(chat, 'Ismingizni yozing, masalan: <code>Asror, LW, 7</code>')
+    STATE[uid] = {'step': 'photo', 'p': p}
+    send(chat, '📸 Endi o‘z rasmingizni yuboring — kartaga qo‘yaman.\n'
+               'Yuzingiz aniq ko‘rinadigan, tik (vertikal) rasm eng chiroyli chiqadi.',
+         reply_markup={'keyboard': [[{'text': B_NOPHOTO}]], 'resize_keyboard': True, 'one_time_keyboard': True})
+
+
+def download_photo(m):
+    ph = (m.get('photo') or [None])[-1]
+    doc = m.get('document') or {}
+    fid = ph['file_id'] if ph else (doc.get('file_id') if str(doc.get('mime_type', '')).startswith('image/') else None)
+    if not fid:
+        return None
+    fp = tg('getFile', file_id=fid)
+    if not fp:
+        return None
+    return requests.get(f'{FILE_API}/{fp["file_path"]}', timeout=60).content
+
+
+def make_card(chat, uid, p, photo=None):
     name, pos, num = p
-    img = card.render(name, pos, num)
+    tg('sendChatAction', chat_id=chat, action='upload_photo')
+    img = card.render(name, pos, num, photo=photo)
     store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num,
                                    'made': dt.datetime.utcnow().isoformat()})
     tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat,
@@ -252,6 +275,14 @@ def handle(u):
             return start(m)
         if text.startswith('/id'):
             return send(chat, f'Sizning ID: <code>{uid}</code>')
+        st = STATE.get(uid) or {}
+        if st.get('step') == 'photo':
+            if text == B_NOPHOTO:
+                return make_card(chat, uid, st['p'])
+            if m.get('photo') or str((m.get('document') or {}).get('mime_type', '')).startswith('image/'):
+                return make_card(chat, uid, st['p'], download_photo(m))
+        if m.get('photo') and m.get('caption') and card.parse(m['caption']):
+            return make_card(chat, uid, card.parse(m['caption']), download_photo(m))
         if is_admin(uid):
             if text.startswith('/admin'):
                 return send(chat, ADMIN_HELP)
@@ -267,8 +298,10 @@ def handle(u):
             return show_eps(chat)
         if text == B_IG:
             return send(chat, f'📲 Instagram: {IG}')
-        if STATE.get(uid) == 'card' and text:
-            return make_card(chat, uid, text)
+        if st.get('step') == 'card' and text:
+            return card_text(chat, uid, text)
+        if st.get('step') == 'photo':
+            return send(chat, '📸 Rasm yuboring yoki «Rasmsiz davom etish» ni bosing.')
         if text:
             send(chat, 'Pastdagi tugmalardan birini tanlang 👇', reply_markup=KB)
     except Exception:
