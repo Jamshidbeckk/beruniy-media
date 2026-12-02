@@ -99,6 +99,7 @@ TIERS = {
     'neon': dict(acc=(200, 255, 26), frame=(200, 255, 26), ray=(200, 255, 26), inner=((24, 28, 36), (8, 9, 12)), bg=((14, 16, 20), (2, 2, 4)), label=None, logo='logo_neon.png'),
     'silver': dict(acc=(225, 230, 240), frame=(170, 178, 192), ray=(200, 210, 225), inner=((48, 54, 66), (16, 18, 24)), bg=((26, 30, 38), (6, 7, 10)), label='ODDIY', logo='logo_neon.png'),
     'gold': dict(acc=(246, 196, 67), frame=(231, 185, 70), ray=(255, 210, 120), inner=((40, 52, 104), (12, 16, 38)), bg=((16, 32, 78), (4, 6, 18)), label='OLTIN', logo='logo_neon.png'),
+    'champion': dict(acc=(255, 214, 70), frame=(255, 90, 60), ray=(255, 140, 60), inner=((70, 20, 20), (20, 6, 6)), bg=((60, 10, 10), (8, 2, 2)), label='CHEMPION', logo='logo_neon.png'),
     'diamond': dict(acc=(140, 236, 255), frame=(196, 244, 255), ray=(150, 230, 255), inner=((30, 62, 110), (8, 18, 40)), bg=((10, 40, 80), (2, 6, 18)), label='BRILLIANT', logo='logo_neon.png'),
 }
 
@@ -269,4 +270,32 @@ def team_image(cards):
     d.text((W / 2 - d.textlength(s, font=foot) / 2, H - 100), s, font=foot, fill=(200, 255, 26))
     out = io.BytesIO()
     im.convert('RGB').save(out, 'JPEG', quality=90)
+    return out.getvalue()
+
+
+def story_image(card_jpeg):
+    """9:16 Instagram Stories image with the user's card."""
+    im = Image.new('RGB', (1080, 1920), (7, 8, 11))
+    d = ImageDraw.Draw(im)
+    glow = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse((90, 420, 990, 1500), fill=(200, 255, 26, 60))
+    im.paste(glow.filter(ImageFilter.GaussianBlur(120)), (0, 0), glow.filter(ImageFilter.GaussianBlur(120)))
+    for y in range(0, 1920, 90):
+        d.line((0, y, 1080, y), fill=(22, 28, 14), width=2)
+    for x in range(0, 1080, 90):
+        d.line((x, 0, x, 1920), fill=(22, 28, 14), width=2)
+    c = Image.open(io.BytesIO(card_jpeg)).convert('RGB').crop((110, 70, 970, 1280))
+    c = c.resize((760, int(760 * c.height / c.width)), Image.LANCZOS)
+    m = Image.new('L', c.size, 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, c.width - 1, c.height - 1), 50, fill=255)
+    im.paste(c, ((1080 - c.width) // 2, 360), m)
+    fA = font(110, anton=True)
+    t = 'MENING KARTAM'
+    d.text((540 - d.textlength(t, font=fA) / 2, 150), t, font=fA, fill=(200, 255, 26))
+    fM = font(46, 900)
+    for i, t in enumerate(['O‘zingnikini yasa: @BeruniyFc_bot', '@BERUNIYFCC']):
+        d.text((540 - d.textlength(t, font=fM) / 2, 1480 + i * 90), t, font=fM, fill=(255, 255, 255) if i == 0 else (200, 255, 26))
+    out = io.BytesIO()
+    im.save(out, 'JPEG', quality=90)
     return out.getvalue()
