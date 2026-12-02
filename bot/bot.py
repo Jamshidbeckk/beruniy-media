@@ -60,8 +60,8 @@ B_NOPHOTO = '⏭ Rasmsiz davom etish'
 
 
 def kb():
-    c = {'text': B_CARD, 'web_app': {'url': WEBAPP_URL}} if WEBAPP_URL else {'text': B_CARD}
-    return {'keyboard': [[c, {'text': B_TEAM}], [{'text': B_QUIZ}, {'text': B_PRED}],
+    # plain text button: Web Apps opened from reply-keyboard buttons get no initData, so we answer with an inline web_app button
+    return {'keyboard': [[{'text': B_CARD}, {'text': B_TEAM}], [{'text': B_QUIZ}, {'text': B_PRED}],
                          [{'text': B_VOTE}, {'text': B_TOP}], [{'text': B_REF}, {'text': B_EPS}]],
             'resize_keyboard': True}
 

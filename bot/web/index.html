@@ -94,7 +94,7 @@ $('pick').onclick=()=>$('file').click();
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const m=900,s=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;
  c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.88);$('ph').style.backgroundImage=`url(${photo})`;$('pick').textContent='🔄 Boshqa rasm';queue()};img.src=URL.createObjectURL(f)};
 $('go').onclick=async()=>{$('err').textContent='';if(!$('name').value.trim()){$('err').textContent='Ismingizni yozing';$('name').focus();return}
- if(!tg||!tg.initData){$('err').textContent='Bu sahifani Telegram’dagi @BeruniyFc_bot orqali oching';return}
+ if(!tg||!tg.initData){$('err').textContent='Botdagi «🃏 Kartani yasash» tugmasi yoki pastdagi «🃏 Karta» menyusi orqali qayta oching';return}
  $('go').disabled=true;$('go').textContent='⏳ Tayyorlanmoqda…';
  try{const r=await fetch('/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data())});
   if(r.status===412){const j=await r.json();$('err').innerHTML='📢 Avval kanalimizga obuna bo‘ling, keyin qayta bosing.';$('go').disabled=false;$('go').textContent='✅ KARTANI OLISH';if(j.channel)tg.openTelegramLink(j.channel);return}
