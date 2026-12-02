@@ -96,13 +96,15 @@ def parse_stats(text):
 
 
 TIERS = {
-    'gold': dict(acc=(246, 196, 67), frame=(231, 185, 70), ray=(255, 210, 120), inner=((40, 52, 104), (12, 16, 38)), bg=((16, 32, 78), (4, 6, 18)), label=None),
-    'diamond': dict(acc=(140, 236, 255), frame=(196, 244, 255), ray=(150, 230, 255), inner=((30, 62, 110), (8, 18, 40)), bg=((10, 40, 80), (2, 6, 18)), label='BRILLIANT'),
+    'neon': dict(acc=(200, 255, 26), frame=(200, 255, 26), ray=(200, 255, 26), inner=((24, 28, 36), (8, 9, 12)), bg=((14, 16, 20), (2, 2, 4)), label=None, logo='logo_neon.png'),
+    'silver': dict(acc=(225, 230, 240), frame=(170, 178, 192), ray=(200, 210, 225), inner=((48, 54, 66), (16, 18, 24)), bg=((26, 30, 38), (6, 7, 10)), label='ODDIY', logo='logo_neon.png'),
+    'gold': dict(acc=(246, 196, 67), frame=(231, 185, 70), ray=(255, 210, 120), inner=((40, 52, 104), (12, 16, 38)), bg=((16, 32, 78), (4, 6, 18)), label='OLTIN', logo='logo_neon.png'),
+    'diamond': dict(acc=(140, 236, 255), frame=(196, 244, 255), ray=(150, 230, 255), inner=((30, 62, 110), (8, 18, 40)), bg=((10, 40, 80), (2, 6, 18)), label='BRILLIANT', logo='logo_neon.png'),
 }
 
 
-def render(name, pos, num=None, photo=None, stats=None, tier='gold'):
-    P = TIERS.get(tier, TIERS['gold'])
+def render(name, pos, num=None, photo=None, stats=None, tier='neon'):
+    P = TIERS.get(tier, TIERS['neon'])
     GOLD = P['acc']
     if stats:
         ovr = round(sum(stats) / len(stats))
@@ -172,7 +174,7 @@ def render(name, pos, num=None, photo=None, stats=None, tier='gold'):
         logo_box, logo_at = (250, 250), None
     # logo
     try:
-        lg = Image.open(os.path.join(A, 'logo.png')).convert('RGBA')
+        lg = Image.open(os.path.join(A, P.get('logo', 'logo.png'))).convert('RGBA')
         lg.thumbnail(logo_box)
         im.alpha_composite(lg, logo_at or (W - 200 - lg.width + 40, 150))
     except Exception:
@@ -208,7 +210,7 @@ def render(name, pos, num=None, photo=None, stats=None, tier='gold'):
         fl = font(30, 900)
         tw = d.textlength(P['label'], font=fl)
         d.rounded_rectangle((W / 2 - tw / 2 - 26, 92, W / 2 + tw / 2 + 26, 140), 24, fill=GOLD)
-        d.text((W / 2 - tw / 2, 98), P['label'], font=fl, fill=(8, 20, 40))
+        d.text((W / 2 - tw / 2, 98), P['label'], font=fl, fill=(10, 12, 16))
     out = io.BytesIO()
     im.convert('RGB').save(out, 'JPEG', quality=92)
     return out.getvalue()
@@ -219,21 +221,21 @@ if __name__ == '__main__':
     p = parse(' '.join(sys.argv[1:]) or 'Jamshid, ST, 10')
     print(p)
     ph = open(os.environ['PHOTO'], 'rb').read() if os.environ.get('PHOTO') else None
-    open('/tmp/card.jpg', 'wb').write(render(*p, photo=ph, tier=os.environ.get('TIER', 'gold')))
+    open('/tmp/card.jpg', 'wb').write(render(*p, photo=ph, tier=os.environ.get('TIER', 'neon')))
 
 
 def team_image(cards):
     """cards: list of dicts {name,pos,num,stats,tier} (1..5). Returns JPEG bytes 1080x1350."""
-    im = grad(W, H, (20, 92, 44), (8, 40, 20)).convert('RGBA')
+    im = grad(W, H, (16, 20, 26), (4, 5, 8)).convert('RGBA')
     d = ImageDraw.Draw(im)
     stripes = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     sd = ImageDraw.Draw(stripes)
     for i in range(0, H, 120):
         if (i // 120) % 2:
-            sd.rectangle((0, i, W, i + 120), fill=(255, 255, 255, 14))
+            sd.rectangle((0, i, W, i + 120), fill=(200, 255, 26, 8))
     im.alpha_composite(stripes)
     d = ImageDraw.Draw(im)
-    lw = (255, 255, 255, 120)
+    lw = (200, 255, 26, 140)
     lines = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(lines)
     d.rectangle((40, 40, W - 40, H - 40), outline=lw, width=6)
@@ -244,7 +246,7 @@ def team_image(cards):
     slots = [(540, 1075), (290, 715), (790, 715), (290, 355), (790, 355)]
     cards = sorted(cards, key=lambda c: 0 if c.get('pos') == 'GK' else 1)
     for c, (x, y) in zip(cards, slots):
-        cimg = Image.open(io.BytesIO(render(c['name'], c['pos'], c.get('num'), stats=c.get('stats'), tier=c.get('tier', 'gold')))).convert('RGBA')
+        cimg = Image.open(io.BytesIO(render(c['name'], c['pos'], c.get('num'), stats=c.get('stats'), tier=c.get('tier', 'neon')))).convert('RGBA')
         cimg = cimg.crop((110, 70, 970, 1280))
         cimg.thumbnail((240, 338))
         m = Image.new('L', cimg.size, 0)
@@ -261,10 +263,10 @@ def team_image(cards):
     s = f'JAMOA REYTINGI: {avg}'
     tw = d.textlength(s, font=f)
     d.rounded_rectangle((W / 2 - tw / 2 - 30, 60, W / 2 + tw / 2 + 30, 160), 50, fill=(8, 12, 30, 230))
-    d.text((W / 2 - tw / 2, 68), s, font=f, fill=(246, 196, 67))
+    d.text((W / 2 - tw / 2, 68), s, font=f, fill=(200, 255, 26))
     foot = font(36, 900)
     s = '@BERUNIYFCC'
-    d.text((W / 2 - d.textlength(s, font=foot) / 2, H - 100), s, font=foot, fill=(246, 196, 67))
+    d.text((W / 2 - d.textlength(s, font=foot) / 2, H - 100), s, font=foot, fill=(200, 255, 26))
     out = io.BytesIO()
     im.convert('RGB').save(out, 'JPEG', quality=90)
     return out.getvalue()

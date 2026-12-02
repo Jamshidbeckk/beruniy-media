@@ -56,12 +56,13 @@ WEBAPP_URL = BASE + '/app' if BASE else ''
 ADMIN_URL = BASE + '/admin' if BASE else ''
 B_CARD, B_VOTE, B_QUIZ, B_PRED = '🃏 Kartam', '🗳 Ovoz berish', '🧠 Viktorina', '🔮 Hisob taxmini'
 B_TEAM, B_REF, B_EPS, B_TOP = '👥 Jamoam', '🎁 Do‘st taklif', '🎬 Serial', '🏆 Reyting'
+B_PACK, B_DUEL = '📦 Kunlik paket', '⚔️ Duel'
 B_NOPHOTO = '⏭ Rasmsiz davom etish'
 
 
 def kb():
     # plain text button: Web Apps opened from reply-keyboard buttons get no initData, so we answer with an inline web_app button
-    return {'keyboard': [[{'text': B_CARD}, {'text': B_TEAM}], [{'text': B_QUIZ}, {'text': B_PRED}],
+    return {'keyboard': [[{'text': B_CARD}, {'text': B_TEAM}], [{'text': B_PACK}, {'text': B_DUEL}], [{'text': B_QUIZ}, {'text': B_PRED}],
                          [{'text': B_VOTE}, {'text': B_TOP}], [{'text': B_REF}, {'text': B_EPS}]],
             'resize_keyboard': True}
 
@@ -127,7 +128,7 @@ def ref_count(uid):
 
 
 def tier(uid):
-    return 'diamond' if ref_count(uid) >= DIAMOND_AT else 'gold'
+    return 'diamond' if ref_count(uid) >= DIAMOND_AT else 'neon'
 
 
 def ref_link(uid):
@@ -184,7 +185,7 @@ def deliver_card(uid, name, pos, num, stats, photo=None, chat=None):
                                               {'text': '🎁 Do‘st taklif', 'callback_data': 'ref'}]]})
     fid = r['photo'][-1]['file_id'] if r and r.get('photo') else None
     store.kv_set(f'card:{uid}', {'name': name, 'pos': pos, 'num': num, 'stats': stats, 'fid': fid, 'made': iso()})
-    if t == 'gold':
+    if t != 'diamond':
         send(chat, f'💎 {DIAMOND_AT} ta do‘stingni taklif qilsang, kartang <b>BRILLIANT</b> bo‘ladi! {B_REF}', reply_markup=kb())
     return r
 
@@ -313,8 +314,8 @@ def show_top(chat, uid):
     medal = ['🥇', '🥈', '🥉']
     lines = [f'{medal[i] if i < 3 else f"{i + 1}."} {esc(n or "—")} — <b>{s}</b>' for i, (u, n, s) in enumerate(rows)]
     me = store.q('SELECT quiz, pred FROM points WHERE uid=?', (uid,), True)
-    my = f'\n\nSizda: <b>{sum(me[0])}</b> ball (viktorina {me[0][0]}, taxmin {me[0][1]})' if me else '\n\nHali ballingiz yo‘q.'
-    send(chat, '🏆 <b>Reyting</b> (viktorina + hisob taxmini)\n\n' + ('\n'.join(lines) or 'Hali hech kim yo‘q.') + my)
+    my = f'\n\nSizda: <b>{sum(me[0])}</b> ball (viktorina/duel {me[0][0]}, taxmin {me[0][1]})' if me else '\n\nHali ballingiz yo‘q.'
+    send(chat, '🏆 <b>Reyting</b> (viktorina, duel + hisob taxmini)\n\n' + ('\n'.join(lines) or 'Hali hech kim yo‘q.') + my)
 
 
 # ---------------------------------------------------------------- predictions
@@ -464,6 +465,153 @@ def notify_episode(n):
                      {'inline_keyboard': [[{'text': f'▶ {e["n"]}-qismni ko‘rish', 'callback_data': f'e:{e["n"]}'}]]})
 
 
+
+# ---------------------------------------------------------------- daily pack + collection
+POOL = json.load(open(os.path.join(HERE, 'pool.json'), encoding='utf-8'))
+RAR = [('silver', 65, (60, 78)), ('gold', 28, (74, 88)), ('diamond', 7, (85, 97))]
+RAR_UZ = {'silver': '⚪ ODDIY', 'gold': '🟡 OLTIN', 'diamond': '💎 BRILLIANT'}
+
+
+def item_stats(item, rarity):
+    lo, hi = next(r[2] for r in RAR if r[0] == rarity)
+    rnd = random.Random(f'{item["id"]}|{rarity}')
+    return [rnd.randint(lo, hi) for _ in range(6)]
+
+
+def open_pack(chat, uid):
+    d = today().isoformat()
+    done = store.q('SELECT item FROM packs WHERE uid=? AND day=?', (uid, d), True)
+    if done:
+        return send(chat, '📦 Bugungi paketingizni ochib bo‘lgansiz. Ertaga yangisi! Hozircha 📚 kolleksiyangizni ko‘ring.',
+                    reply_markup={'inline_keyboard': [[{'text': '📚 Kolleksiyam', 'callback_data': 'coll'}]]})
+    rnd = random.Random()
+    rarity = rnd.choices([r[0] for r in RAR], [r[1] for r in RAR])[0]
+    item = rnd.choice(POOL)
+    st = item_stats(item, rarity)
+    store.q('INSERT INTO packs (uid, day, item) VALUES (?, ?, ?)', (uid, d, f'{item["id"]}:{rarity}'))
+    key = f'{item["id"]}:{rarity}'
+    store.q('INSERT INTO coll (uid, item, rarity, cnt) VALUES (?, ?, ?, 1) ON CONFLICT (uid, item) DO UPDATE SET cnt = bfc_coll.cnt + 1',
+            (uid, key, rarity))
+    img = card.render(item['name'], item['pos'], item['num'], stats=st, tier=rarity)
+    n = store.q('SELECT COUNT(*) FROM coll WHERE uid=?', (uid,), True)[0][0]
+    tg('sendPhoto', files={'photo': ('paket.jpg', img, 'image/jpeg')}, chat_id=chat, parse_mode='HTML',
+       caption=f'📦 <b>Paket ochildi!</b>\n{RAR_UZ[rarity]} — <b>{esc(item["name"])}</b> · {item["pos"]} · {round(sum(st) / 6)}'
+               f'{"  ⭐ serial qahramoni!" if item.get("star") else ""}\n\nKolleksiyangizda: {n}/{len(POOL) * 3} ta karta. Ertaga yangi paket!',
+       reply_markup={'inline_keyboard': [[{'text': '📚 Kolleksiyam', 'callback_data': 'coll'}, {'text': '⚔️ Duel', 'callback_data': 'duel'}]]})
+
+
+def show_coll(chat, uid):
+    rows = store.q('SELECT item, rarity, cnt FROM coll WHERE uid=?', (uid,), True)
+    if not rows:
+        return send(chat, '📚 Kolleksiyangiz bo‘sh. 📦 Paket ochib boshlang!')
+    by = {it['id']: it for it in POOL}
+    order = {'diamond': 0, 'gold': 1, 'silver': 2}
+    rows = sorted(rows, key=lambda r: (order[r[1]], r[0]))
+    lines = []
+    for key, rar, cnt in rows[:40]:
+        it = by.get(key.split(':')[0])
+        if it:
+            lines.append(f'{RAR_UZ[rar].split()[0]} {esc(it["name"])} · {it["pos"]} · {round(sum(item_stats(it, rar)) / 6)}{f"  ×{cnt}" if cnt > 1 else ""}')
+    cnt = {r: sum(1 for x in rows if x[1] == r) for r in order}
+    send(chat, f'📚 <b>Kolleksiyangiz</b> — {len(rows)}/{len(POOL) * 3}\n💎 {cnt["diamond"]} · 🟡 {cnt["gold"]} · ⚪ {cnt["silver"]}\n\n' + '\n'.join(lines))
+
+
+# ---------------------------------------------------------------- duels
+DUEL_LIMIT = 5
+
+
+def duel_menu(chat, uid):
+    if not card_info(uid):
+        return send(chat, f'⚔️ Duel uchun avval o‘z kartangizni yasang: {B_CARD}')
+    left = DUEL_LIMIT - store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, today().isoformat()), True)[0][0]
+    send(chat, f'⚔️ <b>Kartalar dueli</b>\n3 raund: har raundda tasodifiy ko‘rsatkich solishtiriladi. G‘olib +5 ball!\nBugun qolgan duellar: <b>{max(0, left)}</b>',
+         reply_markup={'inline_keyboard': [[{'text': '🎲 Tasodifiy raqib', 'callback_data': 'dr'}],
+                                           [{'text': '🔢 Do‘stni kod bilan chaqirish', 'callback_data': 'dc'}]]})
+
+
+def duel_image(a, b, res, win):
+    from PIL import Image, ImageDraw, ImageFont
+    W_, H_ = 1080, 1350
+    im = Image.new('RGB', (W_, H_), (8, 9, 12))
+    d = ImageDraw.Draw(im)
+    for i, (c, x) in enumerate([(a, 265), (b, 815)]):
+        ci = Image.open(io.BytesIO(card.render(c['name'], c['pos'], c.get('num'), stats=c.get('stats'), tier=c.get('tier', 'neon')))).convert('RGB').crop((110, 70, 970, 1280))
+        ci.thumbnail((400, 600))
+        im.paste(ci, (int(x - ci.width / 2), 170))
+        if (i == 0) != win:
+            ov = Image.new('RGBA', ci.size, (0, 0, 0, 150))
+            im.paste(Image.alpha_composite(ci.convert('RGBA'), ov).convert('RGB'), (int(x - ci.width / 2), 170))
+    fA = ImageFont.truetype(os.path.join(ASSETS, 'Anton.ttf'), 120)
+    fM = ImageFont.truetype(os.path.join(ASSETS, 'Montserrat.ttf'), 40)
+    try:
+        fM.set_variation_by_axes([800])
+    except Exception:
+        pass
+    d.text((540 - d.textlength('VS', font=fA) / 2, 380), 'VS', font=fA, fill=(200, 255, 26))
+    t = 'G‘ALABA!' if win else 'MAG‘LUBIYAT'
+    d.text((540 - d.textlength(t, font=fA) / 2, 20), t, font=fA, fill=(200, 255, 26) if win else (255, 80, 80))
+    y = 880
+    for lab, va, vb in res:
+        s = f'{lab}:  {va}  —  {vb}'
+        d.text((540 - d.textlength(s, font=fM) / 2, y), s, font=fM, fill=(200, 255, 26) if va > vb else (230, 230, 235))
+        y += 80
+    s = '@BERUNIYFCC'
+    d.text((540 - d.textlength(s, font=fM) / 2, H_ - 90), s, font=fM, fill=(200, 255, 26))
+    out = io.BytesIO()
+    im.save(out, 'JPEG', quality=90)
+    return out.getvalue()
+
+
+def run_duel(chat, uid, opp):
+    d = today().isoformat()
+    if store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, d), True)[0][0] >= DUEL_LIMIT:
+        return send(chat, f'⚔️ Bugungi {DUEL_LIMIT} ta duel tugadi. Ertaga davom etamiz!')
+    me, op = card_info(uid), card_info(opp)
+    if not me or not op:
+        return send(chat, 'Raqibning kartasi topilmadi.')
+    me, op = dict(me, tier=tier(uid)), dict(op, tier=tier(opp))
+    sa = me.get('stats') or [75] * 6
+    sb = op.get('stats') or [75] * 6
+    labs = card.labels_for(me['pos'])
+    rnd = random.Random()
+    idx = rnd.sample(range(6), 3)
+    res, wa = [], 0
+    for i in idx:
+        va, vb = sa[i] + rnd.randint(-6, 6), sb[i] + rnd.randint(-6, 6)
+        if va == vb:
+            va += 1
+        res.append((labs[i], va, vb))
+        wa += va > vb
+    win = wa >= 2
+    store.q('INSERT INTO duels (id, a, b, winner, day, at) VALUES (?, ?, ?, ?, ?, ?)',
+            (hashlib.md5(f'{uid}{opp}{iso()}{rnd.random()}'.encode()).hexdigest()[:10], uid, opp, uid if win else opp, d, iso()))
+    store.add_points(uid if win else opp, quiz=5)
+    img = duel_image(me, op, res, win)
+    tg('sendPhoto', files={'photo': ('duel.jpg', img, 'image/jpeg')}, chat_id=chat, parse_mode='HTML',
+       caption=f'⚔️ <b>{esc(me["name"])}</b> vs <b>{esc(op["name"])}</b> — {"🏆 Siz yutdingiz! +5 ball" if win else "😤 Raqib yutdi (+5 ball unga)"}',
+       reply_markup={'inline_keyboard': [[{'text': '🔁 Yana duel', 'callback_data': 'dr'}]]})
+    send(opp, f'⚔️ <b>{esc(me["name"])}</b> sizning kartangizni duelga chaqirdi — '
+              f'{"u yutdi 😤 Qasos oling: ⚔️ Duel" if win else "siz yutdingiz! 🏆 +5 ball"}')
+
+
+def duel_random(chat, uid):
+    rows = store.q("SELECT k FROM kv WHERE k LIKE 'card:%' AND k <> ?", (f'card:{uid}',), True)
+    if not rows:
+        return send(chat, 'Hozircha raqib yo‘q — do‘stlaringizni taklif qiling! 🎁')
+    run_duel(chat, uid, int(random.choice(rows)[0].split(':')[1]))
+
+
+# ---------------------------------------------------------------- Instagram comment codes
+def redeem_code(chat, uid, code):
+    p = store.kv_get(f'igcode:{code}')
+    if not p:
+        return False
+    url = WEBAPP_URL + '?' + urllib.parse.urlencode({k: v for k, v in {'n': p.get('name'), 'p': p.get('pos'), 'k': p.get('num')}.items() if v})
+    send(chat, f'🎉 Kod qabul qilindi! <b>{esc(p.get("name", ""))}</b>, kartang tayyorlanmoqda — ko‘rsatkichlaringni kiritib, rasmingni qo‘sh:',
+         reply_markup={'inline_keyboard': [[{'text': '🃏 Kartamni ochish', 'web_app': {'url': url}}]]})
+    return True
+
+
 # ---------------------------------------------------------------- admin actions (chat + web panel)
 def admin_action(uid, a, b):
     if a == 'stats':
@@ -527,6 +675,12 @@ def admin_action(uid, a, b):
             ci = card_info(i) or {}
             out.append({'uid': i, 'name': ci.get('name') or n, 'username': un, 'pos': ci.get('pos'), 'at': (at or '')[:16].replace('T', ' ')})
         return {'casting': out}
+    if a == 'igcode':
+        code = f'{random.randint(1000, 9999)}'
+        while store.kv_get(f'igcode:{code}'):
+            code = f'{random.randint(1000, 9999)}'
+        store.kv_set(f'igcode:{code}', {'name': (b.get('name') or '')[:16], 'pos': b.get('pos'), 'num': b.get('num'), 'ig': b.get('ig'), 'at': iso()})
+        return {'code': code}
     if a == 'episodes':
         return {'episodes': [{'n': e['n'], 'title': e['title']} for e in episodes(True)]}
     if a == 'notify_episode':
@@ -611,7 +765,7 @@ def admin_upload(chat, m):
 
 # ---------------------------------------------------------------- update router
 START_TEXT = ("Assalomu alaykum, <b>{name}</b>! ⚽\n\n<b>BERUNIY FC</b> rasmiy boti:\n\n"
-              f"{B_CARD} — o‘z futbolchi kartangni yasa\n{B_TEAM} — do‘stlaring bilan jamoa\n"
+              f"{B_CARD} — o‘z futbolchi kartangni yasa\n{B_TEAM} — do‘stlaring bilan jamoa\n{B_PACK} — har kuni yangi karta, kolleksiya yig‘\n{B_DUEL} — kartalar bellashuvi\n"
               f"{B_QUIZ} — har kuni savol, ball yig‘\n{B_PRED} — o‘yin hisobini top\n"
               f"{B_VOTE} — serial qahramoni uchun ovoz\n{B_TOP} — eng zo‘rlar\n"
               f"{B_REF} — {DIAMOND_AT} do‘st = 💎 brilliant karta\n{B_EPS} — «Noldan yulduzgacha»\n\nInstagram: @beruniyfcc")
@@ -650,14 +804,22 @@ def handle(u):
                 return
         routes = {B_CARD: lambda: ask_card(chat, uid), B_VOTE: lambda: show_vote(chat), B_QUIZ: lambda: show_quiz(chat, uid),
                   B_PRED: lambda: show_pred(chat, uid), B_TEAM: lambda: show_team(chat, uid), B_REF: lambda: show_ref(chat, uid),
-                  B_EPS: lambda: show_eps(chat), B_TOP: lambda: show_top(chat, uid)}
+                  B_EPS: lambda: show_eps(chat), B_TOP: lambda: show_top(chat, uid),
+                  B_PACK: lambda: open_pack(chat, uid), B_DUEL: lambda: duel_menu(chat, uid)}
         cmds = {'/karta': B_CARD, '/ovoz': B_VOTE, '/viktorina': B_QUIZ, '/taxmin': B_PRED, '/jamoa': B_TEAM,
-                '/taklif': B_REF, '/qismlar': B_EPS, '/reyting': B_TOP}
+                '/taklif': B_REF, '/qismlar': B_EPS, '/reyting': B_TOP, '/paket': B_PACK, '/duel': B_DUEL}
         key = text if text in routes else cmds.get(text.split()[0] if text else '')
         if key:
             STATE.pop(uid, None)
             return routes[key]()
         step = st.get('step')
+        if step == 'duel_code' and text:
+            STATE.pop(uid, None)
+            m2 = re.search(r'\d{5,15}', text)
+            return run_duel(chat, uid, int(m2[0])) if m2 and int(m2[0]) != uid else send(chat, 'Kod noto‘g‘ri.')
+        cm = re.fullmatch(r'(?:kod\s*)?#?(\d{4})', text.lower()) if text else None
+        if cm and not step and redeem_code(chat, uid, cm[1]):
+            return
         if text and step in ('card', 'stats', 'pred', 'team_add'):
             return {'card': card_text, 'stats': stats_text, 'pred': pred_text, 'team_add': team_add}[step](chat, uid, text)
         if step == 'photo':
@@ -683,6 +845,15 @@ def on_callback(cq):
         return send_ep(chat, d[2:])
     if d.startswith('pm:'):
         return pick_match(chat, uid, d[3:])
+    if d == 'coll':
+        return show_coll(chat, uid)
+    if d == 'duel':
+        return duel_menu(chat, uid)
+    if d == 'dr':
+        return duel_random(chat, uid)
+    if d == 'dc':
+        STATE[uid] = {'step': 'duel_code'}
+        return send(chat, 'Do‘stingizning jamoa kodini yozing (u «👥 Jamoam» bo‘limida ko‘rinadi):')
     if d == 'cast':
         store.q('INSERT INTO casting (uid, at) VALUES (?, ?) ON CONFLICT DO NOTHING', (uid, iso()))
         return send(chat, '🎬 Yozib oldik! Ismingiz «Noldan yulduzgacha» serialining keyingi qismlarida futbolchi bo‘lib chiqishi mumkin. Kuzatib boring: @beruniyfcc')
@@ -779,7 +950,7 @@ class H(BaseHTTPRequestHandler):
             user = check_init_data(str(body.get('initData', '')))
             if self.path == '/api/preview':
                 name, pos, num, st, photo = web_card(body)
-                t = tier(int(user['id'])) if user else 'gold'
+                t = tier(int(user['id'])) if user else 'neon'
                 from PIL import Image
                 im = Image.open(io.BytesIO(card.render(name, pos, num, photo=photo, stats=st, tier=t))).crop((110, 70, 970, 1280))
                 im.thumbnail((600, 900))
@@ -827,7 +998,7 @@ def main():
     me = tg('getMe') if TOKEN else None
     BOT_USER['u'] = (me or {}).get('username', 'BeruniyFc_bot')
     cmds = [{'command': 'start', 'description': 'Boshlash'}, {'command': 'karta', 'description': 'Futbolchi kartasi'},
-            {'command': 'jamoa', 'description': 'Mening jamoam'}, {'command': 'viktorina', 'description': 'Kunning savoli'},
+            {'command': 'jamoa', 'description': 'Mening jamoam'}, {'command': 'paket', 'description': 'Kunlik paket'}, {'command': 'duel', 'description': 'Kartalar dueli'}, {'command': 'viktorina', 'description': 'Kunning savoli'},
             {'command': 'taxmin', 'description': 'Hisobni taxmin qilish'}, {'command': 'reyting', 'description': 'Reyting'},
             {'command': 'taklif', 'description': 'Do‘st taklif qilish'}, {'command': 'qismlar', 'description': 'Serial qismlari'}]
     if BASE:

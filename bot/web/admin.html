@@ -7,22 +7,22 @@
 <style>
 @font-face{font-family:Anton;src:url('/assets/Anton.ttf')}
 @font-face{font-family:Mont;src:url('/assets/Montserrat.ttf');font-weight:100 900}
-:root{--gold:#f6c443;--bg:#070b1f;--line:#24305e;--txt:#e9eefb;--mut:#8d97b5}
+:root{--gold:#c8ff1a;--bg:#07080b;--line:#262b36;--txt:#e9eefb;--mut:#8d97b5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:Mont,system-ui,sans-serif;padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
 h1{font:400 30px Anton;margin:4px 0 12px;text-align:center;color:var(--gold)}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:none}
-.tab{flex:none;border:1px solid var(--line);background:#0a1130;color:var(--txt);border-radius:999px;padding:9px 14px;font:800 13px Mont}
-.tab.on{background:var(--gold);color:#1a1203;border-color:var(--gold)}
-.box{background:rgba(17,26,61,.85);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.tab{flex:none;border:1px solid var(--line);background:#0d1015;color:var(--txt);border-radius:999px;padding:9px 14px;font:800 13px Mont}
+.tab.on{background:var(--gold);color:#0b0d10;border-color:var(--gold)}
+.box{background:rgba(18,21,27,.9);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 h2{font:900 14px Mont;letter-spacing:1px;color:var(--mut);margin:0 0 10px;text-transform:uppercase}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.kpi{background:#0a1130;border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi{background:#0d1015;border:1px solid var(--line);border-radius:14px;padding:12px}
 .kpi b{display:block;font:400 32px Anton;color:var(--gold)}.kpi span{font:700 12px Mont;color:var(--mut)}
-input,textarea{width:100%;background:#0a1130;border:1px solid var(--line);border-radius:12px;color:#fff;font:600 16px Mont;padding:11px 12px;margin-bottom:8px;outline:none}
+input,textarea{width:100%;background:#0d1015;border:1px solid var(--line);border-radius:12px;color:#fff;font:600 16px Mont;padding:11px 12px;margin-bottom:8px;outline:none}
 textarea{min-height:90px;resize:vertical}
-.btn{width:100%;border:0;border-radius:12px;padding:13px;font:900 15px Mont;background:linear-gradient(#ffe08a,#d9a21f);color:#1a1203;margin-top:2px}
-.btn.sec{background:#0a1130;color:var(--txt);border:1px solid var(--line)}
+.btn{width:100%;border:0;border-radius:12px;padding:13px;font:900 15px Mont;background:linear-gradient(#e2ff6b,#a8d800);color:#0b0d10;margin-top:2px}
+.btn.sec{background:#0d1015;color:var(--txt);border:1px solid var(--line)}
 .btn.sm{width:auto;padding:8px 12px;font-size:13px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
 .item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font:600 14px Mont}
@@ -71,7 +71,7 @@ textarea{min-height:90px;resize:vertical}
 </div>
 
 <script>
-const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#070b1f');tg.setBackgroundColor('#070b1f')}catch(e){}}
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#07080b');tg.setBackgroundColor('#07080b')}catch(e){}}
 const $=id=>document.getElementById(id),v=id=>$(id).value,esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 async function act(action,extra={}){const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({initData:tg?tg.initData:'',action},extra))});
  if(r.status===403){document.body.innerHTML='<h1>⛔ Faqat admin uchun</h1>';throw 0}return r.json()}

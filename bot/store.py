@@ -32,6 +32,9 @@ SCHEMA = [
     'CREATE TABLE IF NOT EXISTS bfc_preds (mid TEXT, uid BIGINT, h INTEGER, a INTEGER, pts INTEGER, PRIMARY KEY (mid, uid))',
     'CREATE TABLE IF NOT EXISTS bfc_casting (uid BIGINT PRIMARY KEY, at TEXT)',
     'CREATE TABLE IF NOT EXISTS bfc_team (uid BIGINT, member BIGINT, PRIMARY KEY (uid, member))',
+    'CREATE TABLE IF NOT EXISTS bfc_coll (uid BIGINT, item TEXT, rarity TEXT, cnt INTEGER, PRIMARY KEY (uid, item))',
+    'CREATE TABLE IF NOT EXISTS bfc_packs (uid BIGINT, day TEXT, item TEXT, PRIMARY KEY (uid, day))',
+    'CREATE TABLE IF NOT EXISTS bfc_duels (id TEXT PRIMARY KEY, a BIGINT, b BIGINT, winner BIGINT, day TEXT, at TEXT)',
 ]
 
 
@@ -39,7 +42,7 @@ import re as _re
 
 
 def q(sql, args=(), fetch=False):
-    sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes|refs|points|quiz|matches|preds|casting|team)\b', r'\1 bfc_\2', sql)
+    sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes|refs|points|quiz|matches|preds|casting|team|coll|packs|duels)\b', r'\1 bfc_\2', sql)
     sql = sql.replace('?', PH)
     with _lock:
         c = _conn()
