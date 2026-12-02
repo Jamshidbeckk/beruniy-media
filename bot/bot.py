@@ -9,6 +9,9 @@ Env:
   RENDER_EXTERNAL_URL / PUBLIC_URL  public base URL -> webhook mode; absent -> long polling
 """
 import base64
+import hmac
+import io
+import urllib.parse
 import datetime as dt
 import hashlib
 import json
@@ -36,7 +39,11 @@ IG = 'https://www.instagram.com/beruniy.fcc/'
 EPS = os.path.join(os.path.dirname(__file__), 'episodes.json')
 
 B_CARD, B_VOTE, B_EPS, B_IG = '🃏 Kartam', '🗳 Ovoz berish', '🎬 Serial qismlari', '📲 Instagram'
-KB = {'keyboard': [[{'text': B_CARD}, {'text': B_VOTE}], [{'text': B_EPS}, {'text': B_IG}]], 'resize_keyboard': True}
+WEBAPP_URL = BASE.rstrip('/') + '/app' if BASE else ''
+_card_btn = {'text': B_CARD, 'web_app': {'url': WEBAPP_URL}} if WEBAPP_URL else {'text': B_CARD}
+KB = {'keyboard': [[_card_btn, {'text': B_VOTE}], [{'text': B_EPS}, {'text': B_IG}]], 'resize_keyboard': True}
+WEB = os.path.join(os.path.dirname(__file__), 'web')
+ASSETS = os.path.join(os.path.dirname(__file__), 'assets')
 STATE = {}
 
 
@@ -83,6 +90,10 @@ def start(msg):
 
 
 def ask_card(chat, uid):
+    if WEBAPP_URL:
+        send(chat, '🃏 Kartangni yasash uchun tugmani bosing:',
+             reply_markup={'inline_keyboard': [[{'text': '🃏 Kartani yasash', 'web_app': {'url': WEBAPP_URL}}]]})
+        return
     STATE[uid] = {'step': 'card'}
     send(chat, "Ismingiz, pozitsiyangiz va raqamingizni yozing (keyin ko‘rsatkichlaringiz va rasmingizni so‘rayman).\n\nMasalan: <code>Jamshid, ST, 10</code>\n"
                "Pozitsiyalar: GK, CB, LB, RB, CM, CAM, LW, RW, ST yoki o‘zbekcha (darvozabon, himoyachi, hujumchi, qanot…)")
@@ -320,15 +331,99 @@ def handle(u):
         traceback.print_exc()
 
 
+
+# ---------- Web App (Mini App)
+def check_init_data(init_data):
+    """Validate Telegram WebApp initData; return user dict or None."""
+    try:
+        pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
+        h = pairs.pop('hash', '')
+        dcs = '\n'.join(f'{k}={v}' for k, v in sorted(pairs.items()))
+        secret = hmac.new(b'WebAppData', TOKEN.encode(), hashlib.sha256).digest()
+        calc = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calc, h):
+            return None
+        if time.time() - int(pairs.get('auth_date', '0')) > 86400:
+            return None
+        return json.loads(pairs.get('user', '{}'))
+    except Exception:
+        return None
+
+
+def web_card(body):
+    name = re.sub(r'\s+', ' ', str(body.get('name') or '')).strip()[:16] or 'Ism'
+    pos = str(body.get('pos') or 'ST').upper()
+    if pos not in card.POS:
+        pos = 'ST'
+    num = body.get('num')
+    num = int(num) if isinstance(num, (int, float)) and 0 < int(num) < 100 else None
+    st = body.get('stats') or []
+    st = [max(1, min(99, int(x))) for x in st][:6] if len(st) == 6 else None
+    photo = None
+    ph = body.get('photo')
+    if isinstance(ph, str) and ph.startswith('data:image'):
+        photo = base64.b64decode(ph.split(',', 1)[1])
+    return name, pos, num, st, photo
+
+
 class H(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
+    def _send(self, code, data, ctype='text/plain; charset=utf-8', cache=None):
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(data)))
+        if cache:
+            self.send_header('Cache-Control', cache)
         self.end_headers()
-        self.wfile.write(b'Beruniy FC bot: ok')
+        if self.command != 'HEAD':
+            self.wfile.write(data)
+
+    def do_GET(self):
+        p = self.path.split('?')[0]
+        if p in ('/app', '/app/'):
+            return self._send(200, open(os.path.join(WEB, 'index.html'), 'rb').read(), 'text/html; charset=utf-8', 'no-cache')
+        if p.startswith('/assets/'):
+            fn = os.path.basename(p)
+            fp = os.path.join(ASSETS, fn)
+            if os.path.isfile(fp):
+                ct = {'.ttf': 'font/ttf', '.png': 'image/png'}.get(os.path.splitext(fn)[1], 'application/octet-stream')
+                return self._send(200, open(fp, 'rb').read(), ct, 'public, max-age=86400')
+            return self._send(404, b'not found')
+        self._send(200, b'Beruniy FC bot: ok')
 
     do_HEAD = do_GET
 
     def do_POST(self):
+        if self.path in ('/api/preview', '/api/card'):
+            n = int(self.headers.get('Content-Length', 0))
+            if n > 6_000_000:
+                return self._send(413, b'too large')
+            try:
+                body = json.loads(self.rfile.read(n))
+                name, pos, num, st, photo = web_card(body)
+                if self.path == '/api/preview':
+                    from PIL import Image
+                    im = Image.open(io.BytesIO(card.render(name, pos, num, photo=photo, stats=st))).crop((110, 70, 970, 1280))
+                    im.thumbnail((600, 900))
+                    out = io.BytesIO()
+                    im.save(out, 'JPEG', quality=85)
+                    return self._send(200, out.getvalue(), 'image/jpeg')
+                user = check_init_data(str(body.get('initData', '')))
+                if not user:
+                    return self._send(403, b'bad initData')
+                img = card.render(name, pos, num, photo=photo, stats=st)
+                uid = int(user['id'])
+                store.upsert('users', ['id'], {'id': uid, 'name': user.get('first_name', ''), 'username': user.get('username', ''),
+                                               'joined': dt.datetime.utcnow().isoformat()})
+                store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num,
+                                               'made': dt.datetime.utcnow().isoformat()})
+                r = tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=uid,
+                       caption=f'🃏 <b>{name.upper()}</b> — {pos}{f" · #{num}" if num is not None else ""}\n'
+                               'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc',
+                       parse_mode='HTML', reply_markup=KB)
+                return self._send(200 if r else 502, b'ok' if r else b'send failed')
+            except Exception:
+                traceback.print_exc()
+                return self._send(400, b'bad request')
         if self.path != '/tg' or self.headers.get('X-Telegram-Bot-Api-Secret-Token') != SECRET:
             self.send_response(403)
             self.end_headers()
@@ -354,6 +449,7 @@ def main():
     if BASE:
         if TOKEN:
             tg('setMyCommands', commands=tg_cmds)
+            tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': '🃏 Karta', 'web_app': {'url': WEBAPP_URL}})
             tg('setWebhook', url=BASE.rstrip('/') + '/tg', secret_token=SECRET,
                allowed_updates=['message', 'callback_query'], drop_pending_updates=False)
         port = int(os.environ.get('PORT', 10000))

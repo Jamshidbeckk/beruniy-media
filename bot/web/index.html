@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="uz"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Beruniy FC — Karta</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@font-face{font-family:Anton;src:url('/assets/Anton.ttf')}
+@font-face{font-family:Mont;src:url('/assets/Montserrat.ttf');font-weight:100 900}
+:root{--gold:#f6c443;--bg:#070b1f;--card:#111a3d;--line:#24305e;--txt:#e9eefb;--mut:#8d97b5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Mont,system-ui,sans-serif}
+body{padding:16px 16px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% -10%,#1b2a6b 0,#070b1f 60%)}
+h1{font-family:Anton;font-weight:400;font-size:34px;letter-spacing:.5px;margin:4px 0 2px;text-align:center;background:linear-gradient(#fff6cf,#f6c443 55%,#b37a12);-webkit-background-clip:text;color:transparent}
+.sub{text-align:center;color:var(--mut);font-size:13px;margin-bottom:14px}
+.prev{position:relative;width:min(78vw,300px);aspect-ratio:860/1210;margin:0 auto 16px;border-radius:22px;overflow:hidden;background:#0d1433;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(246,196,67,.25)}
+.prev img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}
+.prev .spin{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(7,11,31,.35)}
+.prev.loading .spin{display:flex}
+.dot{width:28px;height:28px;border-radius:50%;border:3px solid rgba(246,196,67,.25);border-top-color:var(--gold);animation:r .8s linear infinite}@keyframes r{to{transform:rotate(1turn)}}
+.box{background:rgba(17,26,61,.85);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:12px;font-weight:800;color:var(--mut);letter-spacing:.8px;text-transform:uppercase;margin:0 0 8px}
+input[type=text],input[type=number]{width:100%;background:#0a1130;border:1px solid var(--line);border-radius:12px;color:#fff;font:700 18px Mont;padding:12px 14px;outline:none}
+input:focus{border-color:var(--gold)}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#0a1130;color:var(--txt);border-radius:999px;padding:9px 13px;font:800 14px Mont}
+.chip.on{background:var(--gold);color:#1a1203;border-color:var(--gold)}
+.stat{display:flex;align-items:center;gap:12px;margin:10px 0}
+.stat span{width:78px;font:800 13px Mont;color:var(--txt)}
+.stat b{width:44px;text-align:right;font:400 26px Anton;color:var(--gold)}
+input[type=range]{flex:1;-webkit-appearance:none;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--gold) var(--p,50%),#24305e var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--gold);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.ovr{display:flex;justify-content:space-between;align-items:center;margin-top:6px;padding-top:10px;border-top:1px solid var(--line);font:800 13px Mont;color:var(--mut)}
+.ovr b{font:400 34px Anton;color:var(--gold)}
+.photo{display:flex;gap:12px;align-items:center}
+.ph{width:64px;height:80px;border-radius:12px;background:#0a1130 center/cover;border:1px dashed var(--line);flex:none}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px;font:900 16px Mont;cursor:pointer}
+.btn.sec{background:#0a1130;color:var(--txt);border:1px solid var(--line)}
+.btn.main{background:linear-gradient(#ffe08a,#d9a21f);color:#1a1203;font-size:18px;padding:16px;box-shadow:0 10px 30px rgba(217,162,31,.35)}
+.btn:disabled{opacity:.5}
+.err{color:#ff8a7a;font-size:13px;margin-top:8px;min-height:16px;text-align:center}
+.foot{text-align:center;color:var(--mut);font:800 12px Mont;letter-spacing:2px;margin-top:14px}
+</style></head>
+<body>
+<h1>FUTBOLCHI KARTANG</h1>
+<div class="sub">Ma’lumotlarni kirit — karta shu yerda chiqadi</div>
+<div class="prev" id="prev"><img id="pimg" alt=""><div class="spin"><div class="dot"></div></div></div>
+
+<div class="box">
+  <div class="row">
+    <div style="flex:2"><label>Ism</label><input id="name" type="text" maxlength="16" placeholder="Jamshid" autocomplete="off"></div>
+    <div><label>Raqam</label><input id="num" type="number" min="1" max="99" placeholder="10" inputmode="numeric"></div>
+  </div>
+</div>
+
+<div class="box"><label>Pozitsiya</label><div class="chips" id="pos"></div></div>
+
+<div class="box"><label>Ko‘rsatkichlar</label><div id="stats"></div>
+  <div class="ovr">UMUMIY REYTING <b id="ovr">75</b></div></div>
+
+<div class="box"><label>Rasm</label>
+  <div class="photo"><div class="ph" id="ph"></div>
+    <div style="flex:1"><button class="btn sec" id="pick">📸 Rasm tanlash</button>
+    <div style="font-size:12px;color:var(--mut);margin-top:6px">Yuzing aniq ko‘rinadigan tik rasm eng chiroyli chiqadi. Ixtiyoriy.</div></div></div>
+  <input type="file" id="file" accept="image/*" hidden>
+</div>
+
+<button class="btn main" id="go">✅ KARTANI OLISH</button>
+<div class="err" id="err"></div>
+<div class="foot">BERUNIY.FCC</div>
+
+<script>
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#070b1f');tg.setBackgroundColor('#070b1f')}catch(e){}}
+const POS=['GK','CB','LB','RB','CDM','CM','CAM','LW','RW','ST','CF'];
+const LAB={GK:['DIV','HAN','KIC','REF','SPD','POS']};const DEF=['TEZ','ZARBA','PAS','DRIBL','HIMOYA','KUCH'];
+let pos='ST',stats=[80,80,75,80,60,75],photo=null;
+const $=id=>document.getElementById(id);
+function chips(){$('pos').innerHTML='';POS.forEach(p=>{const b=document.createElement('button');b.className='chip'+(p===pos?' on':'');b.textContent=p;b.onclick=()=>{pos=p;chips();sliders();queue()};$('pos').appendChild(b)})}
+function sliders(){const L=LAB[pos]||DEF;$('stats').innerHTML='';L.forEach((l,i)=>{const d=document.createElement('div');d.className='stat';
+ d.innerHTML=`<span>${l}</span><input type="range" min="1" max="99" value="${stats[i]}"><b>${stats[i]}</b>`;const r=d.querySelector('input'),v=d.querySelector('b');
+ const paint=()=>r.style.setProperty('--p',((r.value-1)/98*100)+'%');paint();
+ r.oninput=()=>{stats[i]=+r.value;v.textContent=r.value;paint();ovr();queue()};$('stats').appendChild(d)});ovr()}
+function ovr(){$('ovr').textContent=Math.round(stats.reduce((a,b)=>a+b,0)/6)}
+function data(){return{name:$('name').value.trim()||'Ism',pos,num:$('num').value?+$('num').value:null,stats,photo}}
+let tmr=null,seq=0;function queue(){clearTimeout(tmr);tmr=setTimeout(preview,450)}
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r}
+async function preview(){const my=++seq;$('prev').classList.add('loading');try{const r=await post('/api/preview',data());const b=await r.blob();if(my!==seq)return;
+ const u=URL.createObjectURL(b);$('pimg').onload=()=>URL.revokeObjectURL(u);$('pimg').src=u}catch(e){}finally{if(my===seq)$('prev').classList.remove('loading')}}
+$('name').oninput=queue;$('num').oninput=()=>{let v=$('num').value;if(v.length>2)$('num').value=v.slice(0,2);queue()};
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const m=900,s=Math.min(1,m/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*s;c.height=img.height*s;
+ c.getContext('2d').drawImage(img,0,0,c.width,c.height);photo=c.toDataURL('image/jpeg',.88);$('ph').style.backgroundImage=`url(${photo})`;$('pick').textContent='🔄 Boshqa rasm';queue()};img.src=URL.createObjectURL(f)};
+$('go').onclick=async()=>{$('err').textContent='';if(!$('name').value.trim()){$('err').textContent='Ismingizni yozing';$('name').focus();return}
+ if(!tg||!tg.initData){$('err').textContent='Bu sahifani Telegram’dagi @BeruniyFc_bot orqali oching';return}
+ $('go').disabled=true;$('go').textContent='⏳ Tayyorlanmoqda…';
+ try{await post('/api/card',Object.assign(data(),{initData:tg.initData}));tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred('success');$('go').textContent='✅ Karta chatga yuborildi!';setTimeout(()=>tg.close(),900)}
+ catch(e){$('err').textContent='Xatolik: qaytadan urinib ko‘ring';$('go').disabled=false;$('go').textContent='✅ KARTANI OLISH'}};
+chips();sliders();preview();
+</script>
+</body></html>
