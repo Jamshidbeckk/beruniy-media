@@ -25,6 +25,13 @@ SCHEMA = [
     'CREATE TABLE IF NOT EXISTS bfc_cards (id BIGINT PRIMARY KEY, name TEXT, pos TEXT, num INTEGER, made TEXT)',
     'CREATE TABLE IF NOT EXISTS bfc_kv (k TEXT PRIMARY KEY, v TEXT)',
     'CREATE TABLE IF NOT EXISTS bfc_votes (poll TEXT, uid BIGINT, opt INTEGER, PRIMARY KEY (poll, uid))',
+    'CREATE TABLE IF NOT EXISTS bfc_refs (uid BIGINT PRIMARY KEY, ref_by BIGINT, at TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_points (uid BIGINT PRIMARY KEY, quiz INTEGER, pred INTEGER)',
+    'CREATE TABLE IF NOT EXISTS bfc_quiz (uid BIGINT, day TEXT, ok INTEGER, PRIMARY KEY (uid, day))',
+    'CREATE TABLE IF NOT EXISTS bfc_matches (id TEXT PRIMARY KEY, home TEXT, away TEXT, kickoff TEXT, result TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_preds (mid TEXT, uid BIGINT, h INTEGER, a INTEGER, pts INTEGER, PRIMARY KEY (mid, uid))',
+    'CREATE TABLE IF NOT EXISTS bfc_casting (uid BIGINT PRIMARY KEY, at TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_team (uid BIGINT, member BIGINT, PRIMARY KEY (uid, member))',
 ]
 
 
@@ -32,7 +39,7 @@ import re as _re
 
 
 def q(sql, args=(), fetch=False):
-    sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes)\b', r'\1 bfc_\2', sql)
+    sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes|refs|points|quiz|matches|preds|casting|team)\b', r'\1 bfc_\2', sql)
     sql = sql.replace('?', PH)
     with _lock:
         c = _conn()
@@ -66,3 +73,8 @@ def kv_get(k, default=None):
 
 def kv_set(k, v):
     upsert('kv', ['k'], {'k': k, 'v': json.dumps(v, ensure_ascii=False)})
+
+
+def add_points(uid, quiz=0, pred=0):
+    q('INSERT INTO bfc_points (uid, quiz, pred) VALUES (?, ?, ?) ON CONFLICT (uid) DO UPDATE SET '
+      'quiz = bfc_points.quiz + excluded.quiz, pred = bfc_points.pred + excluded.pred', (uid, quiz, pred))

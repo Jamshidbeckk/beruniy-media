@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="uz"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Beruniy FC — Admin</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+@font-face{font-family:Anton;src:url('/assets/Anton.ttf')}
+@font-face{font-family:Mont;src:url('/assets/Montserrat.ttf');font-weight:100 900}
+:root{--gold:#f6c443;--bg:#070b1f;--line:#24305e;--txt:#e9eefb;--mut:#8d97b5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:Mont,system-ui,sans-serif;padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+h1{font:400 30px Anton;margin:4px 0 12px;text-align:center;color:var(--gold)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;scrollbar-width:none}
+.tab{flex:none;border:1px solid var(--line);background:#0a1130;color:var(--txt);border-radius:999px;padding:9px 14px;font:800 13px Mont}
+.tab.on{background:var(--gold);color:#1a1203;border-color:var(--gold)}
+.box{background:rgba(17,26,61,.85);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{font:900 14px Mont;letter-spacing:1px;color:var(--mut);margin:0 0 10px;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:#0a1130;border:1px solid var(--line);border-radius:14px;padding:12px}
+.kpi b{display:block;font:400 32px Anton;color:var(--gold)}.kpi span{font:700 12px Mont;color:var(--mut)}
+input,textarea{width:100%;background:#0a1130;border:1px solid var(--line);border-radius:12px;color:#fff;font:600 16px Mont;padding:11px 12px;margin-bottom:8px;outline:none}
+textarea{min-height:90px;resize:vertical}
+.btn{width:100%;border:0;border-radius:12px;padding:13px;font:900 15px Mont;background:linear-gradient(#ffe08a,#d9a21f);color:#1a1203;margin-top:2px}
+.btn.sec{background:#0a1130;color:var(--txt);border:1px solid var(--line)}
+.btn.sm{width:auto;padding:8px 12px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);font:600 14px Mont}
+.item:last-child{border:0}.item small{color:var(--mut);display:block;font-size:12px}
+.bar{height:8px;border-radius:8px;background:#24305e;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.msg{font:700 13px Mont;color:#9fe39f;min-height:16px;margin-top:6px}.msg.err{color:#ff8a7a}
+.pane{display:none}.pane.on{display:block}
+.mini{width:56px!important;text-align:center;margin:0!important}
+</style></head><body>
+<h1>🛠 BERUNIY FC · ADMIN</h1>
+<div class="tabs" id="tabs"></div>
+
+<div class="pane" data-t="📊 Statistika">
+  <div class="grid" id="kpis"></div>
+  <div class="box" style="margin-top:12px"><h2>🏆 Reyting TOP-10</h2><div id="top"></div></div>
+</div>
+
+<div class="pane" data-t="🗳 Ovoz">
+  <div class="box"><h2>Joriy ovoz berish</h2><div id="poll"></div><button class="btn sec" onclick="act('poll_close').then(load)">Yopish</button></div>
+  <div class="box"><h2>Yangi ovoz berish</h2>
+    <input id="pq" placeholder="Savol: Asrorga qaysi raqam?">
+    <textarea id="po" placeholder="Variantlar — har biri yangi qatorda&#10;7&#10;10&#10;11"></textarea>
+    <button class="btn" onclick="act('poll_new',{q:v('pq'),opts:v('po').split('\n')}).then(r=>{say('pmsg',r,'Ochildi ✅');load()})">Ochish</button><div class="msg" id="pmsg"></div></div>
+</div>
+
+<div class="pane" data-t="🔮 O‘yinlar">
+  <div class="box"><h2>Yangi o‘yin (taxmin uchun)</h2>
+    <div class="row"><input id="mh" placeholder="Uy egasi"><input id="ma" placeholder="Mehmon"></div>
+    <input id="mk" type="datetime-local"><div style="font-size:12px;color:var(--mut);margin:-4px 0 8px">Toshkent vaqti bilan</div>
+    <button class="btn" onclick="act('match_add',{home:v('mh'),away:v('ma'),kickoff:v('mk')}).then(r=>{say('mmsg',r,'Qo‘shildi ✅');matches()})">Qo‘shish</button><div class="msg" id="mmsg"></div></div>
+  <div class="box"><h2>O‘yinlar va natija</h2><div id="mlist"></div></div>
+</div>
+
+<div class="pane" data-t="🏆 Haftaning kartasi">
+  <div class="box"><h2>So‘nggi kartalar</h2><div id="clist"></div><div class="msg" id="cmsg"></div></div>
+</div>
+
+<div class="pane" data-t="🎬 Kasting">
+  <div class="box"><h2>Serialda chiqishni xohlaganlar</h2><div id="cast"></div></div>
+</div>
+
+<div class="pane" data-t="📢 Xabar">
+  <div class="box"><h2>Yangi qism haqida xabar</h2><div id="eps"></div><div class="msg" id="emsg"></div></div>
+  <div class="box"><h2>Hammaga xabar</h2><textarea id="bt" placeholder="Matn…"></textarea>
+    <button class="btn" onclick="if(confirmSend())act('broadcast',{text:v('bt')}).then(r=>say('bmsg',r,'Yuborilmoqda: '+(r.queued||0)+' kishiga ✅'))">Yuborish</button><div class="msg" id="bmsg"></div></div>
+</div>
+
+<script>
+const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#070b1f');tg.setBackgroundColor('#070b1f')}catch(e){}}
+const $=id=>document.getElementById(id),v=id=>$(id).value,esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function act(action,extra={}){const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({initData:tg?tg.initData:'',action},extra))});
+ if(r.status===403){document.body.innerHTML='<h1>⛔ Faqat admin uchun</h1>';throw 0}return r.json()}
+function say(id,r,ok){const m=$(id);m.className='msg'+(r.error?' err':'');m.textContent=r.error||ok}
+function confirmSend(){return !tg||!tg.showConfirm?confirm('Hammaga yuborilsinmi?'):(tg.showConfirm('Hammaga yuborilsinmi?',ok=>{if(ok)act('broadcast',{text:v('bt')}).then(r=>say('bmsg',r,'Yuborilmoqda ✅'))}),false)}
+// tabs
+const secs=[...document.querySelectorAll('.pane')];secs.forEach((s,i)=>{const b=document.createElement('button');b.className='tab';b.textContent=s.dataset.t;b.onclick=()=>show(i);$('tabs').appendChild(b)});
+function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps][i]()}
+async function load(){const s=await act('stats');
+ $('kpis').innerHTML=[['users','👥 Foydalanuvchi'],['cards','🃏 Karta'],['refs','🎁 Taklif orqali'],['casting','🎬 Kasting'],['quiz_today','🧠 Bugun viktorina']].map(([k,l])=>`<div class="kpi"><b>${s[k]}</b><span>${l}</span></div>`).join('');
+ $('top').innerHTML=s.top.length?s.top.map((t,i)=>`<div class="item"><span>${i+1}. ${esc(t.name)}</span><b>${t.score}</b></div>`).join(''):'<div class="item">Hali yo‘q</div>';
+ if(s.poll){const tot=Object.values(s.poll_counts).reduce((a,b)=>a+b,0)||1;$('poll').innerHTML=`<div style="font:800 15px Mont;margin-bottom:8px">${esc(s.poll.q)}</div>`+s.poll.opts.map((o,i)=>{const n=s.poll_counts[i]||0;return `<div class="item" style="display:block">${esc(o)} — <b>${n}</b><div class="bar"><i style="width:${n/tot*100}%"></i></div></div>`}).join('')}
+ else $('poll').innerHTML='<div class="item">Ochiq ovoz berish yo‘q</div>'}
+async function matches(){const r=await act('matches');$('mlist').innerHTML=r.matches.length?r.matches.map(m=>`<div class="item"><div>${esc(m.home)} – ${esc(m.away)}<small>${m.kickoff} · taxminlar: ${m.preds}</small></div>`+
+ (m.result?`<b>${m.result}</b>`:`<div class="row" style="flex:none;gap:4px"><input class="mini" id="h_${m.id}" inputmode="numeric" placeholder="0"><input class="mini" id="a_${m.id}" inputmode="numeric" placeholder="0"><button class="btn sm" onclick="res('${m.id}')">✓</button></div>`)+'</div>').join(''):'<div class="item">O‘yin yo‘q</div>'}
+async function res(id){const h=v('h_'+id),a=v('a_'+id);if(h===''||a==='')return;await act('match_result',{id,h:+h,a:+a});setTimeout(matches,800)}
+async function cards(){const r=await act('cards_recent');$('clist').innerHTML=r.cards.length?r.cards.map(c=>`<div class="item"><div>${esc(c.name)} · ${c.pos}${c.num?' #'+c.num:''}<small>${c.made}</small></div><button class="btn sm" onclick="pick(${c.uid})">🏆 Tanlash</button></div>`).join(''):'<div class="item">Hali karta yo‘q</div>'}
+async function pick(uid){const r=await act('weekly_pick',{uid});say('cmsg',r,'Tanlandi ✅ Karta rasmi sizga botda yuborildi')}
+async function casting(){const r=await act('casting');$('cast').innerHTML=r.casting.length?r.casting.map(c=>`<div class="item"><div>${esc(c.name)} ${c.pos?'· '+c.pos:''}<small>${c.username?'@'+esc(c.username):'id '+c.uid} · ${c.at}</small></div></div>`).join(''):'<div class="item">Hali hech kim yo‘q</div>'}
+async function eps(){const r=await act('episodes');$('eps').innerHTML=r.episodes.map(e=>`<div class="item"><span>${e.n}-qism · ${esc(e.title)}</span><button class="btn sm" onclick="act('notify_episode',{n:${e.n}}).then(r=>say('emsg',r,'Xabar yuborilmoqda ✅'))">📢 Xabar</button></div>`).join('')}
+show(0);
+</script></body></html>

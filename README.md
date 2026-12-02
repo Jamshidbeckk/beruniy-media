@@ -11,5 +11,9 @@
 | `GITHUB_TOKEN` | ixtiyoriy: shu repoga Contents read/write ruxsatli token — botga yuborilgan video shu yerga yuklanadi |
 | `DATABASE_URL` | ixtiyoriy: Postgres; bo‘lmasa SQLite |
 
+Qo‘shimcha: `CHANNEL` — kartadan oldin obuna talab qilinadigan kanal (masalan `@beruniyfc`, bot kanalda admin bo‘lishi kerak).
+
+Funksiyalar: Web App karta, 💎 brilliant karta (3 do‘st), jamoa rasmi, kunlik viktorina, hisob taxmini, reyting, serial kastingi, yangi qism xabari, haftaning kartasi, admin paneli (`/panel`).
+
 Admin buyruqlari: `/admin`, `/ovoz_yangi Savol | A | B`, `/natija`, `/ovoz_yop`, `/stat`, `/xabar matn`.
 

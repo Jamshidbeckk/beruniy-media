@@ -40,11 +40,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 .btn.main{background:linear-gradient(#ffe08a,#d9a21f);color:#1a1203;font-size:18px;padding:16px;box-shadow:0 10px 30px rgba(217,162,31,.35)}
 .btn:disabled{opacity:.5}
 .err{color:#ff8a7a;font-size:13px;margin-top:8px;min-height:16px;text-align:center}
+.tier{display:none;margin:0 auto 12px;max-width:340px;text-align:center;font:800 13px Mont;padding:10px 14px;border-radius:14px;background:rgba(140,236,255,.08);border:1px solid rgba(140,236,255,.35);color:#bff4ff}
 .foot{text-align:center;color:var(--mut);font:800 12px Mont;letter-spacing:2px;margin-top:14px}
 </style></head>
 <body>
 <h1>FUTBOLCHI KARTANG</h1>
 <div class="sub">Ma’lumotlarni kirit — karta shu yerda chiqadi</div>
+<div class="tier" id="tier"></div>
 <div class="prev" id="prev"><img id="pimg" alt=""><div class="spin"><div class="dot"></div></div></div>
 
 <div class="box">
@@ -82,7 +84,7 @@ function sliders(){const L=LAB[pos]||DEF;$('stats').innerHTML='';L.forEach((l,i)
  const paint=()=>r.style.setProperty('--p',((r.value-1)/98*100)+'%');paint();
  r.oninput=()=>{stats[i]=+r.value;v.textContent=r.value;paint();ovr();queue()};$('stats').appendChild(d)});ovr()}
 function ovr(){$('ovr').textContent=Math.round(stats.reduce((a,b)=>a+b,0)/6)}
-function data(){return{name:$('name').value.trim()||'Ism',pos,num:$('num').value?+$('num').value:null,stats,photo}}
+function data(){return{name:$('name').value.trim()||'Ism',pos,num:$('num').value?+$('num').value:null,stats,photo,initData:tg?tg.initData:''}}
 let tmr=null,seq=0;function queue(){clearTimeout(tmr);tmr=setTimeout(preview,450)}
 async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw new Error(await r.text());return r}
 async function preview(){const my=++seq;$('prev').classList.add('loading');try{const r=await post('/api/preview',data());const b=await r.blob();if(my!==seq)return;
@@ -94,8 +96,13 @@ $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Imag
 $('go').onclick=async()=>{$('err').textContent='';if(!$('name').value.trim()){$('err').textContent='Ismingizni yozing';$('name').focus();return}
  if(!tg||!tg.initData){$('err').textContent='Bu sahifani Telegram’dagi @BeruniyFc_bot orqali oching';return}
  $('go').disabled=true;$('go').textContent='⏳ Tayyorlanmoqda…';
- try{await post('/api/card',Object.assign(data(),{initData:tg.initData}));tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred('success');$('go').textContent='✅ Karta chatga yuborildi!';setTimeout(()=>tg.close(),900)}
+ try{const r=await fetch('/api/card',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data())});
+  if(r.status===412){const j=await r.json();$('err').innerHTML='📢 Avval kanalimizga obuna bo‘ling, keyin qayta bosing.';$('go').disabled=false;$('go').textContent='✅ KARTANI OLISH';if(j.channel)tg.openTelegramLink(j.channel);return}
+  if(!r.ok)throw new Error('x');tg.HapticFeedback&&tg.HapticFeedback.notificationOccurred('success');$('go').textContent='✅ Karta chatga yuborildi!';setTimeout(()=>tg.close(),900)}
  catch(e){$('err').textContent='Xatolik: qaytadan urinib ko‘ring';$('go').disabled=false;$('go').textContent='✅ KARTANI OLISH'}};
-chips();sliders();preview();
+async function me(){if(!tg||!tg.initData)return;try{const r=await post('/api/me',{initData:tg.initData});const j=await r.json();const t=$('tier');t.style.display='block';
+ t.innerHTML=j.tier==='diamond'?'💎 Sizning kartangiz BRILLIANT!':`🎁 ${j.need} ta do‘st taklif qiling — karta 💎 BRILLIANT bo‘ladi (${j.refs}/${j.need})`;
+ if(j.card){const c=j.card;$('name').value=c.name||'';if(c.num)$('num').value=c.num;if(c.pos)pos=c.pos;if(c.stats&&c.stats.length===6)stats=c.stats;chips();sliders();preview()}}catch(e){}}
+chips();sliders();preview();me();
 </script>
 </body></html>

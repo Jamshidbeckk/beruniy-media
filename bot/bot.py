@@ -1,25 +1,30 @@
-"""Beruniy FC Telegram bot: player cards, votes, series episodes, admin video upload.
+"""Beruniy FC Telegram bot.
+
+Features: player cards (Web App + chat), referral tiers (gold -> diamond), channel-subscription gate,
+votes, daily quiz + leaderboard, match predictions, 5-a-side team image, series episodes + new-episode
+broadcast, casting sign-up, weekly card pick, admin Web App panel.
 
 Env:
-  BOT_TOKEN        token from @BotFather (required, set it in the host's dashboard, never in git)
-  ADMIN_IDS        comma-separated Telegram user ids allowed to use admin commands
-  DATABASE_URL     optional Postgres URL (otherwise SQLite file)
-  GITHUB_TOKEN     optional, fine-grained token with Contents read/write on GITHUB_REPO (for video upload)
-  GITHUB_REPO      default Jamshidbeckk/beruniy-media
-  RENDER_EXTERNAL_URL / PUBLIC_URL  public base URL -> webhook mode; absent -> long polling
+  BOT_TOKEN      token from @BotFather (set in host dashboard; never commit)
+  ADMIN_IDS      comma-separated Telegram user ids
+  CHANNEL        optional channel username (e.g. @beruniyfc) required before getting a card; bot must be admin there
+  DATABASE_URL   optional Postgres URL (else SQLite)
+  GITHUB_TOKEN / GITHUB_REPO  optional, admin video upload
+  RENDER_EXTERNAL_URL / PUBLIC_URL  public base URL -> webhook + Web App
 """
 import base64
-import hmac
-import io
-import urllib.parse
 import datetime as dt
 import hashlib
+import hmac
+import io
 import json
 import os
+import random
 import re
 import threading
 import time
 import traceback
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import requests
@@ -31,30 +36,57 @@ TOKEN = os.environ.get('BOT_TOKEN', '')
 API = f'https://api.telegram.org/bot{TOKEN}'
 FILE_API = f'https://api.telegram.org/file/bot{TOKEN}'
 ADMINS = {int(x) for x in re.findall(r'\d+', os.environ.get('ADMIN_IDS', ''))}
+CHANNEL = os.environ.get('CHANNEL', '').strip()
 GH_TOKEN = os.environ.get('GITHUB_TOKEN', '')
 GH_REPO = os.environ.get('GITHUB_REPO', 'Jamshidbeckk/beruniy-media')
-BASE = os.environ.get('PUBLIC_URL') or os.environ.get('RENDER_EXTERNAL_URL') or ''
+BASE = (os.environ.get('PUBLIC_URL') or os.environ.get('RENDER_EXTERNAL_URL') or '').rstrip('/')
 SECRET = hashlib.sha256(('wh' + TOKEN).encode()).hexdigest()[:32]
 IG = 'https://www.instagram.com/beruniy.fcc/'
-EPS = os.path.join(os.path.dirname(__file__), 'episodes.json')
-
-B_CARD, B_VOTE, B_EPS, B_IG = '🃏 Kartam', '🗳 Ovoz berish', '🎬 Serial qismlari', '📲 Instagram'
-WEBAPP_URL = BASE.rstrip('/') + '/app' if BASE else ''
-_card_btn = {'text': B_CARD, 'web_app': {'url': WEBAPP_URL}} if WEBAPP_URL else {'text': B_CARD}
-KB = {'keyboard': [[_card_btn, {'text': B_VOTE}], [{'text': B_EPS}, {'text': B_IG}]], 'resize_keyboard': True}
-WEB = os.path.join(os.path.dirname(__file__), 'web')
-ASSETS = os.path.join(os.path.dirname(__file__), 'assets')
+HERE = os.path.dirname(__file__)
+EPS = os.path.join(HERE, 'episodes.json')
+WEB = os.path.join(HERE, 'web')
+ASSETS = os.path.join(HERE, 'assets')
+QUIZ = json.load(open(os.path.join(HERE, 'quiz.json'), encoding='utf-8'))
+TZ = dt.timezone(dt.timedelta(hours=5))  # Tashkent
+DIAMOND_AT = 3
+BOT_USER = {'u': ''}
 STATE = {}
 
+WEBAPP_URL = BASE + '/app' if BASE else ''
+ADMIN_URL = BASE + '/admin' if BASE else ''
+B_CARD, B_VOTE, B_QUIZ, B_PRED = '🃏 Kartam', '🗳 Ovoz berish', '🧠 Viktorina', '🔮 Hisob taxmini'
+B_TEAM, B_REF, B_EPS, B_TOP = '👥 Jamoam', '🎁 Do‘st taklif', '🎬 Serial', '🏆 Reyting'
+B_NOPHOTO = '⏭ Rasmsiz davom etish'
 
+
+def kb():
+    c = {'text': B_CARD, 'web_app': {'url': WEBAPP_URL}} if WEBAPP_URL else {'text': B_CARD}
+    return {'keyboard': [[c, {'text': B_TEAM}], [{'text': B_QUIZ}, {'text': B_PRED}],
+                         [{'text': B_VOTE}, {'text': B_TOP}], [{'text': B_REF}, {'text': B_EPS}]],
+            'resize_keyboard': True}
+
+
+def now():
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def iso():
+    return now().isoformat(timespec='seconds')
+
+
+# ---------------------------------------------------------------- telegram
 def tg(method, files=None, **data):
     for k, v in list(data.items()):
         if isinstance(v, (dict, list)):
             data[k] = json.dumps(v, ensure_ascii=False)
-    r = requests.post(f'{API}/{method}', data=data, files=files, timeout=120)
-    j = r.json()
+    try:
+        r = requests.post(f'{API}/{method}', data=data, files=files, timeout=120)
+        j = r.json()
+    except Exception as e:
+        print('TG EXC', method, e)
+        return None
     if not j.get('ok'):
-        print('TG ERR', method, j)
+        print('TG ERR', method, j.get('description'))
     return j.get('result')
 
 
@@ -62,66 +94,127 @@ def send(chat, text, **kw):
     return tg('sendMessage', chat_id=chat, text=text, parse_mode='HTML', disable_web_page_preview=True, **kw)
 
 
-def episodes():
-    try:
-        eps = json.load(open(EPS, encoding='utf-8'))
-    except Exception:
-        return []
-    now = dt.datetime.utcnow().isoformat()
-    return [e for e in eps if e.get('release', '') <= now]
-
-
 def is_admin(uid):
     return uid in ADMINS
 
 
-# ---------- features
-def start(msg):
-    u = msg['from']
-    store.upsert('users', ['id'], {'id': u['id'], 'name': u.get('first_name', ''), 'username': u.get('username', ''),
-                                   'joined': dt.datetime.utcnow().isoformat()})
-    send(msg['chat']['id'],
-         f"Assalomu alaykum, <b>{u.get('first_name', '')}</b>! ⚽\n\n"
-         "Bu — <b>BERUNIY FC</b> rasmiy boti.\n\n"
-         f"{B_CARD} — ismingiz bilan futbolchi kartasi\n"
-         f"{B_VOTE} — serial qahramoni haqida ovoz bering\n"
-         f"{B_EPS} — «Noldan yulduzgacha» qismlari\n"
-         f"{B_IG} — Instagram sahifamiz", reply_markup=KB)
+def esc(s):
+    return str(s).replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+
+
+# ---------------------------------------------------------------- users / referrals / tiers
+def register(u, ref=None):
+    uid = u['id']
+    new = not store.q('SELECT 1 FROM users WHERE id=?', (uid,), True)
+    store.upsert('users', ['id'], {'id': uid, 'name': u.get('first_name', ''), 'username': u.get('username', ''),
+                                   'joined': iso()})
+    if new and ref and ref != uid and store.q('SELECT 1 FROM users WHERE id=?', (ref,), True):
+        store.q('INSERT INTO refs (uid, ref_by, at) VALUES (?, ?, ?) ON CONFLICT (uid) DO NOTHING', (uid, ref, iso()))
+        n = ref_count(ref)
+        if n == DIAMOND_AT:
+            send(ref, f'💎 Tabriklaymiz! {n} ta do‘stingiz qo‘shildi — kartangiz endi <b>BRILLIANT</b>!\n'
+                      f'Yangi kartani olish uchun {B_CARD} ni bosing.')
+        elif n < DIAMOND_AT:
+            send(ref, f'🎁 Do‘stingiz <b>{esc(u.get("first_name", ""))}</b> botga qo‘shildi! '
+                      f'Brilliant kartagacha yana {DIAMOND_AT - n} ta do‘st qoldi.')
+        if len(team_members(ref)) < 4:
+            store.q('INSERT INTO team (uid, member) VALUES (?, ?) ON CONFLICT DO NOTHING', (ref, uid))
+    return new
+
+
+def ref_count(uid):
+    return int(store.q('SELECT COUNT(*) FROM refs WHERE ref_by=?', (uid,), True)[0][0])
+
+
+def tier(uid):
+    return 'diamond' if ref_count(uid) >= DIAMOND_AT else 'gold'
+
+
+def ref_link(uid):
+    return f'https://t.me/{BOT_USER["u"]}?start=ref_{uid}'
+
+
+def show_ref(chat, uid):
+    n = ref_count(uid)
+    left = max(0, DIAMOND_AT - n)
+    status = '💎 Kartangiz BRILLIANT!' if not left else f'Brilliant kartagacha yana <b>{left}</b> ta do‘st kerak.'
+    share = 'https://t.me/share/url?' + urllib.parse.urlencode({'url': ref_link(uid), 'text': '⚽ O‘z futbolchi kartangni yasa — Beruniy FC boti!'})
+    send(chat, f'🎁 <b>Do‘stlaringni taklif qil</b>\n\nSening havolang:\n<code>{ref_link(uid)}</code>\n\n'
+               f'Taklif qilganlaring: <b>{n}</b>\n{status}\n\n'
+               f'Havola orqali kelgan do‘stlar avtomatik jamoangga qo‘shiladi 👥',
+         reply_markup={'inline_keyboard': [[{'text': '📤 Do‘stlarga yuborish', 'url': share}]]})
+
+
+# ---------------------------------------------------------------- channel gate
+def channel_url():
+    return f'https://t.me/{CHANNEL.lstrip("@")}' if CHANNEL else ''
+
+
+def is_member(uid):
+    if not CHANNEL:
+        return True
+    r = tg('getChatMember', chat_id=CHANNEL, user_id=uid)
+    if r is None:
+        return True  # bot not admin / channel misconfigured: don't block users
+    return r.get('status') in ('creator', 'administrator', 'member') or bool(r.get('is_member'))
+
+
+def ask_join(chat):
+    send(chat, '📢 Kartani olish uchun avval kanalimizga obuna bo‘ling, keyin «✅ Tekshirish» ni bosing.',
+         reply_markup={'inline_keyboard': [[{'text': '📢 Kanalga o‘tish', 'url': channel_url()}],
+                                           [{'text': '✅ Tekshirish', 'callback_data': 'chk'}]]})
+
+
+# ---------------------------------------------------------------- cards
+def card_info(uid):
+    return store.kv_get(f'card:{uid}')
+
+
+def deliver_card(uid, name, pos, num, stats, photo=None, chat=None):
+    chat = chat or uid
+    t = tier(uid)
+    img = card.render(name, pos, num, photo=photo, stats=stats, tier=t)
+    store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num, 'made': iso()})
+    cap = (f'🃏 <b>{esc(name.upper())}</b> — {pos}{f" · #{num}" if num is not None else ""}'
+           f'{"  💎" if t == "diamond" else ""}\n'
+           'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc')
+    r = tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat, caption=cap, parse_mode='HTML',
+           reply_markup={'inline_keyboard': [[{'text': '🎬 Serialda chiqishni xohlayman', 'callback_data': 'cast'}],
+                                             [{'text': '👥 Jamoamni ko‘rish', 'callback_data': 'team'},
+                                              {'text': '🎁 Do‘st taklif', 'callback_data': 'ref'}]]})
+    fid = r['photo'][-1]['file_id'] if r and r.get('photo') else None
+    store.kv_set(f'card:{uid}', {'name': name, 'pos': pos, 'num': num, 'stats': stats, 'fid': fid, 'made': iso()})
+    if t == 'gold':
+        send(chat, f'💎 {DIAMOND_AT} ta do‘stingni taklif qilsang, kartang <b>BRILLIANT</b> bo‘ladi! {B_REF}', reply_markup=kb())
+    return r
 
 
 def ask_card(chat, uid):
     if WEBAPP_URL:
-        send(chat, '🃏 Kartangni yasash uchun tugmani bosing:',
-             reply_markup={'inline_keyboard': [[{'text': '🃏 Kartani yasash', 'web_app': {'url': WEBAPP_URL}}]]})
-        return
+        return send(chat, '🃏 Kartangni yasash uchun tugmani bosing:',
+                    reply_markup={'inline_keyboard': [[{'text': '🃏 Kartani yasash', 'web_app': {'url': WEBAPP_URL}}]]})
+    if not is_member(uid):
+        return ask_join(chat)
     STATE[uid] = {'step': 'card'}
-    send(chat, "Ismingiz, pozitsiyangiz va raqamingizni yozing (keyin ko‘rsatkichlaringiz va rasmingizni so‘rayman).\n\nMasalan: <code>Jamshid, ST, 10</code>\n"
-               "Pozitsiyalar: GK, CB, LB, RB, CM, CAM, LW, RW, ST yoki o‘zbekcha (darvozabon, himoyachi, hujumchi, qanot…)")
-
-
-B_NOPHOTO = '⏭ Rasmsiz davom etish'
+    send(chat, 'Ismingiz, pozitsiyangiz va raqamingizni yozing.\n\nMasalan: <code>Jamshid, ST, 10</code>')
 
 
 def card_text(chat, uid, text):
     p = card.parse(text)
     if not p:
-        return send(chat, 'Ismingizni yozing, masalan: <code>Jamshid, ST, 10</code>')
+        return send(chat, 'Masalan: <code>Jamshid, ST, 10</code>')
     STATE[uid] = {'step': 'stats', 'p': p}
     labs = card.labels_for(p[1])
-    send(chat, '📊 Endi 6 ta ko‘rsatkichingizni yozing (har biri 1–99):\n'
-               + '\n'.join(f'{i + 1}. {l}' for i, l in enumerate(labs))
-               + '\n\nTartib bilan, bo‘sh joy bilan. Masalan: <code>88 85 76 82 45 79</code>\n'
-               'Umumiy reyting shulardan o‘rtacha hisoblanadi.')
+    send(chat, '📊 6 ta ko‘rsatkichingizni yozing (1–99):\n' + '\n'.join(f'{i + 1}. {l}' for i, l in enumerate(labs)) +
+         '\n\nMasalan: <code>88 85 76 82 45 79</code>')
 
 
 def stats_text(chat, uid, text):
-    st = STATE[uid]
     nums = card.parse_stats(text)
     if not nums:
-        return send(chat, '6 ta son yozing, har biri 1 dan 99 gacha. Masalan: <code>88 85 76 82 45 79</code>')
-    STATE[uid] = {'step': 'photo', 'p': st['p'], 'stats': nums}
-    send(chat, '📸 Endi o‘z rasmingizni yuboring — kartaga qo‘yaman.\n'
-               'Yuzingiz aniq ko‘rinadigan, tik (vertikal) rasm eng chiroyli chiqadi.',
+        return send(chat, '6 ta son yozing, har biri 1–99. Masalan: <code>88 85 76 82 45 79</code>')
+    STATE[uid] = dict(STATE[uid], step='photo', stats=nums)
+    send(chat, '📸 Endi rasmingizni yuboring — kartaga qo‘yaman.',
          reply_markup={'keyboard': [[{'text': B_NOPHOTO}]], 'resize_keyboard': True, 'one_time_keyboard': True})
 
 
@@ -129,43 +222,25 @@ def download_photo(m):
     ph = (m.get('photo') or [None])[-1]
     doc = m.get('document') or {}
     fid = ph['file_id'] if ph else (doc.get('file_id') if str(doc.get('mime_type', '')).startswith('image/') else None)
-    if not fid:
-        return None
-    fp = tg('getFile', file_id=fid)
-    if not fp:
-        return None
-    return requests.get(f'{FILE_API}/{fp["file_path"]}', timeout=60).content
+    fp = tg('getFile', file_id=fid) if fid else None
+    return requests.get(f'{FILE_API}/{fp["file_path"]}', timeout=60).content if fp else None
 
 
-def make_card(chat, uid, p, photo=None, stats=None):
-    name, pos, num = p
-    tg('sendChatAction', chat_id=chat, action='upload_photo')
-    img = card.render(name, pos, num, photo=photo, stats=stats)
-    store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num,
-                                   'made': dt.datetime.utcnow().isoformat()})
-    tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat,
-       caption=f'🃏 <b>{name.upper()}</b> — {pos}{f" · #{num}" if num is not None else ""}\n'
-                              'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc',
-       parse_mode='HTML', reply_markup=KB)
-    STATE.pop(uid, None)
-
-
+# ---------------------------------------------------------------- votes
 def poll_markup(p, counts):
     return {'inline_keyboard': [[{'text': f'{o}  ·  {counts.get(i, 0)}', 'callback_data': f'v:{p["id"]}:{i}'}]
                                 for i, o in enumerate(p['opts'])]}
 
 
 def counts_of(pid):
-    rows = store.q('SELECT opt, COUNT(*) FROM votes WHERE poll=? GROUP BY opt', (pid,), True)
-    return {int(o): int(n) for o, n in rows}
+    return {int(o): int(n) for o, n in store.q('SELECT opt, COUNT(*) FROM votes WHERE poll=? GROUP BY opt', (pid,), True)}
 
 
 def show_vote(chat):
     p = store.kv_get('poll')
     if not p:
         return send(chat, 'Hozir ochiq ovoz berish yo‘q. Yangi qism chiqishi bilan e’lon qilamiz! ⚽')
-    send(chat, f'🗳 <b>{p["q"]}</b>\n\nVariantni tanlang (ovozni o‘zgartirsa bo‘ladi):',
-         reply_markup=poll_markup(p, counts_of(p['id'])))
+    send(chat, f'🗳 <b>{esc(p["q"])}</b>\n\nVariantni tanlang (o‘zgartirsa bo‘ladi):', reply_markup=poll_markup(p, counts_of(p['id'])))
 
 
 def on_vote(cq, pid, opt):
@@ -176,23 +251,190 @@ def on_vote(cq, pid, opt):
     tg('answerCallbackQuery', callback_query_id=cq['id'], text=f'✅ Ovozingiz: {p["opts"][opt]}')
     m = cq.get('message')
     if m:
-        tg('editMessageReplyMarkup', chat_id=m['chat']['id'], message_id=m['message_id'],
-           reply_markup=poll_markup(p, counts_of(pid)))
+        tg('editMessageReplyMarkup', chat_id=m['chat']['id'], message_id=m['message_id'], reply_markup=poll_markup(p, counts_of(pid)))
+
+
+def new_poll(q, opts):
+    p = {'id': hashlib.md5((q + iso()).encode()).hexdigest()[:8], 'q': q, 'opts': opts[:10]}
+    store.kv_set('poll', p)
+    return p
+
+
+# ---------------------------------------------------------------- quiz + leaderboard
+def today():
+    return now().astimezone(TZ).date()
+
+
+def quiz_of(day):
+    return QUIZ[(day.toordinal() * 7919) % len(QUIZ)]
+
+
+def show_quiz(chat, uid):
+    d = today()
+    q = quiz_of(d)
+    done = store.q('SELECT ok FROM quiz WHERE uid=? AND day=?', (uid, d.isoformat()), True)
+    if done:
+        ok = done[0][0]
+        return send(chat, f'🧠 Bugungi savolga javob bergansiz — {"✅ to‘g‘ri (+10)" if ok else "❌ noto‘g‘ri"}.\n'
+                          f'To‘g‘ri javob: <b>{esc(q["o"][q["a"]])}</b>\n\nErtaga yangi savol! {B_TOP}')
+    order = list(range(len(q['o'])))
+    random.Random(d.toordinal()).shuffle(order)
+    send(chat, f'🧠 <b>Kunning savoli</b>\n\n{esc(q["q"])}\n\nTo‘g‘ri javob = +10 ball',
+         reply_markup={'inline_keyboard': [[{'text': q['o'][i], 'callback_data': f'q:{d.isoformat()}:{i}'}] for i in order]})
+
+
+def on_quiz(cq, day, i):
+    uid = cq['from']['id']
+    d = today().isoformat()
+    if day != d:
+        return tg('answerCallbackQuery', callback_query_id=cq['id'], text='Bu savol eskirgan — bugungisini oching.')
+    if store.q('SELECT 1 FROM quiz WHERE uid=? AND day=?', (uid, d), True):
+        return tg('answerCallbackQuery', callback_query_id=cq['id'], text='Siz allaqachon javob bergansiz.')
+    q = quiz_of(today())
+    ok = int(i == q['a'])
+    store.q('INSERT INTO quiz (uid, day, ok) VALUES (?, ?, ?)', (uid, d, ok))
+    if ok:
+        store.add_points(uid, quiz=10)
+    tg('answerCallbackQuery', callback_query_id=cq['id'], text='✅ To‘g‘ri! +10 ball' if ok else '❌ Noto‘g‘ri')
+    m = cq.get('message')
+    if m:
+        tg('editMessageText', chat_id=m['chat']['id'], message_id=m['message_id'], parse_mode='HTML',
+           text=f'🧠 {esc(q["q"])}\n\n{"✅ To‘g‘ri! +10 ball" if ok else "❌ Noto‘g‘ri."}\n'
+                f'Javob: <b>{esc(q["o"][q["a"]])}</b>\n\nErtaga yangi savol!')
+
+
+def leaderboard(limit=10):
+    return store.q('SELECT p.uid, u.name, p.quiz + p.pred AS s FROM points p LEFT JOIN bfc_users u ON u.id = p.uid '
+                   'ORDER BY s DESC LIMIT ?', (limit,), True)
+
+
+def show_top(chat, uid):
+    rows = leaderboard()
+    medal = ['🥇', '🥈', '🥉']
+    lines = [f'{medal[i] if i < 3 else f"{i + 1}."} {esc(n or "—")} — <b>{s}</b>' for i, (u, n, s) in enumerate(rows)]
+    me = store.q('SELECT quiz, pred FROM points WHERE uid=?', (uid,), True)
+    my = f'\n\nSizda: <b>{sum(me[0])}</b> ball (viktorina {me[0][0]}, taxmin {me[0][1]})' if me else '\n\nHali ballingiz yo‘q.'
+    send(chat, '🏆 <b>Reyting</b> (viktorina + hisob taxmini)\n\n' + ('\n'.join(lines) or 'Hali hech kim yo‘q.') + my)
+
+
+# ---------------------------------------------------------------- predictions
+def open_matches():
+    return store.q('SELECT id, home, away, kickoff FROM matches WHERE result IS NULL AND kickoff > ? ORDER BY kickoff', (iso(),), True)
+
+
+def fmt_ko(k):
+    return dt.datetime.fromisoformat(k).astimezone(TZ).strftime('%d.%m %H:%M')
+
+
+def show_pred(chat, uid):
+    ms = open_matches()
+    if not ms:
+        return send(chat, '🔮 Hozir taxmin uchun o‘yin yo‘q. Tez orada qo‘shamiz!')
+    mine = {m: (h, a) for m, h, a in store.q('SELECT mid, h, a FROM preds WHERE uid=?', (uid,), True)}
+    rows = [[{'text': f'{h} – {a} · {fmt_ko(k)}' + (f'  ✅ {mine[i][0]}:{mine[i][1]}' if i in mine else ''),
+              'callback_data': f'pm:{i}'}] for i, h, a, k in ms]
+    send(chat, '🔮 <b>Hisobni taxmin qiling</b>\nAniq hisob = 5 ball, g‘olibni topish = 2 ball.\nO‘yinni tanlang:',
+         reply_markup={'inline_keyboard': rows})
+
+
+def pick_match(chat, uid, mid):
+    m = store.q('SELECT home, away, kickoff FROM matches WHERE id=? AND result IS NULL', (mid,), True)
+    if not m or m[0][2] <= iso():
+        return send(chat, 'Bu o‘yinga taxmin qabul qilinmaydi.')
+    STATE[uid] = {'step': 'pred', 'mid': mid}
+    send(chat, f'⚽ <b>{esc(m[0][0])} – {esc(m[0][1])}</b>\nHisobni yozing, masalan: <code>2:1</code>')
+
+
+def pred_text(chat, uid, text):
+    mid = STATE[uid]['mid']
+    mm = re.search(r'(\d{1,2})\s*[:\-–]\s*(\d{1,2})', text)
+    if not mm:
+        return send(chat, 'Hisobni shunday yozing: <code>2:1</code>')
+    m = store.q('SELECT home, away, kickoff FROM matches WHERE id=? AND result IS NULL', (mid,), True)
+    STATE.pop(uid, None)
+    if not m or m[0][2] <= iso():
+        return send(chat, 'O‘yin boshlanib ketdi — taxmin qabul qilinmadi.')
+    store.upsert('preds', ['mid', 'uid'], {'mid': mid, 'uid': uid, 'h': int(mm[1]), 'a': int(mm[2]), 'pts': None})
+    send(chat, f'✅ Taxmin qabul qilindi: <b>{esc(m[0][0])} {mm[1]}:{mm[2]} {esc(m[0][1])}</b>\nNatija chiqqach ballaringizni yozaman!',
+         reply_markup=kb())
+
+
+def settle(mid, h, a):
+    m = store.q('SELECT home, away FROM matches WHERE id=?', (mid,), True)
+    if not m:
+        return 0
+    store.q('UPDATE matches SET result=? WHERE id=?', (f'{h}:{a}', mid))
+    sgn = (h > a) - (h < a)
+    n = 0
+    for uid, ph, pa in store.q('SELECT uid, h, a FROM preds WHERE mid=?', (mid,), True):
+        pts = 5 if (ph, pa) == (h, a) else (2 if ((ph > pa) - (ph < pa)) == sgn else 0)
+        store.q('UPDATE preds SET pts=? WHERE mid=? AND uid=?', (pts, mid, uid))
+        if pts:
+            store.add_points(uid, pred=pts)
+        send(uid, f'⚽ {esc(m[0][0])} {h}:{a} {esc(m[0][1])}\nSizning taxmin: {ph}:{pa} → <b>+{pts} ball</b>')
+        n += 1
+        time.sleep(0.04)
+    return n
+
+
+# ---------------------------------------------------------------- team
+def team_members(uid):
+    return [r[0] for r in store.q('SELECT member FROM team WHERE uid=?', (uid,), True)]
+
+
+def show_team(chat, uid):
+    me = card_info(uid)
+    if not me:
+        return send(chat, f'👥 Jamoa tuzish uchun avval o‘z kartangizni yasang: {B_CARD}')
+    mem = [m for m in team_members(uid) if card_info(m)][:4]
+    cards = [dict(me, tier=tier(uid))] + [dict(card_info(m), tier=tier(m)) for m in mem]
+    img = card.team_image(cards)
+    names = ', '.join(esc(c['name']) for c in cards[1:]) or 'hali yo‘q'
+    tg('sendPhoto', files={'photo': ('jamoa.jpg', img, 'image/jpeg')}, chat_id=chat, parse_mode='HTML',
+       caption=f'👥 <b>{esc(me["name"].upper())} jamoasi</b> ({len(cards)}/5)\nJamoadoshlar: {names}\n\n'
+               f'Sening jamoa kodingiz: <code>{uid}</code>',
+       reply_markup={'inline_keyboard': [[{'text': '➕ Kod bilan qo‘shish', 'callback_data': 'tadd'},
+                                          {'text': '🎁 Taklif havolasi', 'callback_data': 'ref'}]]})
+
+
+def team_add(chat, uid, text):
+    STATE.pop(uid, None)
+    m = re.search(r'\d{5,15}', text)
+    if not m:
+        return send(chat, 'Kodni raqam ko‘rinishida yozing.', reply_markup=kb())
+    fid = int(m[0])
+    if fid == uid or not card_info(fid):
+        return send(chat, 'Bu kod bo‘yicha karta topilmadi (do‘stingiz avval karta yasashi kerak).', reply_markup=kb())
+    if len(team_members(uid)) >= 4 and fid not in team_members(uid):
+        return send(chat, 'Jamoa to‘la (5/5).', reply_markup=kb())
+    store.q('INSERT INTO team (uid, member) VALUES (?, ?) ON CONFLICT DO NOTHING', (uid, fid))
+    send(chat, f'✅ {esc(card_info(fid)["name"])} jamoangizga qo‘shildi!', reply_markup=kb())
+    show_team(chat, uid)
+
+
+# ---------------------------------------------------------------- series
+def episodes(all_=False):
+    try:
+        eps = json.load(open(EPS, encoding='utf-8'))
+    except Exception:
+        return []
+    t = now().replace(tzinfo=None).isoformat()
+    return eps if all_ else [e for e in eps if e.get('release', '') <= t]
 
 
 def show_eps(chat):
     eps = episodes()
     if not eps:
         return send(chat, 'Qismlar tez orada qo‘shiladi.')
-    kb = {'inline_keyboard': [[{'text': f'▶ {e["n"]}-qism · {e["title"]}', 'callback_data': f'e:{e["n"]}'}] for e in eps]}
-    send(chat, '🎬 <b>«Noldan yulduzgacha»</b> — qismni tanlang:', reply_markup=kb)
+    send(chat, '🎬 <b>«Noldan yulduzgacha»</b> — qismni tanlang:',
+         reply_markup={'inline_keyboard': [[{'text': f'▶ {e["n"]}-qism · {e["title"]}', 'callback_data': f'e:{e["n"]}'}] for e in eps]})
 
 
 def send_ep(chat, n):
     e = next((e for e in episodes() if str(e['n']) == str(n)), None)
     if not e:
         return send(chat, 'Qism topilmadi.')
-    cap = f'🎬 <b>{e["n"]}-qism · {e["title"]}</b>\n{e.get("text", "")}\n\nInstagram: {e.get("instagram") or IG}'
+    cap = f'🎬 <b>{e["n"]}-qism · {esc(e["title"])}</b>\n{esc(e.get("text", ""))}\n\nInstagram: {e.get("instagram") or IG}'
     cache = store.kv_get(f'fid:{e["video"]}')
     if cache:
         return tg('sendVideo', chat_id=chat, video=cache, caption=cap, parse_mode='HTML', supports_streaming=True)
@@ -204,7 +446,144 @@ def send_ep(chat, n):
         store.kv_set(f'fid:{e["video"]}', r['video']['file_id'])
 
 
-# ---------- admin
+def broadcast(text, markup=None):
+    ids = [r[0] for r in store.q('SELECT id FROM users', (), True)]
+    ok = 0
+    for i in ids:
+        if send(i, text, **({'reply_markup': markup} if markup else {})):
+            ok += 1
+        time.sleep(0.05)
+    return ok, len(ids)
+
+
+def notify_episode(n):
+    e = next((e for e in episodes(True) if str(e['n']) == str(n)), None)
+    if not e:
+        return None
+    return broadcast(f'🔥 <b>«Noldan yulduzgacha» — {e["n"]}-qism chiqdi!</b>\n{esc(e.get("text", ""))}',
+                     {'inline_keyboard': [[{'text': f'▶ {e["n"]}-qismni ko‘rish', 'callback_data': f'e:{e["n"]}'}]]})
+
+
+# ---------------------------------------------------------------- admin actions (chat + web panel)
+def admin_action(uid, a, b):
+    if a == 'stats':
+        one = lambda sql, args=(): store.q(sql, args, True)[0][0]
+        p = store.kv_get('poll')
+        return {'users': one('SELECT COUNT(*) FROM users'), 'cards': one('SELECT COUNT(*) FROM cards'),
+                'refs': one('SELECT COUNT(*) FROM refs'), 'casting': one('SELECT COUNT(*) FROM casting'),
+                'quiz_today': one('SELECT COUNT(*) FROM quiz WHERE day=?', (today().isoformat(),)),
+                'poll': p, 'poll_counts': counts_of(p['id']) if p else {},
+                'top': [{'name': n, 'score': s} for _, n, s in leaderboard(10)]}
+    if a == 'poll_new':
+        opts = [o.strip() for o in b.get('opts', []) if o.strip()]
+        if not (b.get('q') or '').strip() or len(opts) < 2:
+            return {'error': 'Savol va kamida 2 variant kerak'}
+        return {'poll': new_poll(b['q'].strip(), opts)}
+    if a == 'poll_close':
+        store.kv_set('poll', None)
+        return {'ok': True}
+    if a == 'broadcast':
+        txt = (b.get('text') or '').strip()
+        if not txt:
+            return {'error': 'Matn bo‘sh'}
+        threading.Thread(target=broadcast, args=(esc(txt),), daemon=True).start()
+        return {'ok': True, 'queued': store.q('SELECT COUNT(*) FROM users', (), True)[0][0]}
+    if a == 'matches':
+        rows = store.q('SELECT id, home, away, kickoff, result FROM matches ORDER BY kickoff DESC LIMIT 30', (), True)
+        return {'matches': [{'id': i, 'home': h, 'away': w, 'kickoff': fmt_ko(k), 'result': r,
+                             'preds': store.q('SELECT COUNT(*) FROM preds WHERE mid=?', (i,), True)[0][0]} for i, h, w, k, r in rows]}
+    if a == 'match_add':
+        try:
+            ko = dt.datetime.strptime(b['kickoff'].strip(), '%Y-%m-%dT%H:%M').replace(tzinfo=TZ).astimezone(dt.timezone.utc)
+        except Exception:
+            return {'error': 'Sana/vaqt noto‘g‘ri'}
+        if not b.get('home', '').strip() or not b.get('away', '').strip():
+            return {'error': 'Jamoalar nomini yozing'}
+        mid = hashlib.md5((b['home'] + b['away'] + b['kickoff']).encode()).hexdigest()[:8]
+        store.upsert('matches', ['id'], {'id': mid, 'home': b['home'].strip()[:30], 'away': b['away'].strip()[:30],
+                                         'kickoff': ko.isoformat(timespec='seconds'), 'result': None})
+        return {'ok': True, 'id': mid}
+    if a == 'match_result':
+        threading.Thread(target=settle, args=(b['id'], int(b['h']), int(b['a'])), daemon=True).start()
+        return {'ok': True}
+    if a == 'cards_recent':
+        rows = store.q('SELECT id, name, pos, num, made FROM cards ORDER BY made DESC LIMIT 40', (), True)
+        return {'cards': [{'uid': i, 'name': n, 'pos': p, 'num': k, 'made': (m or '')[:16].replace('T', ' ')} for i, n, p, k, m in rows]}
+    if a == 'weekly_pick':
+        cu = int(b['uid'])
+        c = card_info(cu)
+        if not c:
+            return {'error': 'Karta topilmadi'}
+        send(cu, '🏆 Tabriklaymiz! Sizning kartangiz <b>HAFTANING KARTASI</b> bo‘ldi — '
+                 'tez orada @beruniy.fcc sahifasida chiqadi! 🔥')
+        if c.get('fid'):
+            tg('sendPhoto', chat_id=uid, photo=c['fid'], caption=f'🏆 Haftaning kartasi: {c["name"]} — Instagram uchun saqlab oling.')
+        store.kv_set('weekly', {'uid': cu, 'at': iso()})
+        return {'ok': True}
+    if a == 'casting':
+        rows = store.q('SELECT c.uid, u.name, u.username, c.at FROM casting c LEFT JOIN bfc_users u ON u.id = c.uid ORDER BY c.at DESC LIMIT 100', (), True)
+        out = []
+        for i, n, un, at in rows:
+            ci = card_info(i) or {}
+            out.append({'uid': i, 'name': ci.get('name') or n, 'username': un, 'pos': ci.get('pos'), 'at': (at or '')[:16].replace('T', ' ')})
+        return {'casting': out}
+    if a == 'episodes':
+        return {'episodes': [{'n': e['n'], 'title': e['title']} for e in episodes(True)]}
+    if a == 'notify_episode':
+        threading.Thread(target=notify_episode, args=(b['n'],), daemon=True).start()
+        return {'ok': True}
+    return {'error': 'unknown action'}
+
+
+ADMIN_HELP = ('Admin: /panel — boshqaruv paneli\n/ovoz_yangi Savol | A | B\n/natija  /ovoz_yop  /stat\n'
+              '/xabar matn — hammaga xabar\nVideo yuborsangiz — GitHub’ga yuklayman (20 MB gacha).')
+
+
+def admin_cmd(chat, uid, text):
+    if text.startswith('/panel') or text.startswith('/admin'):
+        if ADMIN_URL:
+            send(chat, '🛠 Boshqaruv paneli:', reply_markup={'inline_keyboard': [[{'text': '🛠 Panelni ochish', 'web_app': {'url': ADMIN_URL}}]]})
+        else:
+            send(chat, ADMIN_HELP)
+        return True
+    if text.startswith('/ovoz_yangi'):
+        parts = [x.strip() for x in text[len('/ovoz_yangi'):].split('|') if x.strip()]
+        if len(parts) < 3:
+            send(chat, 'Format: <code>/ovoz_yangi Savol | Variant 1 | Variant 2</code>')
+            return True
+        new_poll(parts[0], parts[1:])
+        send(chat, '✅ Ovoz berish ochildi.')
+        show_vote(chat)
+        return True
+    if text.startswith('/ovoz_yop'):
+        store.kv_set('poll', None)
+        send(chat, 'Ovoz berish yopildi.')
+        return True
+    if text.startswith('/natija'):
+        p = store.kv_get('poll')
+        if not p:
+            send(chat, 'Ochiq ovoz berish yo‘q.')
+            return True
+        c = counts_of(p['id'])
+        lines = sorted(((c.get(i, 0), o) for i, o in enumerate(p['opts'])), reverse=True)
+        send(chat, f'📊 <b>{esc(p["q"])}</b>\n\n' + '\n'.join(f'{n} — {esc(o)}' for n, o in lines))
+        return True
+    if text.startswith('/stat'):
+        s = admin_action(uid, 'stats', {})
+        send(chat, f'👥 Foydalanuvchilar: {s["users"]}\n🃏 Kartalar: {s["cards"]}\n🎁 Taklif orqali: {s["refs"]}\n'
+                   f'🎬 Kastingga yozilgan: {s["casting"]}\n🧠 Bugun viktorina: {s["quiz_today"]}')
+        return True
+    if text.startswith('/xabar'):
+        body = text[len('/xabar'):].strip()
+        if not body:
+            send(chat, 'Format: <code>/xabar matn</code>')
+            return True
+        ok, n = broadcast(esc(body))
+        send(chat, f'Yuborildi: {ok}/{n}')
+        return True
+    return False
+
+
 def gh_put(path, data, message):
     url = f'https://api.github.com/repos/{GH_REPO}/contents/{path}'
     h = {'Authorization': f'Bearer {GH_TOKEN}', 'Accept': 'application/vnd.github+json'}
@@ -212,136 +591,123 @@ def gh_put(path, data, message):
     body = {'message': message, 'content': base64.b64encode(data).decode()}
     if ex.status_code == 200:
         body['sha'] = ex.json()['sha']
-    r = requests.put(url, headers=h, json=body, timeout=300)
-    r.raise_for_status()
+    requests.put(url, headers=h, json=body, timeout=300).raise_for_status()
     return f'https://raw.githubusercontent.com/{GH_REPO}/main/{path}'
 
 
 def admin_upload(chat, m):
-    f = m.get('video') or m.get('document') or (m.get('photo') or [None])[-1]
+    f = m.get('video') or m.get('document')
     if not GH_TOKEN:
         return send(chat, 'GITHUB_TOKEN sozlanmagan — yuklash o‘chiq.')
     if f.get('file_size', 0) > 20 * 1024 * 1024:
-        return send(chat, '⚠️ Telegram botlarga 20 MB dan katta faylni yuklab olishga ruxsat bermaydi.\n'
-                          'Kattaroq videoni Claude orqali yuklang yoki 20 MB gacha siqing.')
+        return send(chat, '⚠️ Telegram botlarga 20 MB dan katta faylni olishga ruxsat bermaydi.')
     send(chat, '⏳ Yuklanmoqda…')
     fp = tg('getFile', file_id=f['file_id'])['file_path']
     data = requests.get(f'{FILE_API}/{fp}', timeout=300).content
-    ext = os.path.splitext(fp)[1] or ('.mp4' if m.get('video') else '.bin')
-    name = (m.get('document') or {}).get('file_name') or f'video{ext}'
-    name = re.sub(r'[^A-Za-z0-9._-]+', '_', name)
-    path = f'media/{dt.datetime.utcnow():%Y%m%d_%H%M%S}_{name}'
-    url = gh_put(path, data, f'bot upload {name}')
-    send(chat, f'✅ Yuklandi ({len(data) / 1e6:.1f} MB):\n<code>{url}</code>\n\nShu havolani Metricool/Buffer’ga bering.')
+    name = re.sub(r'[^A-Za-z0-9._-]+', '_', (m.get('document') or {}).get('file_name') or 'video' + (os.path.splitext(fp)[1] or '.mp4'))
+    url = gh_put(f'media/{now():%Y%m%d_%H%M%S}_{name}', data, f'bot upload {name}')
+    send(chat, f'✅ Yuklandi ({len(data) / 1e6:.1f} MB):\n<code>{url}</code>')
 
 
-def admin_cmd(chat, uid, text):
-    if text.startswith('/ovoz_yangi'):
-        parts = [x.strip() for x in text[len('/ovoz_yangi'):].split('|') if x.strip()]
-        if len(parts) < 3:
-            return send(chat, 'Format: <code>/ovoz_yangi Savol | Variant 1 | Variant 2 | …</code>')
-        p = {'id': hashlib.md5(text.encode()).hexdigest()[:8], 'q': parts[0], 'opts': parts[1:10]}
-        store.kv_set('poll', p)
-        send(chat, '✅ Yangi ovoz berish ochildi.')
-        return show_vote(chat)
-    if text.startswith('/ovoz_yop'):
-        store.kv_set('poll', None)
-        return send(chat, 'Ovoz berish yopildi.')
-    if text.startswith('/natija'):
-        p = store.kv_get('poll')
-        if not p:
-            return send(chat, 'Ochiq ovoz berish yo‘q.')
-        c = counts_of(p['id'])
-        lines = sorted(((c.get(i, 0), o) for i, o in enumerate(p['opts'])), reverse=True)
-        return send(chat, f'📊 <b>{p["q"]}</b>\n\n' + '\n'.join(f'{n} — {o}' for n, o in lines))
-    if text.startswith('/stat'):
-        u = store.q('SELECT COUNT(*) FROM users', (), True)[0][0]
-        k = store.q('SELECT COUNT(*) FROM cards', (), True)[0][0]
-        return send(chat, f'👥 Foydalanuvchilar: {u}\n🃏 Kartalar: {k}')
-    if text.startswith('/xabar'):
-        body = text[len('/xabar'):].strip()
-        if not body:
-            return send(chat, 'Format: <code>/xabar matn</code> — hamma obunachilarga yuboriladi.')
-        ids = [r[0] for r in store.q('SELECT id FROM users', (), True)]
-        ok = 0
-        for i in ids:
-            if send(i, body):
-                ok += 1
-            time.sleep(0.05)
-        return send(chat, f'Yuborildi: {ok}/{len(ids)}')
-    return False
-
-
-ADMIN_HELP = ('Admin buyruqlari:\n/ovoz_yangi Savol | A | B — ovoz berish ochish\n/natija — natijalar\n'
-              '/ovoz_yop — yopish\n/stat — statistika\n/xabar matn — hammaga xabar\n'
-              'Video yoki fayl yuborsangiz — GitHub’ga yuklab, havola beraman (20 MB gacha).')
+# ---------------------------------------------------------------- update router
+START_TEXT = ("Assalomu alaykum, <b>{name}</b>! ⚽\n\n<b>BERUNIY FC</b> rasmiy boti:\n\n"
+              f"{B_CARD} — o‘z futbolchi kartangni yasa\n{B_TEAM} — do‘stlaring bilan jamoa\n"
+              f"{B_QUIZ} — har kuni savol, ball yig‘\n{B_PRED} — o‘yin hisobini top\n"
+              f"{B_VOTE} — serial qahramoni uchun ovoz\n{B_TOP} — eng zo‘rlar\n"
+              f"{B_REF} — {DIAMOND_AT} do‘st = 💎 brilliant karta\n{B_EPS} — «Noldan yulduzgacha»\n\nInstagram: @beruniy.fcc")
 
 
 def handle(u):
     try:
         if 'callback_query' in u:
-            cq = u['callback_query']
-            d = cq.get('data', '')
-            if d.startswith('v:'):
-                _, pid, opt = d.split(':')
-                return on_vote(cq, pid, int(opt))
-            if d.startswith('e:'):
-                tg('answerCallbackQuery', callback_query_id=cq['id'])
-                return send_ep(cq['message']['chat']['id'], d[2:])
-            return
+            return on_callback(u['callback_query'])
         m = u.get('message')
         if not m:
             return
         chat, uid = m['chat']['id'], m['from']['id']
         text = (m.get('text') or '').strip()
         if text.startswith('/start'):
-            return start(m)
+            arg = text[6:].strip()
+            ref = int(arg[4:]) if arg.startswith('ref_') and arg[4:].isdigit() else None
+            register(m['from'], ref)
+            STATE.pop(uid, None)
+            return send(chat, START_TEXT.format(name=esc(m['from'].get('first_name', ''))), reply_markup=kb())
         if text.startswith('/id'):
             return send(chat, f'Sizning ID: <code>{uid}</code>')
+        register(m['from'])
         st = STATE.get(uid) or {}
         if st.get('step') == 'photo':
             if text == B_NOPHOTO:
-                return make_card(chat, uid, st['p'], stats=st.get('stats'))
+                STATE.pop(uid, None)
+                return deliver_card(uid, *st['p'], st.get('stats'), chat=chat)
             if m.get('photo') or str((m.get('document') or {}).get('mime_type', '')).startswith('image/'):
-                return make_card(chat, uid, st['p'], download_photo(m), st.get('stats'))
+                STATE.pop(uid, None)
+                return deliver_card(uid, *st['p'], st.get('stats'), photo=download_photo(m), chat=chat)
         if is_admin(uid):
-            if text.startswith('/admin'):
-                return send(chat, ADMIN_HELP)
-            if m.get('video') or m.get('document'):
+            if (m.get('video') or m.get('document')) and not st:
                 return admin_upload(chat, m)
-            if text.startswith('/') and admin_cmd(chat, uid, text) is not False:
+            if text.startswith('/') and admin_cmd(chat, uid, text):
                 return
-        if text == B_CARD or text.startswith('/karta'):
-            return ask_card(chat, uid)
-        if text == B_VOTE or text.startswith('/ovoz'):
-            return show_vote(chat)
-        if text == B_EPS or text.startswith('/qismlar'):
-            return show_eps(chat)
-        if text == B_IG:
-            return send(chat, f'📲 Instagram: {IG}')
-        if st.get('step') == 'card' and text:
-            return card_text(chat, uid, text)
-        if st.get('step') == 'stats' and text:
-            return stats_text(chat, uid, text)
-        if st.get('step') == 'photo':
+        routes = {B_CARD: lambda: ask_card(chat, uid), B_VOTE: lambda: show_vote(chat), B_QUIZ: lambda: show_quiz(chat, uid),
+                  B_PRED: lambda: show_pred(chat, uid), B_TEAM: lambda: show_team(chat, uid), B_REF: lambda: show_ref(chat, uid),
+                  B_EPS: lambda: show_eps(chat), B_TOP: lambda: show_top(chat, uid)}
+        cmds = {'/karta': B_CARD, '/ovoz': B_VOTE, '/viktorina': B_QUIZ, '/taxmin': B_PRED, '/jamoa': B_TEAM,
+                '/taklif': B_REF, '/qismlar': B_EPS, '/reyting': B_TOP}
+        key = text if text in routes else cmds.get(text.split()[0] if text else '')
+        if key:
+            STATE.pop(uid, None)
+            return routes[key]()
+        step = st.get('step')
+        if text and step in ('card', 'stats', 'pred', 'team_add'):
+            return {'card': card_text, 'stats': stats_text, 'pred': pred_text, 'team_add': team_add}[step](chat, uid, text)
+        if step == 'photo':
             return send(chat, '📸 Rasm yuboring yoki «Rasmsiz davom etish» ni bosing.')
         if text:
-            send(chat, 'Pastdagi tugmalardan birini tanlang 👇', reply_markup=KB)
+            send(chat, 'Pastdagi tugmalardan birini tanlang 👇', reply_markup=kb())
     except Exception:
         traceback.print_exc()
 
 
+def on_callback(cq):
+    d = cq.get('data', '')
+    uid = cq['from']['id']
+    chat = cq['message']['chat']['id'] if cq.get('message') else uid
+    if d.startswith('v:'):
+        _, pid, opt = d.split(':')
+        return on_vote(cq, pid, int(opt))
+    if d.startswith('q:'):
+        _, day, i = d.split(':')
+        return on_quiz(cq, day, int(i))
+    tg('answerCallbackQuery', callback_query_id=cq['id'])
+    if d.startswith('e:'):
+        return send_ep(chat, d[2:])
+    if d.startswith('pm:'):
+        return pick_match(chat, uid, d[3:])
+    if d == 'cast':
+        store.q('INSERT INTO casting (uid, at) VALUES (?, ?) ON CONFLICT DO NOTHING', (uid, iso()))
+        return send(chat, '🎬 Yozib oldik! Ismingiz «Noldan yulduzgacha» serialining keyingi qismlarida futbolchi bo‘lib chiqishi mumkin. Kuzatib boring: @beruniy.fcc')
+    if d == 'team':
+        return show_team(chat, uid)
+    if d == 'ref':
+        return show_ref(chat, uid)
+    if d == 'tadd':
+        STATE[uid] = {'step': 'team_add'}
+        return send(chat, 'Do‘stingizning jamoa kodini yozing (u o‘z «Jamoam» bo‘limida ko‘radi):')
+    if d == 'chk':
+        if is_member(uid):
+            send(chat, '✅ Obuna tasdiqlandi!')
+            return ask_card(chat, uid)
+        return send(chat, '❌ Hali obuna bo‘lmagansiz.', reply_markup={'inline_keyboard': [[{'text': '📢 Kanalga o‘tish', 'url': channel_url()}], [{'text': '✅ Tekshirish', 'callback_data': 'chk'}]]})
 
-# ---------- Web App (Mini App)
+
+# ---------------------------------------------------------------- web app (http)
 def check_init_data(init_data):
-    """Validate Telegram WebApp initData; return user dict or None."""
     try:
         pairs = dict(urllib.parse.parse_qsl(init_data, keep_blank_values=True))
         h = pairs.pop('hash', '')
         dcs = '\n'.join(f'{k}={v}' for k, v in sorted(pairs.items()))
         secret = hmac.new(b'WebAppData', TOKEN.encode(), hashlib.sha256).digest()
-        calc = hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(calc, h):
+        if not hmac.compare_digest(hmac.new(secret, dcs.encode(), hashlib.sha256).hexdigest(), h):
             return None
         if time.time() - int(pairs.get('auth_date', '0')) > 86400:
             return None
@@ -353,21 +719,20 @@ def check_init_data(init_data):
 def web_card(body):
     name = re.sub(r'\s+', ' ', str(body.get('name') or '')).strip()[:16] or 'Ism'
     pos = str(body.get('pos') or 'ST').upper()
-    if pos not in card.POS:
-        pos = 'ST'
+    pos = pos if pos in card.POS else 'ST'
     num = body.get('num')
     num = int(num) if isinstance(num, (int, float)) and 0 < int(num) < 100 else None
     st = body.get('stats') or []
-    st = [max(1, min(99, int(x))) for x in st][:6] if len(st) == 6 else None
-    photo = None
+    st = [max(1, min(99, int(x))) for x in st] if len(st) == 6 else None
     ph = body.get('photo')
-    if isinstance(ph, str) and ph.startswith('data:image'):
-        photo = base64.b64decode(ph.split(',', 1)[1])
+    photo = base64.b64decode(ph.split(',', 1)[1]) if isinstance(ph, str) and ph.startswith('data:image') else None
     return name, pos, num, st, photo
 
 
 class H(BaseHTTPRequestHandler):
     def _send(self, code, data, ctype='text/plain; charset=utf-8', cache=None):
+        if isinstance(data, (dict, list)):
+            data, ctype = json.dumps(data, ensure_ascii=False).encode(), 'application/json; charset=utf-8'
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(data)))
@@ -378,14 +743,14 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def do_GET(self):
-        p = self.path.split('?')[0]
-        if p in ('/app', '/app/'):
-            return self._send(200, open(os.path.join(WEB, 'index.html'), 'rb').read(), 'text/html; charset=utf-8', 'no-cache')
+        p = self.path.split('?')[0].rstrip('/')
+        pages = {'/app': 'index.html', '/admin': 'admin.html'}
+        if p in pages:
+            return self._send(200, open(os.path.join(WEB, pages[p]), 'rb').read(), 'text/html; charset=utf-8', 'no-cache')
         if p.startswith('/assets/'):
-            fn = os.path.basename(p)
-            fp = os.path.join(ASSETS, fn)
+            fp = os.path.join(ASSETS, os.path.basename(p))
             if os.path.isfile(fp):
-                ct = {'.ttf': 'font/ttf', '.png': 'image/png'}.get(os.path.splitext(fn)[1], 'application/octet-stream')
+                ct = {'.ttf': 'font/ttf', '.png': 'image/png'}.get(os.path.splitext(fp)[1], 'application/octet-stream')
                 return self._send(200, open(fp, 'rb').read(), ct, 'public, max-age=86400')
             return self._send(404, b'not found')
         self._send(200, b'Beruniy FC bot: ok')
@@ -393,73 +758,84 @@ class H(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
     def do_POST(self):
-        if self.path in ('/api/preview', '/api/card'):
-            n = int(self.headers.get('Content-Length', 0))
-            if n > 6_000_000:
-                return self._send(413, b'too large')
+        n = int(self.headers.get('Content-Length', 0))
+        if self.path == '/tg':
+            if self.headers.get('X-Telegram-Bot-Api-Secret-Token') != SECRET:
+                return self._send(403, b'no')
+            body = self.rfile.read(n)
+            self._send(200, b'ok')
             try:
-                body = json.loads(self.rfile.read(n))
-                name, pos, num, st, photo = web_card(body)
-                if self.path == '/api/preview':
-                    from PIL import Image
-                    im = Image.open(io.BytesIO(card.render(name, pos, num, photo=photo, stats=st))).crop((110, 70, 970, 1280))
-                    im.thumbnail((600, 900))
-                    out = io.BytesIO()
-                    im.save(out, 'JPEG', quality=85)
-                    return self._send(200, out.getvalue(), 'image/jpeg')
-                user = check_init_data(str(body.get('initData', '')))
-                if not user:
-                    return self._send(403, b'bad initData')
-                img = card.render(name, pos, num, photo=photo, stats=st)
-                uid = int(user['id'])
-                store.upsert('users', ['id'], {'id': uid, 'name': user.get('first_name', ''), 'username': user.get('username', ''),
-                                               'joined': dt.datetime.utcnow().isoformat()})
-                store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num,
-                                               'made': dt.datetime.utcnow().isoformat()})
-                r = tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=uid,
-                       caption=f'🃏 <b>{name.upper()}</b> — {pos}{f" · #{num}" if num is not None else ""}\n'
-                               'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc',
-                       parse_mode='HTML', reply_markup=KB)
-                return self._send(200 if r else 502, b'ok' if r else b'send failed')
+                threading.Thread(target=handle, args=(json.loads(body),), daemon=True).start()
             except Exception:
                 traceback.print_exc()
-                return self._send(400, b'bad request')
-        if self.path != '/tg' or self.headers.get('X-Telegram-Bot-Api-Secret-Token') != SECRET:
-            self.send_response(403)
-            self.end_headers()
             return
-        body = self.rfile.read(int(self.headers.get('Content-Length', 0)))
-        self.send_response(200)
-        self.end_headers()
+        if n > 6_000_000:
+            return self._send(413, b'too large')
         try:
-            threading.Thread(target=handle, args=(json.loads(body),), daemon=True).start()
+            body = json.loads(self.rfile.read(n) or b'{}')
         except Exception:
+            return self._send(400, b'bad json')
+        try:
+            user = check_init_data(str(body.get('initData', '')))
+            if self.path == '/api/preview':
+                name, pos, num, st, photo = web_card(body)
+                t = tier(int(user['id'])) if user else 'gold'
+                from PIL import Image
+                im = Image.open(io.BytesIO(card.render(name, pos, num, photo=photo, stats=st, tier=t))).crop((110, 70, 970, 1280))
+                im.thumbnail((600, 900))
+                out = io.BytesIO()
+                im.save(out, 'JPEG', quality=85)
+                return self._send(200, out.getvalue(), 'image/jpeg')
+            if self.path == '/api/me':
+                if not user:
+                    return self._send(403, {'error': 'auth'})
+                uid = int(user['id'])
+                register(user)
+                return self._send(200, {'tier': tier(uid), 'refs': ref_count(uid), 'need': DIAMOND_AT,
+                                        'member': bool(is_member(uid)), 'channel': channel_url(), 'card': card_info(uid)})
+            if self.path == '/api/card':
+                if not user:
+                    return self._send(403, {'error': 'auth'})
+                uid = int(user['id'])
+                register(user)
+                if not is_member(uid):
+                    return self._send(412, {'error': 'channel', 'channel': channel_url()})
+                name, pos, num, st, photo = web_card(body)
+                r = deliver_card(uid, name, pos, num, st, photo=photo)
+                return self._send(200 if r else 502, {'ok': bool(r)})
+            if self.path == '/api/admin':
+                if not user or not is_admin(int(user['id'])):
+                    return self._send(403, {'error': 'admin only'})
+                return self._send(200, admin_action(int(user['id']), body.get('action', ''), body))
+        except Exception as e:
             traceback.print_exc()
+            return self._send(400, {'error': str(e)[:200]})
+        self._send(404, b'not found')
 
     def log_message(self, *a):
         pass
 
 
+# ---------------------------------------------------------------- main
 def main():
     store.init()
-    if not TOKEN:
-        print('BOT_TOKEN yo‘q — botni ishga tushirish uchun uni muhit o‘zgaruvchisiga qo‘shing.')
-    tg_cmds = [{'command': 'start', 'description': 'Boshlash'}, {'command': 'karta', 'description': 'Futbolchi kartasi'},
-               {'command': 'ovoz', 'description': 'Ovoz berish'}, {'command': 'qismlar', 'description': 'Serial qismlari'}]
+    me = tg('getMe') if TOKEN else None
+    BOT_USER['u'] = (me or {}).get('username', 'BeruniyFc_bot')
+    cmds = [{'command': 'start', 'description': 'Boshlash'}, {'command': 'karta', 'description': 'Futbolchi kartasi'},
+            {'command': 'jamoa', 'description': 'Mening jamoam'}, {'command': 'viktorina', 'description': 'Kunning savoli'},
+            {'command': 'taxmin', 'description': 'Hisobni taxmin qilish'}, {'command': 'reyting', 'description': 'Reyting'},
+            {'command': 'taklif', 'description': 'Do‘st taklif qilish'}, {'command': 'qismlar', 'description': 'Serial qismlari'}]
     if BASE:
         if TOKEN:
-            tg('setMyCommands', commands=tg_cmds)
+            tg('setMyCommands', commands=cmds)
             tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': '🃏 Karta', 'web_app': {'url': WEBAPP_URL}})
-            tg('setWebhook', url=BASE.rstrip('/') + '/tg', secret_token=SECRET,
-               allowed_updates=['message', 'callback_query'], drop_pending_updates=False)
+            tg('setWebhook', url=BASE + '/tg', secret_token=SECRET, allowed_updates=['message', 'callback_query'])
         port = int(os.environ.get('PORT', 10000))
-        print('webhook mode on port', port)
+        print('webhook mode on port', port, flush=True)
         ThreadingHTTPServer(('0.0.0.0', port), H).serve_forever()
     else:
         tg('deleteWebhook')
-        tg('setMyCommands', commands=tg_cmds)
         off = 0
-        print('polling mode')
         while True:
             try:
                 r = requests.get(f'{API}/getUpdates', params={'offset': off, 'timeout': 50}, timeout=60).json()

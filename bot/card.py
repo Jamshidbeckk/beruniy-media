@@ -95,27 +95,35 @@ def parse_stats(text):
     return nums
 
 
-def render(name, pos, num=None, photo=None, stats=None):
+TIERS = {
+    'gold': dict(acc=(246, 196, 67), frame=(231, 185, 70), ray=(255, 210, 120), inner=((40, 52, 104), (12, 16, 38)), bg=((16, 32, 78), (4, 6, 18)), label=None),
+    'diamond': dict(acc=(140, 236, 255), frame=(196, 244, 255), ray=(150, 230, 255), inner=((30, 62, 110), (8, 18, 40)), bg=((10, 40, 80), (2, 6, 18)), label='BRILLIANT'),
+}
+
+
+def render(name, pos, num=None, photo=None, stats=None, tier='gold'):
+    P = TIERS.get(tier, TIERS['gold'])
+    GOLD = P['acc']
     if stats:
         ovr = round(sum(stats) / len(stats))
     else:
         ovr, stats = seeded(name, pos)
-    im = grad(W, H, (16, 32, 78), (4, 6, 18)).convert('RGBA')
+    im = grad(W, H, *P['bg']).convert('RGBA')
     d = ImageDraw.Draw(im)
     # light rays
     rays = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     rd = ImageDraw.Draw(rays)
     for i in range(14):
         a = i * 26
-        rd.polygon([(W // 2, 420), (a * 4 - 300, -50), (a * 4 - 220, -50)], fill=(255, 210, 120, 26))
+        rd.polygon([(W // 2, 420), (a * 4 - 300, -50), (a * 4 - 220, -50)], fill=P['ray'] + (26,))
     im.alpha_composite(rays.filter(ImageFilter.GaussianBlur(6)))
     # card shape
     card = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     cd = ImageDraw.Draw(card)
     box = (110, 70, 970, 1280)
-    cd.rounded_rectangle(box, 60, fill=(231, 185, 70, 255))
+    cd.rounded_rectangle(box, 60, fill=P['frame'] + (255,))
     cd.rounded_rectangle((126, 86, 954, 1264), 50, fill=(22, 30, 62, 255))
-    inner = grad(812, 1162, (40, 52, 104), (12, 16, 38)).convert('RGBA')
+    inner = grad(812, 1162, *P['inner']).convert('RGBA')
     mask = Image.new('L', inner.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, 811, 1161), 44, fill=255)
     card.paste(inner, (134, 94), mask)
@@ -196,6 +204,11 @@ def render(name, pos, num=None, photo=None, stats=None):
     foot = font(40, 900)
     s = 'BERUNIY.FCC'
     d.text((W / 2 - d.textlength(s, font=foot) / 2, 1195), s, font=foot, fill=GOLD)
+    if P['label']:
+        fl = font(30, 900)
+        tw = d.textlength(P['label'], font=fl)
+        d.rounded_rectangle((W / 2 - tw / 2 - 26, 92, W / 2 + tw / 2 + 26, 140), 24, fill=GOLD)
+        d.text((W / 2 - tw / 2, 98), P['label'], font=fl, fill=(8, 20, 40))
     out = io.BytesIO()
     im.convert('RGB').save(out, 'JPEG', quality=92)
     return out.getvalue()
@@ -206,4 +219,52 @@ if __name__ == '__main__':
     p = parse(' '.join(sys.argv[1:]) or 'Jamshid, ST, 10')
     print(p)
     ph = open(os.environ['PHOTO'], 'rb').read() if os.environ.get('PHOTO') else None
-    open('/tmp/card.jpg', 'wb').write(render(*p, photo=ph))
+    open('/tmp/card.jpg', 'wb').write(render(*p, photo=ph, tier=os.environ.get('TIER', 'gold')))
+
+
+def team_image(cards):
+    """cards: list of dicts {name,pos,num,stats,tier} (1..5). Returns JPEG bytes 1080x1350."""
+    im = grad(W, H, (20, 92, 44), (8, 40, 20)).convert('RGBA')
+    d = ImageDraw.Draw(im)
+    stripes = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stripes)
+    for i in range(0, H, 120):
+        if (i // 120) % 2:
+            sd.rectangle((0, i, W, i + 120), fill=(255, 255, 255, 14))
+    im.alpha_composite(stripes)
+    d = ImageDraw.Draw(im)
+    lw = (255, 255, 255, 120)
+    lines = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lines)
+    d.rectangle((40, 40, W - 40, H - 40), outline=lw, width=6)
+    d.line((40, H // 2, W - 40, H // 2), fill=lw, width=6)
+    d.ellipse((W / 2 - 150, H / 2 - 150, W / 2 + 150, H / 2 + 150), outline=lw, width=6)
+    d.rectangle((W / 2 - 260, H - 40 - 200, W / 2 + 260, H - 40), outline=lw, width=6)
+    im.alpha_composite(lines)
+    slots = [(540, 1075), (290, 715), (790, 715), (290, 355), (790, 355)]
+    cards = sorted(cards, key=lambda c: 0 if c.get('pos') == 'GK' else 1)
+    for c, (x, y) in zip(cards, slots):
+        cimg = Image.open(io.BytesIO(render(c['name'], c['pos'], c.get('num'), stats=c.get('stats'), tier=c.get('tier', 'gold')))).convert('RGBA')
+        cimg = cimg.crop((110, 70, 970, 1280))
+        cimg.thumbnail((240, 338))
+        m = Image.new('L', cimg.size, 0)
+        ImageDraw.Draw(m).rounded_rectangle((0, 0, cimg.width - 1, cimg.height - 1), 22, fill=255)
+        cimg.putalpha(m)
+        sh = Image.new('RGBA', (cimg.width + 60, cimg.height + 60), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((30, 40, cimg.width + 30, cimg.height + 40), 26, fill=(0, 0, 0, 140))
+        sh = sh.filter(ImageFilter.GaussianBlur(14))
+        im.alpha_composite(sh, (int(x - cimg.width / 2 - 30), int(y - cimg.height / 2 - 30)))
+        im.alpha_composite(cimg, (int(x - cimg.width / 2), int(y - cimg.height / 2)))
+    avg = round(sum(round(sum(c['stats']) / 6) if c.get('stats') else 75 for c in cards) / max(1, len(cards)))
+    d = ImageDraw.Draw(im)
+    f = font(64, anton=True)
+    s = f'JAMOA REYTINGI: {avg}'
+    tw = d.textlength(s, font=f)
+    d.rounded_rectangle((W / 2 - tw / 2 - 30, 60, W / 2 + tw / 2 + 30, 160), 50, fill=(8, 12, 30, 230))
+    d.text((W / 2 - tw / 2, 68), s, font=f, fill=(246, 196, 67))
+    foot = font(36, 900)
+    s = 'BERUNIY.FCC'
+    d.text((W / 2 - d.textlength(s, font=foot) / 2, H - 100), s, font=foot, fill=(246, 196, 67))
+    out = io.BytesIO()
+    im.convert('RGB').save(out, 'JPEG', quality=90)
+    return out.getvalue()
