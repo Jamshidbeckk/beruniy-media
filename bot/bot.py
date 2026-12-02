@@ -62,10 +62,13 @@ B_NOPHOTO = '⏭ Rasmsiz davom etish'
 
 
 def kb():
-    # plain text button: Web Apps opened from reply-keyboard buttons get no initData, so we answer with an inline web_app button
-    return {'keyboard': [[{'text': B_APP}], [{'text': B_CARD}, {'text': B_TEAM}], [{'text': B_PACK}, {'text': B_DUEL}], [{'text': B_QUIZ}, {'text': B_PRED}],
-                         [{'text': B_VOTE}, {'text': B_TOP}], [{'text': B_REF}, {'text': B_EPS}]],
-            'resize_keyboard': True}
+    # no reply keyboard: everything lives in the Mini App (menu button + inline button)
+    return {'remove_keyboard': True}
+
+
+def app_btn(text='🎮 BFC ilovasini ochish', tab=None):
+    url = WEBAPP_URL + (f'?tab={tab}' if tab else '')
+    return {'inline_keyboard': [[{'text': text, 'web_app': {'url': url}}]]} if WEBAPP_URL else None
 
 
 def now():
@@ -224,14 +227,9 @@ def deliver_card(uid, name, pos, num, stats, photo=None, chat=None):
            f'{"  💎" if t == "diamond" else ""}\n'
            'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniyfcc')
     r = tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat, caption=cap, parse_mode='HTML',
-           reply_markup={'inline_keyboard': [[{'text': '🎬 Serialda chiqishni xohlayman', 'callback_data': 'cast'}],
-                                             [{'text': '👥 Jamoamni ko‘rish', 'callback_data': 'team'},
-                                              {'text': '🎁 Do‘st taklif', 'callback_data': 'ref'}],
-                                             [{'text': '📲 Stories uchun karta', 'callback_data': 'story'}]]})
+           reply_markup=app_btn())
     fid = r['photo'][-1]['file_id'] if r and r.get('photo') else None
     store.kv_set(f'card:{uid}', {'name': name, 'pos': pos, 'num': num, 'stats': stats, 'fid': fid, 'made': iso()})
-    if t != 'diamond':
-        send(chat, f'💎 {DIAMOND_AT} ta do‘stingni taklif qilsang, kartang <b>BRILLIANT</b> bo‘ladi! {B_REF}', reply_markup=kb())
     return r
 
 
@@ -809,12 +807,8 @@ def admin_upload(chat, m):
 
 
 # ---------------------------------------------------------------- update router
-START_TEXT = ("Assalomu alaykum, <b>{name}</b>! ⚽\n\n<b>BERUNIY FC</b> rasmiy boti:\n\n"
-              f"{B_CARD} — o‘z futbolchi kartangni yasa\n{B_TEAM} — do‘stlaring bilan jamoa\n{B_PACK} — har kuni yangi karta, kolleksiya yig‘\n{B_DUEL} — kartalar bellashuvi\n"
-              f"{B_QUIZ} — har kuni savol, ball yig‘\n{B_PRED} — o‘yin hisobini top\n"
-              f"{B_VOTE} — serial qahramoni uchun ovoz\n{B_TOP} — eng zo‘rlar\n"
-              f"{B_REF} — {DIAMOND_AT} do‘st = 💎 brilliant karta\n{B_EPS} — «Noldan yulduzgacha»\n\nInstagram: @beruniyfcc")
-
+START_TEXT = ("Assalomu alaykum, <b>{name}</b>! ⚽\n\n<b>BFC</b> — futbolchi kartang, kunlik paketlar, duellar, viktorina va reyting. "
+              "Hammasi bitta ilovada 👇")
 
 def handle(u):
     try:
@@ -830,7 +824,8 @@ def handle(u):
             ref = int(arg[4:]) if arg.startswith('ref_') and arg[4:].isdigit() else None
             register(m['from'], ref)
             STATE.pop(uid, None)
-            return send(chat, START_TEXT.format(name=esc(m['from'].get('first_name', ''))), reply_markup=kb())
+            send(chat, '⚽', reply_markup=kb())
+            return send(chat, START_TEXT.format(name=esc(m['from'].get('first_name', ''))), reply_markup=app_btn())
         if text.startswith('/id'):
             return send(chat, f'Sizning ID: <code>{uid}</code>')
         register(m['from'])
@@ -872,7 +867,7 @@ def handle(u):
         if step == 'photo':
             return send(chat, '📸 Rasm yuboring yoki «Rasmsiz davom etish» ni bosing.')
         if text:
-            send(chat, 'Pastdagi tugmalardan birini tanlang 👇', reply_markup=kb())
+            send(chat, 'Hamma narsa ilovada 👇', reply_markup=app_btn())
     except Exception:
         traceback.print_exc()
 
@@ -1266,10 +1261,7 @@ def main():
             print('MIGRATION FAILED:', e, flush=True)
     me = tg('getMe') if TOKEN else None
     BOT_USER['u'] = (me or {}).get('username', 'BeruniyFc_bot')
-    cmds = [{'command': 'start', 'description': 'Boshlash'}, {'command': 'karta', 'description': 'Futbolchi kartasi'},
-            {'command': 'jamoa', 'description': 'Mening jamoam'}, {'command': 'paket', 'description': 'Kunlik paket'}, {'command': 'duel', 'description': 'Kartalar dueli'}, {'command': 'viktorina', 'description': 'Kunning savoli'},
-            {'command': 'taxmin', 'description': 'Hisobni taxmin qilish'}, {'command': 'reyting', 'description': 'Reyting'},
-            {'command': 'taklif', 'description': 'Do‘st taklif qilish'}, {'command': 'qismlar', 'description': 'Serial qismlari'}]
+    cmds = [{'command': 'start', 'description': 'BFC ilovasini ochish'}]
     if BASE:
         if TOKEN:
             tg('setMyCommands', commands=cmds)
