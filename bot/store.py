@@ -21,14 +21,18 @@ else:
     PH = '?'
 
 SCHEMA = [
-    'CREATE TABLE IF NOT EXISTS users (id BIGINT PRIMARY KEY, name TEXT, username TEXT, joined TEXT)',
-    'CREATE TABLE IF NOT EXISTS cards (id BIGINT PRIMARY KEY, name TEXT, pos TEXT, num INTEGER, made TEXT)',
-    'CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)',
-    'CREATE TABLE IF NOT EXISTS votes (poll TEXT, uid BIGINT, opt INTEGER, PRIMARY KEY (poll, uid))',
+    'CREATE TABLE IF NOT EXISTS bfc_users (id BIGINT PRIMARY KEY, name TEXT, username TEXT, joined TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_cards (id BIGINT PRIMARY KEY, name TEXT, pos TEXT, num INTEGER, made TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_kv (k TEXT PRIMARY KEY, v TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_votes (poll TEXT, uid BIGINT, opt INTEGER, PRIMARY KEY (poll, uid))',
 ]
 
 
+import re as _re
+
+
 def q(sql, args=(), fetch=False):
+    sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes)\b', r'\1 bfc_\2', sql)
     sql = sql.replace('?', PH)
     with _lock:
         c = _conn()
