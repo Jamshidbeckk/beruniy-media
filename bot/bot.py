@@ -84,7 +84,7 @@ def start(msg):
 
 def ask_card(chat, uid):
     STATE[uid] = {'step': 'card'}
-    send(chat, "Ismingiz, pozitsiyangiz va raqamingizni yozing (keyin rasmingizni so‘rayman).\n\nMasalan: <code>Asror, LW, 7</code>\n"
+    send(chat, "Ismingiz, pozitsiyangiz va raqamingizni yozing (keyin ko‘rsatkichlaringiz va rasmingizni so‘rayman).\n\nMasalan: <code>Jamshid, ST, 10</code>\n"
                "Pozitsiyalar: GK, CB, LB, RB, CM, CAM, LW, RW, ST yoki o‘zbekcha (darvozabon, himoyachi, hujumchi, qanot…)")
 
 
@@ -94,8 +94,21 @@ B_NOPHOTO = '⏭ Rasmsiz davom etish'
 def card_text(chat, uid, text):
     p = card.parse(text)
     if not p:
-        return send(chat, 'Ismingizni yozing, masalan: <code>Asror, LW, 7</code>')
-    STATE[uid] = {'step': 'photo', 'p': p}
+        return send(chat, 'Ismingizni yozing, masalan: <code>Jamshid, ST, 10</code>')
+    STATE[uid] = {'step': 'stats', 'p': p}
+    labs = card.labels_for(p[1])
+    send(chat, '📊 Endi 6 ta ko‘rsatkichingizni yozing (har biri 1–99):\n'
+               + '\n'.join(f'{i + 1}. {l}' for i, l in enumerate(labs))
+               + '\n\nTartib bilan, bo‘sh joy bilan. Masalan: <code>88 85 76 82 45 79</code>\n'
+               'Umumiy reyting shulardan o‘rtacha hisoblanadi.')
+
+
+def stats_text(chat, uid, text):
+    st = STATE[uid]
+    nums = card.parse_stats(text)
+    if not nums:
+        return send(chat, '6 ta son yozing, har biri 1 dan 99 gacha. Masalan: <code>88 85 76 82 45 79</code>')
+    STATE[uid] = {'step': 'photo', 'p': st['p'], 'stats': nums}
     send(chat, '📸 Endi o‘z rasmingizni yuboring — kartaga qo‘yaman.\n'
                'Yuzingiz aniq ko‘rinadigan, tik (vertikal) rasm eng chiroyli chiqadi.',
          reply_markup={'keyboard': [[{'text': B_NOPHOTO}]], 'resize_keyboard': True, 'one_time_keyboard': True})
@@ -113,10 +126,10 @@ def download_photo(m):
     return requests.get(f'{FILE_API}/{fp["file_path"]}', timeout=60).content
 
 
-def make_card(chat, uid, p, photo=None):
+def make_card(chat, uid, p, photo=None, stats=None):
     name, pos, num = p
     tg('sendChatAction', chat_id=chat, action='upload_photo')
-    img = card.render(name, pos, num, photo=photo)
+    img = card.render(name, pos, num, photo=photo, stats=stats)
     store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num,
                                    'made': dt.datetime.utcnow().isoformat()})
     tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat,
@@ -277,11 +290,9 @@ def handle(u):
         st = STATE.get(uid) or {}
         if st.get('step') == 'photo':
             if text == B_NOPHOTO:
-                return make_card(chat, uid, st['p'])
+                return make_card(chat, uid, st['p'], stats=st.get('stats'))
             if m.get('photo') or str((m.get('document') or {}).get('mime_type', '')).startswith('image/'):
-                return make_card(chat, uid, st['p'], download_photo(m))
-        if m.get('photo') and m.get('caption') and card.parse(m['caption']):
-            return make_card(chat, uid, card.parse(m['caption']), download_photo(m))
+                return make_card(chat, uid, st['p'], download_photo(m), st.get('stats'))
         if is_admin(uid):
             if text.startswith('/admin'):
                 return send(chat, ADMIN_HELP)
@@ -299,6 +310,8 @@ def handle(u):
             return send(chat, f'📲 Instagram: {IG}')
         if st.get('step') == 'card' and text:
             return card_text(chat, uid, text)
+        if st.get('step') == 'stats' and text:
+            return stats_text(chat, uid, text)
         if st.get('step') == 'photo':
             return send(chat, '📸 Rasm yuboring yoki «Rasmsiz davom etish» ni bosing.')
         if text:

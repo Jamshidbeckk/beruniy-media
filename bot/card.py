@@ -84,8 +84,22 @@ def grad(w, h, top, bot):
     return g.resize((w, h))
 
 
-def render(name, pos, num=None, photo=None):
-    ovr, stats = seeded(name, pos)
+def labels_for(pos):
+    return STATS.get(pos, DEFAULT_STATS)
+
+
+def parse_stats(text):
+    nums = [int(x) for x in re.findall(r'\d{1,3}', text)]
+    if len(nums) != 6 or any(n < 1 or n > 99 for n in nums):
+        return None
+    return nums
+
+
+def render(name, pos, num=None, photo=None, stats=None):
+    if stats:
+        ovr = round(sum(stats) / len(stats))
+    else:
+        ovr, stats = seeded(name, pos)
     im = grad(W, H, (16, 32, 78), (4, 6, 18)).convert('RGBA')
     d = ImageDraw.Draw(im)
     # light rays
@@ -189,7 +203,7 @@ def render(name, pos, num=None, photo=None):
 
 if __name__ == '__main__':
     import sys
-    p = parse(' '.join(sys.argv[1:]) or 'Asror, LW 7')
+    p = parse(' '.join(sys.argv[1:]) or 'Jamshid, ST, 10')
     print(p)
     ph = open(os.environ['PHOTO'], 'rb').read() if os.environ.get('PHOTO') else None
     open('/tmp/card.jpg', 'wb').write(render(*p, photo=ph))
