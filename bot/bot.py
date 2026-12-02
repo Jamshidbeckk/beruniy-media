@@ -819,6 +819,11 @@ class H(BaseHTTPRequestHandler):
 # ---------------------------------------------------------------- main
 def main():
     store.init()
+    if os.environ.get('MIGRATE_FROM'):
+        try:
+            print('MIGRATION:', store.migrate_from(os.environ['MIGRATE_FROM']), flush=True)
+        except Exception as e:
+            print('MIGRATION FAILED:', e, flush=True)
     me = tg('getMe') if TOKEN else None
     BOT_USER['u'] = (me or {}).get('username', 'BeruniyFc_bot')
     cmds = [{'command': 'start', 'description': 'Boshlash'}, {'command': 'karta', 'description': 'Futbolchi kartasi'},

@@ -78,3 +78,30 @@ def kv_set(k, v):
 def add_points(uid, quiz=0, pred=0):
     q('INSERT INTO bfc_points (uid, quiz, pred) VALUES (?, ?, ?) ON CONFLICT (uid) DO UPDATE SET '
       'quiz = bfc_points.quiz + excluded.quiz, pred = bfc_points.pred + excluded.pred', (uid, quiz, pred))
+
+
+def migrate_from(old_url):
+    """One-off copy of all bfc_ tables from another Postgres (MIGRATE_FROM) into the current DB, only if current is empty."""
+    if not URL or not old_url or old_url == URL:
+        return 'skip'
+    import psycopg2
+    if q('SELECT COUNT(*) FROM users', (), True)[0][0] > 0:
+        return 'target not empty'
+    src = psycopg2.connect(old_url)
+    total = 0
+    try:
+        cur = src.cursor()
+        for t in ['users', 'cards', 'kv', 'votes', 'refs', 'points', 'quiz', 'matches', 'preds', 'casting', 'team']:
+            try:
+                cur.execute(f'SELECT * FROM bfc_{t}')
+            except Exception:
+                src.rollback()
+                continue
+            cols = [d[0] for d in cur.description]
+            rows = cur.fetchall()
+            for r in rows:
+                q(f'INSERT INTO bfc_{t} ({",".join(cols)}) VALUES ({",".join(["?"] * len(cols))}) ON CONFLICT DO NOTHING', tuple(r))
+            total += len(rows)
+    finally:
+        src.close()
+    return f'copied {total} rows'
