@@ -41,7 +41,7 @@ GH_TOKEN = os.environ.get('GITHUB_TOKEN', '')
 GH_REPO = os.environ.get('GITHUB_REPO', 'Jamshidbeckk/beruniy-media')
 BASE = (os.environ.get('PUBLIC_URL') or os.environ.get('RENDER_EXTERNAL_URL') or '').rstrip('/')
 SECRET = hashlib.sha256(('wh' + TOKEN).encode()).hexdigest()[:32]
-IG = 'https://www.instagram.com/beruniy.fcc/'
+IG = 'https://www.instagram.com/beruniyfcc/'
 HERE = os.path.dirname(__file__)
 EPS = os.path.join(HERE, 'episodes.json')
 WEB = os.path.join(HERE, 'web')
@@ -177,7 +177,7 @@ def deliver_card(uid, name, pos, num, stats, photo=None, chat=None):
     store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num, 'made': iso()})
     cap = (f'🃏 <b>{esc(name.upper())}</b> — {pos}{f" · #{num}" if num is not None else ""}'
            f'{"  💎" if t == "diamond" else ""}\n'
-           'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniy.fcc')
+           'Kartangni do‘stlaringga ulash, bizni Instagram’da kuzat: @beruniyfcc')
     r = tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat, caption=cap, parse_mode='HTML',
            reply_markup={'inline_keyboard': [[{'text': '🎬 Serialda chiqishni xohlayman', 'callback_data': 'cast'}],
                                              [{'text': '👥 Jamoamni ko‘rish', 'callback_data': 'team'},
@@ -515,7 +515,7 @@ def admin_action(uid, a, b):
         if not c:
             return {'error': 'Karta topilmadi'}
         send(cu, '🏆 Tabriklaymiz! Sizning kartangiz <b>HAFTANING KARTASI</b> bo‘ldi — '
-                 'tez orada @beruniy.fcc sahifasida chiqadi! 🔥')
+                 'tez orada @beruniyfcc sahifasida chiqadi! 🔥')
         if c.get('fid'):
             tg('sendPhoto', chat_id=uid, photo=c['fid'], caption=f'🏆 Haftaning kartasi: {c["name"]} — Instagram uchun saqlab oling.')
         store.kv_set('weekly', {'uid': cu, 'at': iso()})
@@ -614,7 +614,7 @@ START_TEXT = ("Assalomu alaykum, <b>{name}</b>! ⚽\n\n<b>BERUNIY FC</b> rasmiy 
               f"{B_CARD} — o‘z futbolchi kartangni yasa\n{B_TEAM} — do‘stlaring bilan jamoa\n"
               f"{B_QUIZ} — har kuni savol, ball yig‘\n{B_PRED} — o‘yin hisobini top\n"
               f"{B_VOTE} — serial qahramoni uchun ovoz\n{B_TOP} — eng zo‘rlar\n"
-              f"{B_REF} — {DIAMOND_AT} do‘st = 💎 brilliant karta\n{B_EPS} — «Noldan yulduzgacha»\n\nInstagram: @beruniy.fcc")
+              f"{B_REF} — {DIAMOND_AT} do‘st = 💎 brilliant karta\n{B_EPS} — «Noldan yulduzgacha»\n\nInstagram: @beruniyfcc")
 
 
 def handle(u):
@@ -685,7 +685,7 @@ def on_callback(cq):
         return pick_match(chat, uid, d[3:])
     if d == 'cast':
         store.q('INSERT INTO casting (uid, at) VALUES (?, ?) ON CONFLICT DO NOTHING', (uid, iso()))
-        return send(chat, '🎬 Yozib oldik! Ismingiz «Noldan yulduzgacha» serialining keyingi qismlarida futbolchi bo‘lib chiqishi mumkin. Kuzatib boring: @beruniy.fcc')
+        return send(chat, '🎬 Yozib oldik! Ismingiz «Noldan yulduzgacha» serialining keyingi qismlarida futbolchi bo‘lib chiqishi mumkin. Kuzatib boring: @beruniyfcc')
     if d == 'team':
         return show_team(chat, uid)
     if d == 'ref':

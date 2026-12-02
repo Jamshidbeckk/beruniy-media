@@ -202,7 +202,7 @@ def render(name, pos, num=None, photo=None, stats=None, tier='gold'):
         d.text((cx - 90, cy), str(v), font=fv, fill=GOLD)
         d.text((cx + 20, cy + 30), lab, font=fl, fill=(230, 236, 250))
     foot = font(40, 900)
-    s = 'BERUNIY.FCC'
+    s = '@BERUNIYFCC'
     d.text((W / 2 - d.textlength(s, font=foot) / 2, 1195), s, font=foot, fill=GOLD)
     if P['label']:
         fl = font(30, 900)
@@ -263,7 +263,7 @@ def team_image(cards):
     d.rounded_rectangle((W / 2 - tw / 2 - 30, 60, W / 2 + tw / 2 + 30, 160), 50, fill=(8, 12, 30, 230))
     d.text((W / 2 - tw / 2, 68), s, font=f, fill=(246, 196, 67))
     foot = font(36, 900)
-    s = 'BERUNIY.FCC'
+    s = '@BERUNIYFCC'
     d.text((W / 2 - d.textlength(s, font=foot) / 2, H - 100), s, font=foot, fill=(246, 196, 67))
     out = io.BytesIO()
     im.convert('RGB').save(out, 'JPEG', quality=90)
