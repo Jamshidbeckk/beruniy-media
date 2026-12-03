@@ -30,6 +30,8 @@ textarea{min-height:90px;resize:vertical}
 .bar{height:8px;border-radius:8px;background:#24305e;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 .msg{font:700 13px Mont;color:#9fe39f;min-height:16px;margin-top:6px}.msg.err{color:#ff8a7a}
 .pane{display:none}.pane.on{display:block}
+.lbl{font:700 11px Mont;color:var(--mut);display:block;margin-bottom:4px}
+.chip{flex:1;border:1px solid var(--line);background:#0d1015;color:var(--txt);border-radius:999px;padding:9px 6px;font:800 13px Mont}.chip.on{background:var(--gold);color:#0b0d10}
 .mini{width:56px!important;text-align:center;margin:0!important}
 </style></head><body>
 <h1>🛠 BERUNIY FC · ADMIN</h1>
@@ -70,6 +72,25 @@ textarea{min-height:90px;resize:vertical}
     <button class="btn" onclick="if(confirmSend())act('broadcast',{text:v('bt')}).then(r=>say('bmsg',r,'Yuborilmoqda: '+(r.queued||0)+' kishiga ✅'))">Yuborish</button><div class="msg" id="bmsg"></div></div>
 </div>
 
+<div class="pane" data-t="🔨 Auksion">
+  <div class="box"><h2>Yangi auksion</h2>
+    <input id="aq" placeholder="Karta qidirish: ism yoki pozitsiya" oninput="drawPool()">
+    <div id="apool" style="max-height:220px;overflow:auto;margin-bottom:8px"></div>
+    <div id="asel" class="msg" style="color:var(--txt)">Karta tanlanmagan</div>
+    <div class="row" id="arar" style="margin:8px 0"></div>
+    <div id="aprev" style="text-align:center"></div>
+    <div class="row"><div><small class="lbl">Boshlang‘ich narx</small><input id="as" type="number" inputmode="numeric" value="50"></div><div><small class="lbl">Qadam</small><input id="ast" type="number" inputmode="numeric" value="5"></div><div><small class="lbl">Muddat (soat)</small><input id="ah" type="number" inputmode="decimal" value="24"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;font:700 14px Mont;margin:4px 0 10px"><input type="checkbox" id="an" style="width:auto;margin:0" checked> Hammaga xabar yuborish</label>
+    <button class="btn" onclick="aucNew()">Auksionni ochish</button><div class="msg" id="amsg"></div></div>
+  <div class="box"><h2>Ochiq auksionlar</h2><div id="aopen"></div></div>
+  <div class="box"><h2>Tugaganlar</h2><div id="adone"></div></div>
+  <div class="box"><h2>Maxsus karta yaratish</h2>
+    <div style="font:600 12px Mont;color:var(--mut);margin-bottom:8px">Faqat auksion orqali beriladi, paketdan chiqmaydi.</div>
+    <div class="row"><input id="xn" placeholder="Ism" maxlength="16"><input id="xp" placeholder="Poz. (ST)" maxlength="3" style="flex:.6"><input id="xu" placeholder="Raqam" type="number" style="flex:.6"></div>
+    <div class="row" id="xst"></div>
+    <button class="btn sec" onclick="itemNew()">Kartani yaratish</button><div class="msg" id="xmsg"></div></div>
+</div>
+
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#07080b');tg.setBackgroundColor('#07080b')}catch(e){}}
 const $=id=>document.getElementById(id),v=id=>$(id).value,esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -79,7 +100,7 @@ function say(id,r,ok){const m=$(id);m.className='msg'+(r.error?' err':'');m.text
 function confirmSend(){return !tg||!tg.showConfirm?confirm('Hammaga yuborilsinmi?'):(tg.showConfirm('Hammaga yuborilsinmi?',ok=>{if(ok)act('broadcast',{text:v('bt')}).then(r=>say('bmsg',r,'Yuborilmoqda ✅'))}),false)}
 // tabs
 const secs=[...document.querySelectorAll('.pane')];secs.forEach((s,i)=>{const b=document.createElement('button');b.className='tab';b.textContent=s.dataset.t;b.onclick=()=>show(i);$('tabs').appendChild(b)});
-function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps][i]()}
+function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps,aucs][i]()}
 async function load(){const s=await act('stats');
  $('kpis').innerHTML=[['users','👥 Foydalanuvchi'],['cards','🃏 Karta'],['refs','🎁 Taklif orqali'],['casting','🎬 Kasting'],['quiz_today','🧠 Bugun viktorina']].map(([k,l])=>`<div class="kpi"><b>${s[k]}</b><span>${l}</span></div>`).join('');
  $('top').innerHTML=s.top.length?s.top.map((t,i)=>`<div class="item"><span>${i+1}. ${esc(t.name)}</span><b>${t.score}</b></div>`).join(''):'<div class="item">Hali yo‘q</div>';
@@ -93,4 +114,21 @@ async function pick(uid){const r=await act('weekly_pick',{uid});say('cmsg',r,'Ta
 async function casting(){const r=await act('casting');$('cast').innerHTML=r.casting.length?r.casting.map(c=>`<div class="item"><div>${esc(c.name)} ${c.pos?'· '+c.pos:''}<small>${c.username?'@'+esc(c.username):'id '+c.uid} · ${c.at}</small></div></div>`).join(''):'<div class="item">Hali hech kim yo‘q</div>'}
 async function eps(){const r=await act('episodes');$('eps').innerHTML=r.episodes.map(e=>`<div class="item"><span>${e.n}-qism · ${esc(e.title)}</span><button class="btn sm" onclick="act('notify_episode',{n:${e.n}}).then(r=>say('emsg',r,'Xabar yuborilmoqda ✅'))">📢 Xabar</button></div>`).join('')}
 show(0);
+
+// ---------- auctions
+const ask=m=>new Promise(r=>tg&&tg.showConfirm?tg.showConfirm(m,r):r(confirm(m)));
+let POOLA=[],SEL=null,RARA='diamond';const RZA={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'};
+['silver','gold','diamond'].forEach(k=>{const b=document.createElement('button');b.className='chip'+(k===RARA?' on':'');b.dataset.k=k;b.textContent=RZA[k];b.onclick=()=>{RARA=k;[...$('arar').children].forEach(x=>x.classList.toggle('on',x.dataset.k===k));prev()};$('arar').appendChild(b)});
+['TEZ','ZAR','PAS','DRI','HIM','KUC'].forEach((l,i)=>{const e=document.createElement('input');e.type='number';e.placeholder=l;e.id='xs'+i;e.value=85;e.className='mini';e.style.flex='1';$('xst').appendChild(e)});
+async function aucs(){const p=await act('pool');POOLA=p.pool;drawPool();const r=await act('auc_list');
+ $('aopen').innerHTML=r.open.length?r.open.map(a=>`<div class="item"><div>${esc(a.name)} · ${RZA[a.rarity]}<small>${a.top?a.top+' ball · '+esc(a.top_name):'boshlang‘ich '+a.start}, ${a.bids} taklif · qoldi ${Math.round(a.left/60)} daq</small></div><div class="row" style="flex:none;gap:4px"><button class="btn sm sec" onclick="aucEnd('${a.id}')">Yakunlash</button><button class="btn sm sec" onclick="aucCancel('${a.id}')">✕</button></div></div>`).join(''):'<div class="item">Ochiq auksion yo‘q</div>';
+ $('adone').innerHTML=r.done.length?r.done.map(a=>`<div class="item"><div>${esc(a.name)} · ${RZA[a.rarity]}<small>${a.top_uid?esc(a.top_name)+' — '+a.top+' ball, '+a.bids+' taklif':'taklif bo‘lmadi'}</small></div></div>`).join(''):'<div class="item">Hali yo‘q</div>'}
+function drawPool(){const q=v('aq').toLowerCase();const L=POOLA.filter(p=>!q||p.name.toLowerCase().includes(q)||p.pos.toLowerCase()===q).slice(0,40);
+ $('apool').innerHTML=L.map(p=>`<div class="item" onclick="selItem('${p.id}')" style="cursor:pointer${SEL===p.id?';color:var(--gold)':''}"><span>${p.special?'✨ ':''}${esc(p.name)} · ${p.pos}${p.num?' #'+p.num:''}${p.star&&!p.special?' ⭐':''}</span><span>${SEL===p.id?'✓':''}</span></div>`).join('')}
+function selItem(id){SEL=id;const p=POOLA.find(x=>x.id===id);$('asel').textContent='Tanlandi: '+p.name+' · '+p.pos;drawPool();prev()}
+async function prev(){if(!SEL)return;$('aprev').innerHTML='…';const r=await act('item_preview',{id:SEL,rarity:RARA});$('aprev').innerHTML=r.img?`<img src="${r.img}" style="width:170px;border-radius:12px;margin:6px 0 10px">`:''}
+async function aucNew(){if(!SEL){say('amsg',{error:'Avval kartani tanlang'});return}const r=await act('auc_new',{id:SEL,rarity:RARA,start:+v('as'),step:+v('ast'),hours:+v('ah'),notify:$('an').checked});say('amsg',r,'Auksion ochildi ✅');aucs()}
+async function aucCancel(id){if(!await ask('Bekor qilinsinmi? Taklif bergan odamga ball qaytariladi.'))return;const r=await act('auc_cancel',{id});aucs()}
+async function aucEnd(id){if(!await ask('Hozir yakunlansinmi? Karta eng yuqori taklif berganga beriladi.'))return;await act('auc_end',{id});aucs()}
+async function itemNew(){const r=await act('item_new',{name:v('xn'),pos:v('xp'),num:v('xu'),stats:[0,1,2,3,4,5].map(i=>+v('xs'+i))});say('xmsg',r,'Yaratildi ✅ Endi yuqorida tanlab auksionga qo‘ying');if(!r.error){$('aq').value=v('xn');aucs()}}
 </script></body></html>

@@ -512,10 +512,17 @@ def notify_episode(n):
 # ---------------------------------------------------------------- daily pack + collection
 POOL = json.load(open(os.path.join(HERE, 'pool.json'), encoding='utf-8'))
 RAR = [('silver', 65, (60, 78)), ('gold', 28, (74, 88)), ('diamond', 7, (85, 97))]
+POOL_BY = {it['id']: it for it in POOL}
 RAR_UZ = {'silver': '⚪ ODDIY', 'gold': '🟡 OLTIN', 'diamond': '💎 BRILLIANT'}
 
 
+def get_item(iid):
+    return POOL_BY.get(iid) or (store.kv_get('xitems') or {}).get(iid)
+
+
 def item_stats(item, rarity):
+    if item.get('stats'):
+        return list(item['stats'])
     lo, hi = next(r[2] for r in RAR if r[0] == rarity)
     rnd = random.Random(f'{item["id"]}|{rarity}')
     return [rnd.randint(lo, hi) for _ in range(6)]
@@ -657,6 +664,64 @@ def redeem_code(chat, uid, code):
 
 # ---------------------------------------------------------------- admin actions (chat + web panel)
 def admin_action(uid, a, b):
+    if a == 'pool':
+        xi = store.kv_get('xitems') or {}
+        return {'pool': [{'id': it['id'], 'name': it['name'], 'pos': it['pos'], 'num': it.get('num'), 'star': bool(it.get('star')), 'special': False} for it in POOL] +
+                        [{'id': k, 'name': v['name'], 'pos': v['pos'], 'num': v.get('num'), 'star': True, 'special': True} for k, v in xi.items()]}
+    if a == 'item_new':
+        name = (b.get('name') or '').strip()[:16]
+        pos = (b.get('pos') or '').strip().upper()[:3]
+        try:
+            stats = [max(1, min(99, int(x))) for x in b.get('stats', [])]
+            num = int(b['num']) if str(b.get('num') or '').strip() else None
+        except (TypeError, ValueError):
+            return {'error': 'Ko‘rsatkichlar raqam bo‘lishi kerak'}
+        if not name or not pos or len(stats) != 6:
+            return {'error': 'Ism, pozitsiya va 6 ta ko‘rsatkich kerak'}
+        xi = store.kv_get('xitems') or {}
+        iid = 'x' + os.urandom(3).hex()
+        xi[iid] = {'id': iid, 'name': name, 'pos': pos, 'num': num, 'stats': stats, 'star': True, 'special': True}
+        store.kv_set('xitems', xi)
+        return {'ok': True, 'id': iid}
+    if a == 'item_preview':
+        it = get_item(b.get('id', ''))
+        if not it:
+            return {'error': 'Karta topilmadi'}
+        return {'img': b64img(card.render(it['name'], it['pos'], it.get('num'), stats=item_stats(it, b.get('rarity', 'gold')), tier=b.get('rarity', 'gold')))}
+    if a == 'auc_new':
+        it = get_item(b.get('id', ''))
+        rar = b.get('rarity')
+        if not it or rar not in ('silver', 'gold', 'diamond'):
+            return {'error': 'Karta va noyoblikni tanlang'}
+        try:
+            start, step, hours = int(b.get('start')), int(b.get('step') or 5), float(b.get('hours'))
+        except (TypeError, ValueError):
+            return {'error': 'Narx va muddat raqam bo‘lishi kerak'}
+        if start < 1 or step < 1 or not (0.1 <= hours <= 168):
+            return {'error': 'Narx ≥1, qadam ≥1, muddat 0.1–168 soat'}
+        aid = os.urandom(5).hex()
+        ends = (now() + dt.timedelta(hours=hours)).isoformat(timespec='seconds')
+        store.q('INSERT INTO auctions (id, item, rarity, start, step, ends, top_bid, top_uid, bids, status, created) VALUES (?, ?, ?, ?, ?, ?, 0, NULL, 0, ?, ?)',
+                (aid, f"{it['id']}:{rar}", rar, start, step, ends, 'open', iso()))
+        if b.get('notify'):
+            threading.Thread(target=broadcast, args=(f'🔨 <b>Auksion ochildi!</b>\n{esc(it["name"])} — {RAR_UZ[rar]}\nBoshlang‘ich narx: {start} ball. '
+                                                     f'{hours:g} soatdan keyin yopiladi. Eng ko‘p taklif bergan oladi!', app_btn('🔨 Auksionda qatnashish', 'market')), daemon=True).start()
+        return {'ok': True, 'id': aid}
+    if a == 'auc_list':
+        return {'open': auctions('open'), 'done': auctions('done', 15)}
+    if a == 'auc_cancel':
+        with MKT_LOCK:
+            r = store.q("SELECT top_bid, top_uid FROM auctions WHERE id=? AND status='open'", (b.get('id'),), True)
+            if not r:
+                return {'error': 'Ochiq auksion topilmadi'}
+            if r[0][1]:
+                store.add_points(r[0][1], pred=r[0][0])
+            store.q("UPDATE auctions SET status='cancelled' WHERE id=?", (b.get('id'),))
+        return {'ok': True}
+    if a == 'auc_end':
+        store.q("UPDATE auctions SET ends=? WHERE id=? AND status='open'", (iso(), b.get('id')))
+        settle_auctions()
+        return {'ok': True}
     if a == 'stats':
         one = lambda sql, args=(): store.q(sql, args, True)[0][0]
         p = store.kv_get('poll')
@@ -1016,7 +1081,6 @@ def b64img(jpeg):
 QUICK = {'silver': 5, 'gold': 15, 'diamond': 40}
 MAX_LISTINGS, FEE = 5, 0.10
 MKT_LOCK = threading.Lock()
-POOL_BY = {it['id']: it for it in POOL}
 
 
 def balance(uid):
@@ -1025,8 +1089,10 @@ def balance(uid):
 
 
 def item_info(key):
-    iid, rar = key.split(':')
-    it = POOL_BY.get(iid)
+    if ':' not in key:
+        return None
+    iid, rar = key.split(':', 1)
+    it = get_item(iid)
     if not it:
         return None
     st = item_stats(it, rar)
@@ -1132,6 +1198,171 @@ def market_action(uid, a, b):
     return {'error': 'unknown'}
 
 
+# ---------------------------------------------------------------- upgrade: 3 same -> 1 higher rarity
+UP = {'silver': 'gold', 'gold': 'diamond'}
+
+
+def upgrade(uid, key):
+    i = item_info(key)
+    if not i or i['rarity'] not in UP:
+        return {'error': 'Bu kartani yaxshilab bo‘lmaydi'}
+    with MKT_LOCK:
+        r = store.q('SELECT cnt FROM coll WHERE uid=? AND item=?', (uid, key), True)
+        if not r or r[0][0] < 3:
+            return {'error': 'Yaxshilash uchun 3 ta bir xil karta kerak'}
+        for _ in range(3):
+            coll_take(uid, key)
+        nk = key.split(':')[0] + ':' + UP[i['rarity']]
+        coll_give(uid, nk)
+    n = item_info(nk)
+    return {'ok': True, 'key': nk, 'rarity': n['rarity'], 'name': n['name'], 'ovr': n['ovr'],
+            'img': b64img(card.render(n['name'], n['pos'], n['num'], stats=n['stats'], tier=n['rarity']))}
+
+
+# ---------------------------------------------------------------- missions
+MISSIONS = [
+    # id, period, title, target, reward
+    ('d_pack', 'd', 'Kunlik paketni och', 1, 5),
+    ('d_quiz', 'd', 'Kunning savoliga to‘g‘ri javob ber', 1, 5),
+    ('d_duel3', 'd', '3 ta duelda yut', 3, 20),
+    ('w_duel10', 'w', 'Hafta davomida 10 ta duelda yut', 10, 50),
+    ('w_pack5', 'w', 'Haftada 5 marta paket och', 5, 25),
+    ('w_trade', 'w', 'Bozorda 1 ta karta sot yoki sotib ol', 1, 15),
+    ('w_up', 'w', 'Bitta kartani yaxshila', 1, 20),
+]
+
+
+def period_range(p):
+    d = today()
+    if p == 'd':
+        return d.isoformat(), d.isoformat(), d.isoformat()
+    mon = d - dt.timedelta(days=d.weekday())
+    return mon.isoformat(), (mon + dt.timedelta(days=6)).isoformat(), 'w' + mon.isoformat()
+
+
+def mission_progress(uid, mid, p):
+    a, z, _ = period_range(p)
+    one = lambda sql, args: store.q(sql, args, True)[0][0] or 0
+    if mid in ('d_pack', 'w_pack5'):
+        return one('SELECT COUNT(*) FROM packs WHERE uid=? AND day BETWEEN ? AND ?', (uid, a, z))
+    if mid == 'd_quiz':
+        return one('SELECT COUNT(*) FROM quiz WHERE uid=? AND day BETWEEN ? AND ? AND ok=1', (uid, a, z))
+    if mid in ('d_duel3', 'w_duel10'):
+        return one('SELECT COUNT(*) FROM duels WHERE winner=? AND day BETWEEN ? AND ?', (uid, a, z))
+    if mid == 'w_trade':
+        return one('SELECT COUNT(*) FROM trades WHERE (seller=? OR buyer=?) AND substr(at,1,10) BETWEEN ? AND ?', (uid, uid, a, z))
+    if mid == 'w_up':
+        return len(store.kv_get(f'ups:{uid}:{period_range("w")[2]}') or [])
+    return 0
+
+
+def missions(uid):
+    out = []
+    for mid, p, title, target, reward in MISSIONS:
+        tag = period_range(p)[2]
+        done = mission_progress(uid, mid, p)
+        out.append({'id': mid, 'period': p, 'title': title, 'target': target, 'reward': reward, 'progress': min(done, target),
+                    'claimed': bool(store.kv_get(f'mc:{uid}:{mid}:{tag}'))})
+    return out
+
+
+def claim_mission(uid, mid):
+    m = next((x for x in MISSIONS if x[0] == mid), None)
+    if not m:
+        return {'error': 'Vazifa topilmadi'}
+    with MKT_LOCK:
+        k = f'mc:{uid}:{mid}:{period_range(m[1])[2]}'
+        if store.kv_get(k):
+            return {'error': 'Mukofot olingan'}
+        if mission_progress(uid, mid, m[1]) < m[3]:
+            return {'error': 'Vazifa hali bajarilmagan'}
+        store.kv_set(k, 1)
+        store.add_points(uid, quiz=m[4])
+    return {'ok': True, 'reward': m[4], 'balance': balance(uid)}
+
+
+# ---------------------------------------------------------------- auctions (admin creates, players bid)
+SNIPE = 120  # a bid in the last 2 minutes extends the auction by 2 minutes
+
+
+def ptime(s):
+    return dt.datetime.fromisoformat(s)
+
+
+def auc_row(r):
+    aid, key, rar, start, step, ends, top, top_uid, bids, status, created = r
+    i = item_info(key) or {}
+    i.pop('stats', None)
+    return dict(i, id=aid, start=start, step=step, ends=ends, top=top, top_uid=top_uid, bids=bids or 0, status=status,
+                top_name=uname(top_uid) if top_uid else None, min_bid=(top + step) if top else start,
+                left=max(0, int((ptime(ends) - now()).total_seconds())))
+
+
+def auctions(status='open', limit=20):
+    settle_auctions()
+    return [auc_row(r) for r in store.q('SELECT id, item, rarity, start, step, ends, top_bid, top_uid, bids, status, created FROM auctions '
+                                        'WHERE status=? ORDER BY ends' + (' DESC' if status != 'open' else '') + ' LIMIT ?', (status, limit), True)]
+
+
+def bid(uid, aid, amount):
+    with MKT_LOCK:
+        r = store.q('SELECT id, item, rarity, start, step, ends, top_bid, top_uid, bids, status, created FROM auctions WHERE id=?', (aid,), True)
+        if not r:
+            return {'error': 'Auksion topilmadi'}
+        a = auc_row(r[0])
+        if a['status'] != 'open' or a['left'] <= 0:
+            return {'error': 'Auksion tugagan'}
+        try:
+            amount = int(amount)
+        except (TypeError, ValueError):
+            return {'error': 'Taklifni raqam bilan yozing'}
+        if amount < a['min_bid']:
+            return {'error': f'Eng kam taklif: {a["min_bid"]} ball'}
+        refund = a['top'] if a['top_uid'] == uid else 0
+        if balance(uid) + refund < amount:
+            return {'error': f'Ball yetmaydi: sizda {balance(uid) + refund}'}
+        prev = a['top_uid'] if a['top_uid'] and a['top_uid'] != uid else None
+        if a['top_uid']:
+            store.add_points(a['top_uid'], pred=a['top'])  # return escrow to the previous leader
+        store.add_points(uid, pred=-amount)               # hold the new bid
+        ends = a['ends']
+        if a['left'] < SNIPE:
+            ends = (now() + dt.timedelta(seconds=SNIPE)).isoformat(timespec='seconds')
+        store.q('UPDATE auctions SET top_bid=?, top_uid=?, bids=COALESCE(bids,0)+1, ends=? WHERE id=?', (amount, uid, ends, aid))
+    if prev:
+        threading.Thread(target=send, args=(prev, f'⚠️ <b>{esc(a["name"])}</b> auksionida taklifingiz oshib ketildi: endi {amount} ball. Ballaringiz qaytarildi.'),
+                         kwargs={'reply_markup': app_btn('🔨 Auksionga qaytish', 'market')}, daemon=True).start()
+    return {'ok': True, 'balance': balance(uid)}
+
+
+def settle_auctions():
+    due = store.q("SELECT id, item, rarity, start, step, ends, top_bid, top_uid, bids, status, created FROM auctions WHERE status='open'", (), True)
+    for r in due:
+        a = auc_row(r)
+        if a['left'] > 0:
+            continue
+        with MKT_LOCK:
+            if store.q("SELECT status FROM auctions WHERE id=?", (a['id'],), True)[0][0] != 'open':
+                continue
+            store.q("UPDATE auctions SET status='done' WHERE id=?", (a['id'],))
+            if a['top_uid']:
+                coll_give(a['top_uid'], a['key'])
+        if a['top_uid']:
+            send(a['top_uid'], f'🏆 Tabriklaymiz! <b>{esc(a["name"])}</b> ({RAR_UZ[a["rarity"]]}) auksionda {a["top"]} ballga sizniki bo‘ldi. Karta kolleksiyangizda.',
+                 reply_markup=app_btn('📚 Kolleksiyani ochish', 'pack'))
+        for ad in ADMINS:
+            send(ad, f'🔨 Auksion tugadi: {esc(a["name"])} — ' + (f'{esc(a["top_name"])}, {a["top"]} ball ({a["bids"]} ta taklif)' if a['top_uid'] else 'taklif bo‘lmadi'))
+
+
+def auction_loop():
+    while True:
+        try:
+            settle_auctions()
+        except Exception:
+            traceback.print_exc()
+        time.sleep(30)
+
+
 def app_action(user, a, b):
     uid = int(user['id'])
     if a == 'me':
@@ -1147,7 +1378,7 @@ def app_action(user, a, b):
                 'pack_today': bool(store.q('SELECT 1 FROM packs WHERE uid=? AND day=?', (uid, today().isoformat()), True)),
                 'duels_left': max(0, DUEL_LIMIT - store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, today().isoformat()), True)[0][0]),
                 'muted': bool(store.kv_get(f'mute:{uid}')), 'cast': bool(store.q('SELECT 1 FROM casting WHERE uid=?', (uid,), True)),
-                'reflink': ref_link(uid), 'code': uid, 'champion': {'name': (card_info(ch['uid']) or {}).get('name'), 'week': ch.get('week')} if ch.get('uid') else None}
+                'auction': (auctions() or [None])[0], 'reflink': ref_link(uid), 'code': uid, 'champion': {'name': (card_info(ch['uid']) or {}).get('name'), 'week': ch.get('week')} if ch.get('uid') else None}
     if a == 'card_img':
         c = my_card(uid)
         if not c:
@@ -1167,21 +1398,36 @@ def app_action(user, a, b):
         return {'rarity': rarity, 'name': item['name'], 'pos': item['pos'], 'ovr': round(sum(st) / 6), 'star': bool(item.get('star')),
                 'img': b64img(card.render(item['name'], item['pos'], item['num'], stats=st, tier=rarity))}
     if a == 'mkt':
-        return market_state(uid)
+        return dict(market_state(uid), auctions=auctions())
+    if a == 'bid':
+        return bid(uid, b.get('id'), b.get('amount'))
+    if a == 'auc_done':
+        return {'auctions': auctions('done', 10)}
+    if a == 'missions':
+        return {'missions': missions(uid)}
+    if a == 'claim':
+        return claim_mission(uid, b.get('id'))
+    if a == 'upgrade':
+        r = upgrade(uid, str(b.get('key') or ''))
+        if r.get('ok'):
+            k = f'ups:{uid}:{period_range("w")[2]}'
+            store.kv_set(k, (store.kv_get(k) or []) + [r['key']])
+        return r
     if a in ('quick_sell', 'list', 'unlist', 'buy'):
         return market_action(uid, a, b)
     if a == 'item_img':
         i = item_info(str(b.get('key') or ''))
         if not i:
             return {'error': 'Karta topilmadi'}
-        return {'img': b64img(card.render(i['name'], i['pos'], i['num'], stats=i['stats'], tier=i['rarity'])), 'quick': quick_price(i['key'])}
+        cnt = store.q('SELECT cnt FROM coll WHERE uid=? AND item=?', (uid, i['key']), True)
+        return {'img': b64img(card.render(i['name'], i['pos'], i['num'], stats=i['stats'], tier=i['rarity'])), 'quick': quick_price(i['key']),
+                'cnt': cnt[0][0] if cnt else 0, 'rarity': i['rarity'], 'up': UP.get(i['rarity'])}
     if a == 'coll':
-        by = {it['id']: it for it in POOL}
         items = []
         for key, rar, cnt in store.q('SELECT item, rarity, cnt FROM coll WHERE uid=?', (uid,), True):
-            it = by.get(key.split(':')[0])
+            it = get_item(key.split(':')[0])
             if it:
-                items.append({'key': key, 'name': it['name'], 'pos': it['pos'], 'rarity': rar, 'ovr': round(sum(item_stats(it, rar)) / 6), 'cnt': cnt, 'star': bool(it.get('star'))})
+                items.append({'key': key, 'name': it['name'], 'pos': it['pos'], 'rarity': rar, 'ovr': round(sum(item_stats(it, rar)) / 6), 'cnt': cnt, 'star': bool(it.get('star')), 'special': bool(it.get('special'))})
         items.sort(key=lambda x: ({'diamond': 0, 'gold': 1, 'silver': 2}[x['rarity']], -x['ovr']))
         return {'items': items, 'max': len(POOL) * 3}
     if a == 'duel':
@@ -1397,6 +1643,7 @@ def main():
             tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': '🎮 BFC', 'web_app': {'url': WEBAPP_URL}})
             tg('setWebhook', url=BASE + '/tg', secret_token=SECRET, allowed_updates=['message', 'callback_query'])
         threading.Thread(target=scheduler, daemon=True).start()
+        threading.Thread(target=auction_loop, daemon=True).start()
         port = int(os.environ.get('PORT', 10000))
         print('webhook mode on port', port, flush=True)
         ThreadingHTTPServer(('0.0.0.0', port), H).serve_forever()

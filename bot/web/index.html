@@ -114,6 +114,17 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 #sheet .grab{width:44px;height:5px;border-radius:5px;background:rgba(244,247,236,.2);margin:0 auto 12px}
 #sheet .cimg{width:min(58vw,240px);margin:0 auto 12px;border-radius:18px;overflow:hidden;box-shadow:0 0 40px rgba(200,255,26,.2)}#sheet .cimg img{width:100%;display:block}
 .bal{font:800 13px Mont;color:var(--mut)}.bal b{color:var(--lime);font:400 22px Anton}
+.auc{border-radius:22px;padding:14px;background:linear-gradient(160deg,rgba(140,236,255,.08),rgba(5,6,7,.7) 50%);border:1px solid rgba(140,236,255,.35);margin-bottom:14px}
+.auc .ai{display:flex;gap:14px}.auc .ai .im{width:132px;flex:none;border-radius:12px;overflow:hidden;aspect-ratio:860/1210;background:#0b0e10}.auc .ai .im img{width:100%;height:100%;display:block}
+.auc h3{margin:0;font:400 28px Anton}.auc .cd{font:400 30px Anton;color:var(--cyan);letter-spacing:1px}.auc .cd.hot{color:var(--red)}
+.auc .lb{font:700 12px Mont;color:var(--mut)}.auc .tb{font:400 34px Anton;color:var(--lime);line-height:1}.auc .ld{font:700 13px Mont;color:#cfd6c6}
+.banner{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:14px 16px;border-radius:18px;border:1px solid rgba(140,236,255,.45);background:linear-gradient(90deg,rgba(140,236,255,.14),rgba(5,6,7,.6));color:var(--chalk);font:700 14px Mont;text-align:left}
+.banner b{font:400 22px Anton;color:var(--cyan)}.banner i{font-style:normal;font-size:28px}
+.ms{padding:12px 0;border-bottom:1px solid var(--line)}.ms:last-child{border:0}.ms .t{display:flex;justify-content:space-between;gap:10px;align-items:center;font:700 14px Mont}
+.ms .t small{display:block;color:var(--mut);font:700 11px Mont;margin-top:2px}.ms .rw{flex:none;font:800 13px Mont;color:var(--lime)}
+.ms .claim{flex:none;border:0;border-radius:12px;padding:9px 12px;font:900 13px Mont;background:var(--lime);color:var(--ink);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 6px rgba(200,255,26,.18)}}
+.ms .done{flex:none;font:800 12px Mont;color:var(--mut)}
 /* nav */
 .nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;border-radius:24px;padding:6px;background:rgba(10,12,10,.88);border:1px solid var(--line);backdrop-filter:blur(14px);z-index:30;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .nav .ind{position:absolute;top:6px;bottom:6px;border-radius:18px;background:var(--lime);transition:left .35s cubic-bezier(.3,1.4,.5,1),width .35s;z-index:0}
@@ -133,12 +144,15 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 <section class="pane" id="p-home">
  <div class="stage" id="stage"><div class="spot"></div><div id="heroSlot"></div></div>
  <div class="who"><h1 id="heroName">Maydonga chiq</h1><p id="heroSub">O‘z futbolchi kartangni yarat</p><div id="heroBadge"></div></div>
+ <div id="aucBanner"></div>
  <div class="today">
   <button class="tile" id="tPack" onclick="go('p-pack')"><i>📦</i><b id="tPackB">Paket</b><span id="tPackS">bugun</span></button>
   <button class="tile" id="tQuiz" onclick="go('p-games','g-quiz')"><i>🧠</i><b id="tQuizB">Savol</b><span id="tQuizS">+10 ball</span></button>
   <button class="tile" id="tDuel" onclick="go('p-duel')"><i>⚔️</i><b id="tDuelB">5</b><span>duel qoldi</span></button>
  </div>
  <div class="panel"><div class="stats3"><div><b id="kPts">0</b><span>ball</span></div><div><b id="kRank">–</b><span>reytingda</span></div><div><b id="kStreak">0</b><span>🔥 kun ketma-ket</span></div></div></div>
+ <div class="sec">Vazifalar</div>
+ <div class="panel" id="missions"><div style="color:var(--mut);font:600 13px Mont">Yuklanmoqda…</div></div>
  <div class="sec">Brilliant karta</div>
  <div class="panel"><div id="refInfo" style="font:600 14px/1.5 Mont;color:var(--mut)"></div><div class="boots" id="boots"></div><button class="btn" id="shareBtn">Do‘stlarni chaqirish</button></div>
  <div class="sec">Jamoang</div>
@@ -197,6 +211,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 <section class="pane" id="p-market">
  <h1 class="page">Transfer bozori</h1><p class="lead">Kartalarni ballga sot va sotib ol. Balansing: <b id="mBal" style="color:var(--lime)">–</b> ball</p>
  <div class="seg" id="mseg"></div>
+ <div id="m-auc" class="mpane"><div id="aucList"></div><div class="sec" style="font-size:18px">Tugagan auksionlar</div><div class="panel" id="aucDone"></div></div>
  <div id="m-buy" class="mpane"><div class="chips" id="mFilt" style="margin-bottom:12px"></div><div class="mk" id="mList"></div></div>
  <div id="m-sell" class="mpane"><p class="lead" style="margin-top:0">Kartani bos: darhol sot yoki o‘z narxingni qo‘y.</p><div class="mk" id="mMine"></div><div class="sec" style="font-size:18px">Kolleksiyamdan</div><div class="grid" id="mColl"></div></div>
  <div id="m-log" class="mpane"><div class="panel" id="mLog"></div></div>
@@ -290,12 +305,12 @@ async function loadEps(){const r=await api('eps');$('eps').innerHTML=(r.eps||[])
 async function ep(n){await api('ep_send',{n});say('eMsg',1,'Video chatga yuborilmoqda');hap('success')}
 
 // ---------- market
-const RZ={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'};let MK=null,mcur='m-buy',mfilt='all';
-const MS=[['m-buy','Sotuvda'],['m-sell','Sotish'],['m-log','So‘nggi savdolar']];
+const RZ={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'};let MK=null,mcur='m-auc',mfilt='all';
+const MS=[['m-auc','🔨 Auksion'],['m-buy','Sotuvda'],['m-sell','Sotish'],['m-log','So‘nggi savdolar']];
 MS.forEach(([id,t])=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=()=>{tap();mshow(id)};$('mseg').appendChild(b)});
 [['all','Hammasi'],['diamond','Brilliant'],['gold','Oltin'],['silver','Oddiy']].forEach(([k,t])=>{const b=document.createElement('button');b.className='chip'+(k==='all'?' on':'');b.dataset.k=k;b.textContent=t;b.onclick=()=>{mfilt=k;[...$('mFilt').children].forEach(x=>x.classList.toggle('on',x.dataset.k===k));drawMk()};$('mFilt').appendChild(b)});
-async function mshow(id){mcur=id;document.querySelectorAll('.mpane').forEach(p=>p.style.display=p.id===id?'block':'none');[...$('mseg').children].forEach((b,i)=>b.classList.toggle('on',MS[i][0]===id));await loadMk();if(id==='m-sell')loadMColl()}
-async function loadMk(){const r=await api('mkt');if(r.error){$('mList').innerHTML=`<div style="grid-column:1/-1;color:var(--mut)">${esc(r.error)}</div>`;return}MK=r;$('mBal').textContent=r.balance;$('ptsChip').textContent=r.balance+' ball';drawMk()}
+async function mshow(id){mcur=id;document.querySelectorAll('.mpane').forEach(p=>p.style.display=p.id===id?'block':'none');[...$('mseg').children].forEach((b,i)=>b.classList.toggle('on',MS[i][0]===id));await loadMk();if(id==='m-sell')loadMColl();if(id==='m-auc')loadAucDone()}
+async function loadMk(){const r=await api('mkt');if(r.error){$('mList').innerHTML=`<div style="grid-column:1/-1;color:var(--mut)">${esc(r.error)}</div>`;return}MK=r;$('mBal').textContent=r.balance;$('ptsChip').textContent=r.balance+' ball';drawMk();drawAuc()}
 function tile(i,extra){return `<button class="mi ${i.rarity}" ${extra}><b>${i.ovr}</b><span class="nm">${esc(i.name)}${i.star?' ⭐':''}</span><small>${i.pos} · ${RZ[i.rarity]}</small>`}
 function drawMk(){if(!MK)return;const L=MK.listings.filter(l=>!l.mine&&(mfilt==='all'||l.rarity===mfilt));
  $('mList').innerHTML=L.length?L.map(l=>tile(l,`onclick="openBuy('${l.id}')"`)+`<div class="pr">${l.price} ball<i>${esc(l.seller)}</i></div></button>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px/1.5 Mont">Hozircha sotuvda karta yo‘q. Birinchi bo‘lib o‘z kartangni qo‘y — «Sotish» bo‘limida.</div>';
@@ -307,10 +322,13 @@ function closeSheet(){$('sheet').classList.remove('on')}
 async function cardImg(key){const r=await api('item_img',{key});return r}
 async function openItem(key){sheet('<div style="text-align:center;padding:40px"><div class="dot" style="margin:auto"></div></div>');const r=await cardImg(key);if(r.error){sheet(`<div class="msg err">${esc(r.error)}</div>`);return}
  sheet(`<div class="cimg"><img src="${r.img}" alt=""></div>
+ ${r.up?`<button class="btn" id="upb" ${r.cnt<3?'disabled':''} style="margin-bottom:10px">⬆️ Yaxshilash: 3 ta → 1 ${RZ[r.up].toLowerCase()} (${Math.min(r.cnt,3)}/3)</button>`:''}
  <button class="btn ghostb" id="qs">Darhol sotish: +${r.quick} ball</button>
  <div class="row" style="margin-top:12px"><input id="lp" type="number" inputmode="numeric" value="${r.quick*2}" min="${r.quick}" aria-label="Narx"><button class="btn" style="width:auto;padding:13px 18px" id="lb">Bozorga qo‘yish</button></div>
  <div class="msg" id="shMsg">Eng kam narx ${r.quick} ball. Sotilganda ${MK?MK.fee:10}% komissiya ushlanadi.</div>`);
  $('qs').onclick=async()=>{const x=await api('quick_sell',{key});if(x.error){say('shMsg',0,x.error);return}hap('success');flash('rgba(200,255,26,.5)');say('shMsg',1,`+${x.got} ball! Balans: ${x.balance}`);$('ptsChip').textContent=x.balance+' ball';$('qs').disabled=true;refreshAfter()};
+ if($('upb'))$('upb').onclick=async()=>{$('upb').disabled=true;const x=await api('upgrade',{key});if(x.error){say('shMsg',0,x.error);return}
+  hap('success');flash({gold:'rgba(246,196,67,.9)',diamond:'rgba(140,236,255,.95)'}[x.rarity]);sheet(`<div class="cimg reveal"><img src="${x.img}" alt=""></div><div style="text-align:center;font:400 30px Anton">${esc(x.name)} — ${RZ[x.rarity]}!</div><div class="msg ok">Yangi karta kolleksiyangga qo‘shildi</div><button class="btn ghostb" onclick="closeSheet()">Yopish</button>`);refreshAfter()};
  $('lb').onclick=async()=>{const x=await api('list',{key,price:+$('lp').value});if(x.error){say('shMsg',0,x.error);return}hap('success');say('shMsg',1,'Karta bozorga qo‘yildi');$('lb').disabled=true;refreshAfter()}}
 function refreshAfter(){ME=null;if($('p-market').classList.contains('on')){loadMk();loadMColl()}else loadColl()}
 async function openBuy(id){const l=MK.listings.find(x=>x.id===id);if(!l)return;sheet('<div style="text-align:center;padding:40px"><div class="dot" style="margin:auto"></div></div>');const r=await cardImg(l.key);
@@ -320,6 +338,29 @@ async function openBuy(id){const l=MK.listings.find(x=>x.id===id);if(!l)return;s
   hap('success');flash({silver:'rgba(225,230,240,.8)',gold:'rgba(246,196,67,.85)',diamond:'rgba(140,236,255,.9)'}[x.rarity]);say('shMsg',1,`${x.name} endi sening kolleksiyangda!`);$('bb').textContent='Sotib olindi';loadMk()}}
 function openMine(id){const l=MK.listings.find(x=>x.id===id);if(!l)return;sheet(`<div style="text-align:center;font:400 30px Anton;margin:6px 0">${esc(l.name)} · ${l.price} ball</div><button class="btn ghostb" id="ub">Bozordan qaytarib olish</button><div class="msg" id="shMsg"></div>`);
  $('ub').onclick=async()=>{const x=await api('unlist',{id});if(x.error){say('shMsg',0,x.error);return}say('shMsg',1,'Karta kolleksiyaga qaytdi');$('ub').disabled=true;loadMk();loadMColl()}}
+
+// ---------- auctions
+const fmtT=s=>{s=Math.max(0,s|0);const h=s/3600|0,m=(s%3600)/60|0,x=s%60;return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0')};
+let AUCT0=Date.now();const aucImg={};
+async function drawAuc(){const A=(MK&&MK.auctions)||[];AUCT0=Date.now();
+ if(!A.length){$('aucList').innerHTML='<div class="panel" style="color:var(--mut);font:600 13px/1.5 Mont">Hozir ochiq auksion yo‘q. Yangi auksion ochilganda botdan xabar keladi.</div>';return}
+ $('aucList').innerHTML=A.map(a=>`<div class="auc" data-id="${a.id}" data-left="${a.left}"><div class="ai"><div class="im" id="ai_${a.id}"></div><div style="flex:1;min-width:0">
+  <h3>${esc(a.name)}</h3><div class="lb">${a.pos} · ${RZ[a.rarity]}${a.special?' · maxsus karta':''} · reyting ${a.ovr}</div>
+  <div class="lb" style="margin-top:10px">Tugashiga</div><div class="cd" id="cd_${a.id}">${fmtT(a.left)}</div>
+  <div class="lb" style="margin-top:8px">${a.top?'Eng yuqori taklif':'Boshlang‘ich narx'}</div><div class="tb">${a.top||a.start} ball</div>
+  <div class="ld">${a.top?(a.top_uid==(ME&&ME.code)?'🟢 Hozir sen oldindasan':'👤 '+esc(a.top_name)):'Hali taklif yo‘q'} · ${a.bids} ta taklif</div></div></div>
+  <div class="row" style="margin-top:12px"><input type="number" inputmode="numeric" id="ba_${a.id}" value="${a.min_bid}" min="${a.min_bid}" aria-label="Taklif"><button class="btn" style="width:auto;padding:13px 18px" onclick="placeBid('${a.id}')">Taklif berish</button></div>
+  <div class="msg" id="bm_${a.id}">Eng kam: ${a.min_bid} ball · qadam ${a.step} · balansing ${MK.balance}</div></div>`).join('');
+ for(const a of A){if(!aucImg[a.key])aucImg[a.key]=(await api('item_img',{key:a.key})).img;const el=$('ai_'+a.id);if(el&&aucImg[a.key])el.innerHTML=`<img src="${aucImg[a.key]}" alt="">`}}
+setInterval(()=>{document.querySelectorAll('.auc').forEach(e=>{const l=+e.dataset.left-(Date.now()-AUCT0)/1000,c=$('cd_'+e.dataset.id);if(c){c.textContent=l>0?fmtT(l):'Yakunlanmoqda…';c.classList.toggle('hot',l<300)}});
+ const bn=$('aucBn');if(bn){const l=+bn.dataset.left-(Date.now()-AUCT0)/1000;bn.textContent=l>0?fmtT(l):'tugadi'}},1000);
+async function placeBid(id){const v=+$('ba_'+id).value;const x=await api('bid',{id,amount:v});if(x.error){say('bm_'+id,0,x.error);hap('error');return}
+ hap('success');flash('rgba(140,236,255,.6)');say('bm_'+id,1,`Taklifing qabul qilindi: ${v} ball`);setTimeout(loadMk,700)}
+async function loadAucDone(){const r=await api('auc_done');const D=r.auctions||[];$('aucDone').innerHTML=D.length?D.map(a=>`<div class="tick">🔨 <span>${esc(a.name)} (${RZ[a.rarity]}) — ${a.top_uid?`<b>${esc(a.top_name)}</b> ${a.top} ballga oldi`:'taklif bo‘lmadi'}</span></div>`).join(''):'<div style="color:var(--mut);font:600 13px Mont">Hali tugagan auksion yo‘q.</div>'}
+// ---------- missions
+async function loadMissions(){const r=await api('missions');if(r.error||!r.missions)return;const P={d:'Bugun',w:'Shu hafta'};
+ $('missions').innerHTML=r.missions.map(m=>`<div class="ms"><div class="t"><div>${esc(m.title)}<small>${P[m.period]} · ${m.progress}/${m.target}</small></div>${m.claimed?'<span class="done">✓ Olindi</span>':m.progress>=m.target?`<button class="claim" onclick="claim('${m.id}',this)">+${m.reward} olish</button>`:`<span class="rw">+${m.reward}</span>`}</div><div class="bar"><i style="width:${m.progress/m.target*100}%"></i></div></div>`).join('')}
+async function claim(id,btn){btn.disabled=true;const x=await api('claim',{id});if(x.error){btn.textContent=x.error;return}hap('success');flash('rgba(200,255,26,.55)');$('ptsChip').textContent=x.balance+' ball';$('kPts').textContent=x.balance;loadMissions()}
 // ---------- me / home
 async function loadMe(silent){if(!ID){ME={pack_today:false,duels_left:5,card:null};if(!silent)hero();return ME}
  const r=await api('me');if(r.error){ME={pack_today:false,duels_left:5};return ME}ME=r;
@@ -329,6 +370,8 @@ async function loadMe(silent){if(!ID){ME={pack_today:false,duels_left:5,card:nul
  api('quiz').then(q=>{if(q.error)return;$('tQuiz').classList.toggle('hot',!q.answered);$('tQuizB').textContent=q.answered?(q.ok?'To‘g‘ri':'Javob berildi'):'Savol';$('tQuizS').textContent=q.answered?'ertaga yangisi':'+10 ball'});
  const n=Math.min(r.refs,r.need);$('boots').innerHTML=Array.from({length:r.need},(_,i)=>`<div class="boot${i<n?' on':''}">${i<n?'💎':'👤'}</div>`).join('');
  $('refInfo').textContent=r.refs>=r.need?'Kartang brilliant. Do‘stlaring havolang orqali kelsa, jamoangga qo‘shiladi.':`Yana ${r.need-r.refs} ta do‘st kelsa, kartang brilliant bo‘ladi. Ular avtomatik jamoangga ham qo‘shiladi.`;
+ const A=r.auction;$('aucBanner').innerHTML=A?`<button class="banner" onclick="go('p-market')"><i>🔨</i><div style="flex:1">Auksion: ${esc(A.name)} · ${RZ[A.rarity]}<br><span style="color:var(--mut);font-size:12px">${A.top?'taklif '+A.top+' ball':'boshlang‘ich '+A.start+' ball'}</span></div><b id="aucBn" data-left="${A.left}">${fmtT(A.left)}</b></button>`:'';AUCT0=Date.now();
+ loadMissions();
  $('myCode').textContent=r.code;$('tCast').classList.toggle('on',r.cast);$('tRemind').classList.toggle('on',!r.muted);
  $('shareBtn').onclick=()=>tg.openTelegramLink('https://t.me/share/url?'+new URLSearchParams({url:r.reflink,text:'⚽ O‘z futbolchi kartangni yasa — BFC'}));
  if(!silent||$('p-home').classList.contains('on')){hero();if(r.card){const ti=await api('team_img');if(ti.img)$('teamImg').innerHTML=`<img src="${ti.img}" style="width:100%;border-radius:14px;display:block" alt="Jamoa">`}else $('teamImg').innerHTML='<div style="color:var(--mut);font:600 13px Mont">Jamoa tuzish uchun avval kartangni yarat.</div>'}
