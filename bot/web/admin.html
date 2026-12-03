@@ -91,6 +91,19 @@ textarea{min-height:90px;resize:vertical}
     <button class="btn sec" onclick="itemNew()">Kartani yaratish</button><div class="msg" id="xmsg"></div></div>
 </div>
 
+<div class="pane" data-t="💰 Ball berish">
+  <div class="box"><h2>Foydalanuvchini topish</h2>
+    <div class="row"><input id="uq" placeholder="Ism, @username yoki ID" onkeydown="if(event.key==='Enter')ufind()"><button class="btn sm" style="margin-bottom:8px" onclick="ufind()">Qidirish</button></div>
+    <div id="ulist"></div></div>
+  <div class="box" id="gbox" style="display:none"><h2>Ball berish</h2><div id="gsel" style="font:800 16px Mont;margin-bottom:10px"></div>
+    <div class="row" id="gq"></div>
+    <input id="ga" type="number" inputmode="numeric" placeholder="Miqdor (ayirish uchun minus: -20)">
+    <input id="gn" placeholder="Izoh (ixtiyoriy): masalan, Instagram tanlovi g‘olibi">
+    <label style="display:flex;gap:8px;align-items:center;font:700 14px Mont;margin:4px 0 10px"><input type="checkbox" id="gnot" style="width:auto;margin:0" checked> Foydalanuvchiga xabar yuborish</label>
+    <button class="btn" onclick="give()">Berish</button><div class="msg" id="gmsg"></div></div>
+  <div class="box"><h2>Oxirgi berilganlar</h2><div id="glog"></div></div>
+</div>
+
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#07080b');tg.setBackgroundColor('#07080b')}catch(e){}}
 const $=id=>document.getElementById(id),v=id=>$(id).value,esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -100,7 +113,7 @@ function say(id,r,ok){const m=$(id);m.className='msg'+(r.error?' err':'');m.text
 function confirmSend(){return !tg||!tg.showConfirm?confirm('Hammaga yuborilsinmi?'):(tg.showConfirm('Hammaga yuborilsinmi?',ok=>{if(ok)act('broadcast',{text:v('bt')}).then(r=>say('bmsg',r,'Yuborilmoqda ✅'))}),false)}
 // tabs
 const secs=[...document.querySelectorAll('.pane')];secs.forEach((s,i)=>{const b=document.createElement('button');b.className='tab';b.textContent=s.dataset.t;b.onclick=()=>show(i);$('tabs').appendChild(b)});
-function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps,aucs][i]()}
+function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps,aucs,gpts][i]()}
 async function load(){const s=await act('stats');
  $('kpis').innerHTML=[['users','👥 Foydalanuvchi'],['cards','🃏 Karta'],['refs','🎁 Taklif orqali'],['casting','🎬 Kasting'],['quiz_today','🧠 Bugun viktorina']].map(([k,l])=>`<div class="kpi"><b>${s[k]}</b><span>${l}</span></div>`).join('');
  $('top').innerHTML=s.top.length?s.top.map((t,i)=>`<div class="item"><span>${i+1}. ${esc(t.name)}</span><b>${t.score}</b></div>`).join(''):'<div class="item">Hali yo‘q</div>';
@@ -131,4 +144,14 @@ async function aucNew(){if(!SEL){say('amsg',{error:'Avval kartani tanlang'});ret
 async function aucCancel(id){if(!await ask('Bekor qilinsinmi? Taklif bergan odamga ball qaytariladi.'))return;const r=await act('auc_cancel',{id});aucs()}
 async function aucEnd(id){if(!await ask('Hozir yakunlansinmi? Karta eng yuqori taklif berganga beriladi.'))return;await act('auc_end',{id});aucs()}
 async function itemNew(){const r=await act('item_new',{name:v('xn'),pos:v('xp'),num:v('xu'),stats:[0,1,2,3,4,5].map(i=>+v('xs'+i))});say('xmsg',r,'Yaratildi ✅ Endi yuqorida tanlab auksionga qo‘ying');if(!r.error){$('aq').value=v('xn');aucs()}}
+
+// ---------- give points
+let GU=null;
+[10,50,100,500].forEach(n=>{const b=document.createElement('button');b.className='chip';b.textContent='+'+n;b.onclick=()=>{$('ga').value=n};$('gq').appendChild(b)});
+async function gpts(){ufind();const r=await act('gives');$('glog').innerHTML=r.gives.length?r.gives.map(g=>`<div class="item"><div>${esc(g.to)} <b style="color:${g.amt>0?'var(--gold)':'#ff8a7a'}">${g.amt>0?'+':''}${g.amt}</b><small>${g.at}${g.note?' · '+esc(g.note):''}</small></div></div>`).join(''):'<div class="item">Hali yo‘q</div>'}
+async function ufind(){const r=await act('users_find',{q:v('uq')});$('ulist').innerHTML=r.users.length?r.users.map(u=>`<div class="item" style="cursor:pointer" onclick='usel(${JSON.stringify(u).replace(/'/g,"&#39;")})'><div>${esc(u.name||'—')}${u.username?' · @'+esc(u.username):''}<small>ID ${u.id}${u.card?' · karta: '+esc(u.card):''}</small></div><b style="color:var(--gold)">${u.points}</b></div>`).join(''):'<div class="item">Topilmadi</div>'}
+function usel(u){GU=u;$('gbox').style.display='block';$('gsel').textContent=`${u.name||'—'} · ID ${u.id} · hozir ${u.points} ball`;$('gmsg').textContent='';$('gbox').scrollIntoView({behavior:'smooth'})}
+async function give(){if(!GU)return;const amt=+v('ga');if(!amt){say('gmsg',{error:'Miqdorni yozing'});return}
+ if(!await ask(`${GU.name||GU.id} ga ${amt>0?'+':''}${amt} ball berilsinmi?`))return;
+ const r=await act('give_points',{uid:GU.id,amount:amt,note:v('gn'),notify:$('gnot').checked});say('gmsg',r,`Berildi ✅ Yangi balans: ${r.balance}`);if(!r.error){GU.points=r.balance;usel(GU);say('gmsg',r,`Berildi ✅ Yangi balans: ${r.balance}`);gpts()}}
 </script></body></html>

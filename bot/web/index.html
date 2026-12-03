@@ -125,6 +125,21 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 .ms .claim{flex:none;border:0;border-radius:12px;padding:9px 12px;font:900 13px Mont;background:var(--lime);color:var(--ink);animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 6px rgba(200,255,26,.18)}}
 .ms .done{flex:none;font:800 12px Mont;color:var(--mut)}
+/* wheel */
+.wwrap{position:relative;width:min(82vw,330px);aspect-ratio:1;margin:14px auto 20px}
+.wheel{position:absolute;inset:0;border-radius:50%;border:6px solid var(--lime);box-shadow:0 0 60px rgba(200,255,26,.3),inset 0 0 40px rgba(0,0,0,.6);transition:transform 4.2s cubic-bezier(.12,.8,.12,1);overflow:hidden}
+.wheel .lab{position:absolute;inset:0;display:flex;justify-content:center;padding-top:18px;font:400 26px Anton;color:var(--chalk);text-shadow:0 2px 6px #000}
+.ptr{position:absolute;top:-16px;left:50%;margin-left:-15px;border:15px solid transparent;border-top:26px solid var(--chalk);z-index:2;filter:drop-shadow(0 4px 6px #000)}
+.hub{position:absolute;left:50%;top:50%;width:74px;height:74px;margin:-37px;border-radius:50%;background:#050607 url(/assets/logo_neon.png) center/cover;border:4px solid var(--lime);z-index:2;box-shadow:0 0 30px rgba(200,255,26,.5)}
+.prize{text-align:center;margin-top:14px}.prize .big{margin:6px auto 10px}.prize h2{margin:0;font:400 44px Anton;color:var(--lime)}
+/* stocks */
+.srow{display:flex;align-items:center;gap:10px;width:100%;padding:12px 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--chalk);font:inherit;text-align:left}
+.srow>div:first-child{flex:1;min-width:0}.srow b{font:800 15px Mont}.srow small{display:block;color:var(--mut);font:700 11px Mont;margin-top:2px}
+.sp{text-align:right;min-width:68px}.sp b{display:block;font:400 22px Anton}.up{color:var(--lime);font:800 12px Mont}.dn{color:var(--red);font:800 12px Mont}
+/* tournament + guess */
+.tbig{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin-bottom:12px}.tbig b{display:block;font:400 32px Anton;color:var(--lime)}.tbig span{font:700 11px Mont;color:var(--mut)}
+.rnd{font:800 12px Mont;color:var(--mut);margin:12px 0 4px}.gm{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font:700 13px Mont}.gm .w{color:var(--lime)}
+.hint{padding:12px 14px;border-radius:14px;background:rgba(200,255,26,.07);border:1px solid rgba(200,255,26,.25);margin-bottom:8px;font:700 15px/1.4 Mont;animation:rv .5s ease-out}
 /* nav */
 .nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;border-radius:24px;padding:6px;background:rgba(10,12,10,.88);border:1px solid var(--line);backdrop-filter:blur(14px);z-index:30;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .nav .ind{position:absolute;top:6px;bottom:6px;border-radius:18px;background:var(--lime);transition:left .35s cubic-bezier(.3,1.4,.5,1),width .35s;z-index:0}
@@ -199,6 +214,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 <section class="pane" id="p-games">
  <h1 class="page">O‘yinlar</h1>
  <div class="seg" id="gseg"></div>
+ <div id="g-wheel" class="gpane"><div class="wwrap"><div class="ptr"></div><div class="wheel" id="wheel"></div><div class="hub"></div></div><button class="btn" id="spinBtn">Aylantirish</button><div class="msg" id="wMsg"></div><div id="wPrize"></div>
+  <div style="font:600 12px/1.5 Mont;color:var(--mut);text-align:center;margin-top:10px">Ichida: 5, 10, 25 ball, oltin yoki brilliant karta. Har kuni 1 marta bepul, keyin 10 ball.</div></div>
+ <div id="g-tour" class="gpane"><div class="panel" id="tour"></div><div id="tLast"></div></div>
+ <div id="g-guess" class="gpane"><div class="panel" id="guess"></div></div>
+ <div id="g-stock" class="gpane"><div id="stk"></div></div>
  <div id="g-quiz" class="gpane"><div class="panel"><div id="quiz"></div></div></div>
  <div id="g-pred" class="gpane"><p class="lead">Aniq hisob 5 ball, g‘olibni topish 2 ball.</p><div class="panel"><div id="preds"></div><div class="msg" id="pMsg"></div></div></div>
  <div id="g-poll" class="gpane"><div class="panel"><div id="poll"></div></div></div>
@@ -287,7 +307,7 @@ async function duel(extra){$('dMsg').className='msg';$('dMsg').textContent='Bell
  if(ME){ME.duels_left=Math.max(0,ME.duels_left-1);$('dleft').textContent=ME.duels_left}}
 $('dRand').onclick=()=>duel({});$('dCodeBtn').onclick=()=>{if($('dCode').value)duel({code:$('dCode').value})};
 // ---------- games
-const G=[['g-quiz','Kunning savoli',loadQuiz],['g-pred','Hisob taxmini',loadPred],['g-poll','Ovoz berish',loadPoll],['g-top','Reyting',loadTop],['g-ser','Serial',loadEps]];let gcur='g-quiz';
+const G=[['g-wheel','🎰 G‘ildirak',loadWheel],['g-tour','🏆 Turnir',loadTour],['g-guess','❓ Kim bu?',loadGuess],['g-stock','📈 Birja',loadStock],['g-quiz','Kunning savoli',loadQuiz],['g-pred','Hisob taxmini',loadPred],['g-poll','Ovoz berish',loadPoll],['g-top','Reyting',loadTop],['g-ser','Serial',loadEps]];let gcur='g-wheel';
 G.forEach(([id,t])=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=()=>{tap();gshow(id)};$('gseg').appendChild(b)});
 function gshow(id){gcur=id;document.querySelectorAll('.gpane').forEach(p=>p.style.display=p.id===id?'block':'none');[...$('gseg').children].forEach((b,i)=>b.classList.toggle('on',G[i][0]===id));G.find(g=>g[0]===id)[2]()}
 async function loadQuiz(){const r=await api('quiz');if(r.error){$('quiz').textContent=r.error;return}$('quiz').innerHTML=`<div style="font:800 18px/1.4 Mont;margin-bottom:8px">${esc(r.q)}</div>`+r.opts.map(o=>`<button class="opt${r.answered&&o.i===r.correct?' good':''}" data-i="${o.i}" ${r.answered?'disabled':''}>${esc(o.t)}</button>`).join('')+(r.answered?`<div class="msg ${r.ok?'ok':'err'}">${r.ok?'To‘g‘ri, +10 ball.':'Bu safar topolmading.'} Ertaga yangi savol.</div>`:'');
@@ -361,6 +381,60 @@ async function loadAucDone(){const r=await api('auc_done');const D=r.auctions||[
 async function loadMissions(){const r=await api('missions');if(r.error||!r.missions)return;const P={d:'Bugun',w:'Shu hafta'};
  $('missions').innerHTML=r.missions.map(m=>`<div class="ms"><div class="t"><div>${esc(m.title)}<small>${P[m.period]} · ${m.progress}/${m.target}</small></div>${m.claimed?'<span class="done">✓ Olindi</span>':m.progress>=m.target?`<button class="claim" onclick="claim('${m.id}',this)">+${m.reward} olish</button>`:`<span class="rw">+${m.reward}</span>`}</div><div class="bar"><i style="width:${m.progress/m.target*100}%"></i></div></div>`).join('')}
 async function claim(id,btn){btn.disabled=true;const x=await api('claim',{id});if(x.error){btn.textContent=x.error;return}hap('success');flash('rgba(200,255,26,.55)');$('ptsChip').textContent=x.balance+' ball';$('kPts').textContent=x.balance;loadMissions()}
+
+// ---------- wheel
+const WSEG=[['5','pts'],['10','pts'],['—','none'],['25','pts'],['5','pts'],['OLTIN','gold'],['10','pts'],['💎','diamond']];let wrot=0;
+function buildWheel(){const cols=WSEG.map((x,i)=>x[1]==='gold'?'#6b4f10':x[1]==='diamond'?'#0f4450':x[1]==='none'?'#202320':(i%2?'#0f1c0b':'#1f3612'));
+ $('wheel').style.background='conic-gradient('+cols.map((c,i)=>`${c} ${i*45}deg ${(i+1)*45}deg`).join(',')+')';
+ $('wheel').innerHTML=WSEG.map((x,i)=>`<div class="lab" style="transform:rotate(${i*45+22.5}deg)">${x[0]}</div>`).join('')}
+function wDraw(r){$('spinBtn').disabled=r.left<=0;$('spinBtn').textContent=r.left<=0?'Ertaga yana':r.free?'Bepul aylantirish':`Aylantirish · ${r.cost} ball`;$('wMsg').className='msg';$('wMsg').textContent=r.left<=0?'Bugungi aylantirishlar tugadi':r.free?'Bugun 1 marta bepul':`Bugun yana ${r.left} marta`}
+async function loadWheel(){if(!$('wheel').children.length)buildWheel();const r=await api('wheel');if(!r.error)wDraw(r)}
+$('spinBtn').onclick=async()=>{$('spinBtn').disabled=true;$('wPrize').innerHTML='';const r=await api('spin');if(r.error){say('wMsg',0,r.error);$('spinBtn').disabled=false;return}
+ tap();const t=360-(r.idx*45+22.5);wrot+=360*6+((t-wrot%360)+360)%360;$('wheel').style.transform=`rotate(${wrot}deg)`;$('wMsg').textContent='Aylanmoqda…';
+ setTimeout(()=>{wDraw(r);$('ptsChip').textContent=r.balance+' ball';
+  if(r.kind==='pts'){hap('success');flash('rgba(200,255,26,.6)');$('wPrize').innerHTML=`<div class="prize"><h2>+${r.val} ball!</h2></div>`}
+  else if(r.kind==='none'){hap('error');$('wPrize').innerHTML='<div class="prize" style="color:var(--mut);font:700 15px Mont">Bu safar omad kelmadi. Yana urinib ko‘r!</div>'}
+  else{hap('success');flash(r.kind==='gold'?'rgba(246,196,67,.9)':'rgba(140,236,255,.95)');$('wPrize').innerHTML=`<div class="prize"><h2>${RZ[r.kind]} karta!</h2><div class="big reveal"><img src="${r.img}" alt=""></div><div class="msg ok">${esc(r.name)} kolleksiyangga qo‘shildi</div></div>`}},4300)};
+// ---------- tournament
+let T0=Date.now();
+async function loadTour(){const r=await api('tour');if(r.error){$('tour').textContent=r.error;return}T0=Date.now();
+ $('tour').innerHTML=`<div style="font:400 30px Anton;margin-bottom:10px">Kunlik turnir</div>
+  <div class="tbig"><div><b>${r.n}</b><span>ishtirokchi</span></div><div><b>${r.pot}</b><span>sovrin, ball</span></div><div><b id="tCd" data-left="${r.left}">${fmtT(r.left)}</b><span>boshlanishiga</span></div></div>
+  ${r.joined?'<button class="btn ghostb" disabled>✓ Siz ro‘yxatdasiz</button>':`<button class="btn" id="tJoin">Qatnashish · ${r.fee} ball</button>`}<div class="msg" id="tjMsg"></div>
+  <div style="font:600 12px/1.5 Mont;color:var(--mut)">Har kuni soat ${r.hour}:00 da kartalar avtomatik bellashadi. Chempion sovrinning 70%, finalchi 30% oladi. Kamida 2 kishi kerak, bo‘lmasa ball qaytariladi.</div>
+  ${r.players.length?`<div class="rnd">Ro‘yxatda</div><div style="font:700 13px/1.6 Mont">${r.players.map(esc).join(', ')}</div>`:''}`;
+ if($('tJoin'))$('tJoin').onclick=async()=>{const x=await api('tour_join');if(x.error){say('tjMsg',0,x.error);return}hap('success');flash('rgba(200,255,26,.5)');loadTour();loadMe(true)};
+ const L=r.last;$('tLast').innerHTML=!L?'':L.cancel?`<div class="panel" style="color:var(--mut);font:600 13px Mont">Oxirgi turnir (${L.day}) ishtirokchi yetmagani uchun o‘tkazilmadi.</div>`:
+  `<div class="panel"><div class="lb" style="font:700 12px Mont;color:var(--mut)">Oxirgi turnir · ${L.day} · ${L.n} ishtirokchi</div><div style="font:400 34px Anton;color:#ffb3a8;margin:4px 0">👑 ${esc(L.champ)} <span style="font:800 14px Mont;color:var(--lime)">+${L.p1}</span></div><div style="font:700 13px Mont">🥈 ${esc(L.runner)} +${L.p2}</div>
+  ${L.rounds.map((g,i)=>`<div class="rnd">${i===L.rounds.length-1?'Final':(L.rounds.length-i===2?'Yarim final':i+1+'-bosqich')}</div>`+g.map(m=>m.b?`<div class="gm"><span class="${m.w===m.a?'w':''}">${esc(m.a)} ${m.sa}</span><span>—</span><span class="${m.w===m.b?'w':''}">${m.sb} ${esc(m.b)}</span></div>`:`<div class="gm"><span class="w">${esc(m.a)}</span><span style="color:var(--mut)">raqibsiz o‘tdi</span></div>`).join('')).join('')}</div>`}
+setInterval(()=>{const c=$('tCd');if(c){const l=+c.dataset.left-(Date.now()-T0)/1000;c.textContent=l>0?fmtT(l):'hozir'}},1000);
+// ---------- guess
+async function loadGuess(){gDraw(await api('guess'))}
+function gDraw(r){const q=r.q;let h=`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><span style="font:400 30px Anton">Kim bu futbolchi?</span><span class="bal">Bugun <b>${r.played}/${r.max}</b></span></div>`;
+ if(!q){h+=`<p class="lead">3 ta ishora bor. Birinchisidan topsang +15, ikkinchisidan +10, uchinchisidan +5 ball.</p><button class="btn" onclick="gAct('guess_new')">Boshlash</button>`}
+ else{h+=q.hints.map((x,i)=>`<div class="hint">💡 ${esc(x)}</div>`).join('');
+  h+=q.opts.map((o,i)=>`<button class="opt${q.done&&o===q.answer?' good':''}${q.done&&i===q.pick&&!q.ok?' bad':''}" ${q.done?'disabled':''} onclick="gAct('guess_answer',{i:${i}})">${esc(o)}</button>`).join('');
+  if(!q.done){h+=`<div class="msg ok">Hozir topsang +${q.reward} ball</div>`+(q.more?`<button class="btn ghostb" onclick="gAct('guess_hint')">Yana ishora (keyin +${q.next})</button>`:'')}
+  else{h+=`<div class="msg ${q.ok?'ok':'err'}">${q.ok?`To‘g‘ri! +${q.reward} ball`:`Bu ${esc(q.answer)} edi`}</div>`+(r.played<r.max?'<button class="btn" onclick="gAct(\'guess_new\')">Keyingi savol</button>':'<div class="msg">Bugungi 5 ta savol tugadi. Ertaga yana!</div>')}}
+ if(r.error)h+=`<div class="msg err">${esc(r.error)}</div>`;$('guess').innerHTML=h}
+async function gAct(a,x={}){const r=await api(a,x);if(a==='guess_answer'&&r.q){hap(r.q.ok?'success':'error');if(r.q.ok)flash('rgba(200,255,26,.5)')}if(r.balance!=null)$('ptsChip').textContent=r.balance+' ball';gDraw(r)}
+// ---------- stocks
+let SK=null;
+function spark(h,w=70,hh=28){if(!h||h.length<2)return `<svg width="${w}" height="${hh}"></svg>`;const mn=Math.min(...h),mx=Math.max(...h),d=mx-mn||1;const p=h.map((v,i)=>`${(i/(h.length-1)*(w-2)+1).toFixed(1)},${(hh-2-(v-mn)/d*(hh-6)).toFixed(1)}`).join(' ');
+ return `<svg width="${w}" height="${hh}" viewBox="0 0 ${w} ${hh}"><polyline points="${p}" fill="none" stroke="${h[h.length-1]>=h[0]?'#c8ff1a':'#ff4d3d'}" stroke-width="2" stroke-linejoin="round"/></svg>`}
+async function loadStock(){const r=await api('stocks');if(r.error){$('stk').textContent=r.error;return}SK=r;drawStock()}
+function drawStock(){const r=SK;$('ptsChip').textContent=r.balance+' ball';
+ $('stk').innerHTML=`<div class="panel stats3"><div><b>${r.balance}</b><span>ball</span></div><div><b>${r.value}</b><span>aksiyalarim</span></div><div><b>${r.stocks.filter(x=>x.qty).length}</b><span>futbolchi</span></div></div>
+ <p class="lead">Futbolchi aksiyasini arzonida ol, qimmatlaganda sot. Narxlar har kuni yangilanadi: ko‘p sotib olinsa oshadi.</p>
+ <div class="panel" style="padding:4px 12px">${r.stocks.map(x=>`<button class="srow" onclick="openStock('${x.id}')"><div><b>${esc(x.name)}</b><small>${x.pos}${x.qty?` · sizda ${x.qty} ta`:''}</small></div>${spark(x.hist)}<div class="sp"><b>${x.price}</b><span class="${x.chg>=0?'up':'dn'}">${x.chg>=0?'▲':'▼'} ${Math.abs(x.chg)}%</span></div></button>`).join('')}</div>`}
+function openStock(id){const x=SK.stocks.find(s=>s.id===id);if(!x)return;const pl=x.qty?x.price*x.qty-x.cost:0;
+ sheet(`<div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div style="font:400 34px Anton">${esc(x.name)}</div><div class="bal">${x.pos} · 1 aksiya</div></div><div style="text-align:right"><div style="font:400 40px Anton;color:var(--lime)">${x.price}</div><span class="${x.chg>=0?'up':'dn'}">${x.chg>=0?'▲':'▼'} ${Math.abs(x.chg)}% bugun</span></div></div>
+ <div style="margin:12px 0">${spark(x.hist,330,90)}</div>
+ ${x.qty?`<div class="panel" style="font:700 13px Mont">Sizda ${x.qty} ta · olingan narx ${x.cost} · hozir ${x.price*x.qty} · <span class="${pl>=0?'up':'dn'}">${pl>=0?'+':''}${pl}</span></div>`:''}
+ <div class="row"><input id="sq" type="number" inputmode="numeric" value="1" min="1" max="100" aria-label="Soni"><button class="btn" style="width:auto;padding:13px 16px" id="sb">Sotib olish</button>${x.qty?'<button class="btn ghostb" style="width:auto;padding:13px 16px;margin:0" id="ss">Sotish</button>':''}</div>
+ <div class="msg" id="shMsg">Balans: ${SK.balance} ball · sotishda ${SK.fee}% komissiya</div>`);
+ const go2=async side=>{const x2=await api('stock_'+side,{id,qty:+$('sq').value});if(x2.error){say('shMsg',0,x2.error);hap('error');return}hap('success');SK=x2;drawStock();openStock(id);say('shMsg',1,x2.msg)};
+ $('sb').onclick=()=>go2('buy');if($('ss'))$('ss').onclick=()=>go2('sell')}
 // ---------- me / home
 async function loadMe(silent){if(!ID){ME={pack_today:false,duels_left:5,card:null};if(!silent)hero();return ME}
  const r=await api('me');if(r.error){ME={pack_today:false,duels_left:5};return ME}ME=r;

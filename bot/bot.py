@@ -664,6 +664,35 @@ def redeem_code(chat, uid, code):
 
 # ---------------------------------------------------------------- admin actions (chat + web panel)
 def admin_action(uid, a, b):
+    if a == 'users_find':
+        qq = (b.get('q') or '').strip().lstrip('@')
+        if qq.isdigit():
+            rows = store.q('SELECT id, name, username FROM users WHERE id=?', (int(qq),), True)
+        elif qq:
+            rows = store.q('SELECT id, name, username FROM users WHERE LOWER(name) LIKE ? OR LOWER(username) LIKE ? LIMIT 20',
+                           (f'%{qq.lower()}%', f'%{qq.lower()}%'), True)
+        else:
+            rows = store.q('SELECT id, name, username FROM users ORDER BY joined DESC LIMIT 20', (), True)
+        return {'users': [{'id': i, 'name': n, 'username': u, 'points': balance(i), 'card': (card_info(i) or {}).get('name')} for i, n, u in rows]}
+    if a == 'give_points':
+        try:
+            to, amt = int(b.get('uid')), int(b.get('amount'))
+        except (TypeError, ValueError):
+            return {'error': 'Miqdorni raqam bilan yozing'}
+        if amt == 0 or abs(amt) > 100000:
+            return {'error': 'Miqdor 1 dan 100000 gacha (minus bilan ayirish mumkin)'}
+        if not store.q('SELECT 1 FROM users WHERE id=?', (to,), True):
+            return {'error': 'Foydalanuvchi topilmadi'}
+        note = (b.get('note') or '').strip()[:200]
+        store.add_points(to, quiz=amt)
+        log = [{'to': uname(to), 'uid': to, 'amt': amt, 'note': note, 'at': now().astimezone(TZ).strftime('%d.%m %H:%M')}] + (store.kv_get('gives') or [])
+        store.kv_set('gives', log[:40])
+        if b.get('notify') and amt > 0:
+            threading.Thread(target=send, args=(to, f'🎁 Sizga <b>{amt} ball</b> sovg‘a qilindi!' + (f'\n{esc(note)}' if note else '')),
+                             kwargs={'reply_markup': app_btn()}, daemon=True).start()
+        return {'ok': True, 'balance': balance(to)}
+    if a == 'gives':
+        return {'gives': store.kv_get('gives') or []}
     if a == 'pool':
         xi = store.kv_get('xitems') or {}
         return {'pool': [{'id': it['id'], 'name': it['name'], 'pos': it['pos'], 'num': it.get('num'), 'star': bool(it.get('star')), 'special': False} for it in POOL] +
@@ -1067,6 +1096,8 @@ def scheduler():
                 morning_reminder()
             if n.weekday() == 0 and n.hour >= 10:
                 weekly_tournament()
+            if n.hour >= T_HOUR:
+                run_tournament(n.date().isoformat())
         except Exception:
             traceback.print_exc()
         time.sleep(300)
@@ -1363,6 +1394,250 @@ def auction_loop():
         time.sleep(30)
 
 
+# ---------------------------------------------------------------- lucky wheel
+WHEEL = [('pts', 5, 15), ('pts', 10, 12.5), ('none', 0, 20), ('pts', 25, 12), ('pts', 5, 15), ('gold', 0, 9), ('pts', 10, 12.5), ('diamond', 0, 2)]
+SPIN_COST, SPIN_MAX = 10, 10
+
+
+def wheel_state(uid):
+    n = store.kv_get(f'spin:{uid}:{today().isoformat()}') or 0
+    return {'spins': n, 'free': n == 0, 'cost': 0 if n == 0 else SPIN_COST, 'left': max(0, SPIN_MAX + 1 - n)}
+
+
+def spin(uid):
+    with MKT_LOCK:
+        k = f'spin:{uid}:{today().isoformat()}'
+        n = store.kv_get(k) or 0
+        if n > SPIN_MAX:
+            return {'error': 'Bugungi aylantirishlar tugadi. Ertaga yana!'}
+        cost = 0 if n == 0 else SPIN_COST
+        if cost and balance(uid) < cost:
+            return {'error': f'Ball yetmaydi: {cost} ball kerak'}
+        if cost:
+            store.add_points(uid, pred=-cost)
+        store.kv_set(k, n + 1)
+        idx = random.SystemRandom().choices(range(len(WHEEL)), [w[2] for w in WHEEL])[0]
+        kind, val, _ = WHEEL[idx]
+        out = {'ok': True, 'idx': idx, 'kind': kind, 'val': val}
+        if kind == 'pts':
+            store.add_points(uid, quiz=val)
+        elif kind in ('gold', 'diamond'):
+            key = f"{random.choice(POOL)['id']}:{kind}"
+            coll_give(uid, key)
+            i = item_info(key)
+            out.update(name=i['name'], ovr=i['ovr'], img=b64img(card.render(i['name'], i['pos'], i['num'], stats=i['stats'], tier=kind)))
+    out.update(wheel_state(uid), balance=balance(uid))
+    return out
+
+
+# ---------------------------------------------------------------- player stock exchange
+STOCK_IDS = ([it['id'] for it in POOL if it.get('star')] + [it['id'] for it in POOL if not it.get('star')])[:12]
+SELL_FEE = 0.05
+
+
+def stock_roll():
+    st = store.kv_get('stock') or {}
+    d = today().isoformat()
+    if st.get('day') == d:
+        return st
+    px, hist, flow = st.get('px') or {}, st.get('hist') or {}, st.get('flow') or {}
+    new = {}
+    for iid in STOCK_IDS:
+        p = px.get(iid) or (40 if POOL_BY[iid].get('star') else 20)
+        if st.get('day'):
+            r = random.Random(f'{d}|{iid}').uniform(-0.12, 0.12)
+            dem = max(-0.15, min(0.15, flow.get(iid, 0) * 0.02))
+            p = max(3, round(p * (1 + r + dem)))
+        new[iid] = p
+        hist[iid] = (hist.get(iid) or [])[-13:] + [p]
+    st = {'day': d, 'px': new, 'prev': {i: px.get(i, new[i]) for i in STOCK_IDS}, 'flow': {}, 'hist': hist}
+    store.kv_set('stock', st)
+    return st
+
+
+def stocks_view(uid):
+    with MKT_LOCK:
+        st = stock_roll()
+    held = {i: (q, c) for i, q, c in store.q('SELECT item, qty, cost FROM stocks WHERE uid=?', (uid,), True)}
+    rows = []
+    for iid in STOCK_IDS:
+        it, p = POOL_BY[iid], st['px'][iid]
+        pv = st['prev'].get(iid) or p
+        q, c = held.get(iid, (0, 0))
+        rows.append({'id': iid, 'name': it['name'], 'pos': it['pos'], 'price': p, 'chg': round((p - pv) / pv * 100, 1),
+                     'hist': st['hist'].get(iid, []), 'qty': q, 'cost': c})
+    return {'stocks': rows, 'value': sum(r['price'] * r['qty'] for r in rows), 'balance': balance(uid), 'fee': int(SELL_FEE * 100)}
+
+
+def stock_trade(uid, iid, qty, side):
+    if iid not in STOCK_IDS:
+        return {'error': 'Futbolchi topilmadi'}
+    try:
+        qty = int(qty)
+    except (TypeError, ValueError):
+        return {'error': 'Sonini yozing'}
+    if not 1 <= qty <= 100:
+        return {'error': 'Bir martada 1 tadan 100 tagacha'}
+    with MKT_LOCK:
+        st = stock_roll()
+        p = st['px'][iid]
+        r = store.q('SELECT qty, cost FROM stocks WHERE uid=? AND item=?', (uid, iid), True)
+        q0, c0 = r[0] if r else (0, 0)
+        if side == 'buy':
+            cost = p * qty
+            if balance(uid) < cost:
+                return {'error': f'Ball yetmaydi: {cost} kerak, sizda {balance(uid)}'}
+            store.add_points(uid, pred=-cost)
+            store.upsert('stocks', ['uid', 'item'], {'uid': uid, 'item': iid, 'qty': q0 + qty, 'cost': c0 + cost})
+            st['flow'][iid] = st['flow'].get(iid, 0) + qty
+            msg = f'{qty} ta aksiya {cost} ballga olindi'
+        else:
+            if qty > q0:
+                return {'error': f'Sizda faqat {q0} ta bor'}
+            got = int(p * qty * (1 - SELL_FEE))
+            store.add_points(uid, pred=got)
+            if qty == q0:
+                store.q('DELETE FROM stocks WHERE uid=? AND item=?', (uid, iid))
+            else:
+                store.upsert('stocks', ['uid', 'item'], {'uid': uid, 'item': iid, 'qty': q0 - qty, 'cost': c0 - round(c0 * qty / q0)})
+            st['flow'][iid] = st['flow'].get(iid, 0) - qty
+            msg = f'{qty} ta aksiya sotildi: +{got} ball'
+        store.kv_set('stock', st)
+    return dict(stocks_view(uid), ok=True, msg=msg)
+
+
+# ---------------------------------------------------------------- daily tournament
+T_FEE, T_HOUR = 10, 20
+
+
+def tday():
+    n = now().astimezone(TZ)
+    return (n.date() + dt.timedelta(days=1 if n.hour >= T_HOUR else 0)).isoformat()
+
+
+def t_name(uid):
+    return (card_info(uid) or {}).get('name') or uname(uid)
+
+
+def t_join(uid):
+    if not card_info(uid):
+        return {'error': 'Avval kartangizni yasang'}
+    d = tday()
+    with MKT_LOCK:
+        if store.q('SELECT 1 FROM tourn WHERE day=? AND uid=?', (d, uid), True):
+            return {'error': 'Siz allaqachon ro‘yxatdasiz'}
+        if balance(uid) < T_FEE:
+            return {'error': f'Ball yetmaydi: {T_FEE} kerak'}
+        store.add_points(uid, pred=-T_FEE)
+        store.q('INSERT INTO tourn (day, uid) VALUES (?, ?)', (d, uid))
+    return dict(t_state(uid), ok=True)
+
+
+def t_state(uid):
+    d = tday()
+    ps = [r[0] for r in store.q('SELECT uid FROM tourn WHERE day=?', (d,), True)]
+    start = dt.datetime.fromisoformat(d).replace(hour=T_HOUR, tzinfo=TZ)
+    last = store.kv_get('tlast')
+    return {'day': d, 'n': len(ps), 'pot': len(ps) * T_FEE, 'joined': uid in ps, 'fee': T_FEE, 'hour': T_HOUR,
+            'left': max(0, int((start - now()).total_seconds())), 'players': [t_name(u) for u in ps[:30]],
+            'last': store.kv_get(f'tres:{last}') if last else None}
+
+
+def t_match(a, b, rnd):
+    sa = eff_stats(a, (card_info(a) or {}).get('stats') or [70] * 6)
+    sb = eff_stats(b, (card_info(b) or {}).get('stats') or [70] * 6)
+    idx = rnd.sample(range(6), 3)
+    xa, xb = sum(sa[i] for i in idx) + rnd.randint(0, 40), sum(sb[i] for i in idx) + rnd.randint(0, 40)
+    return (a, b, xa, xb) if xa >= xb else (b, a, xa, xb)
+
+
+def run_tournament(d):
+    if store.kv_get(f'tres:{d}'):
+        return
+    ps = [r[0] for r in store.q('SELECT uid FROM tourn WHERE day=?', (d,), True)]
+    if len(ps) < 2:
+        store.kv_set(f'tres:{d}', {'day': d, 'cancel': True, 'n': len(ps)})
+        for u in ps:
+            store.add_points(u, pred=T_FEE)
+            send(u, f'🏆 Bugungi turnirga yetarli ishtirokchi to‘planmadi. {T_FEE} ball qaytarildi.')
+        return
+    rnd = random.Random(f'tourn|{d}')
+    rnd.shuffle(ps)
+    cur, rounds, runner = ps[:], [], None
+    while len(cur) > 1:
+        bye = cur.pop() if len(cur) % 2 else None
+        nxt, games = [], []
+        for i in range(0, len(cur), 2):
+            w, l, xa, xb = t_match(cur[i], cur[i + 1], rnd)
+            games.append({'a': t_name(cur[i]), 'b': t_name(cur[i + 1]), 'sa': xa, 'sb': xb, 'w': t_name(w)})
+            nxt.append(w)
+            runner = l
+        if bye:
+            games.append({'a': t_name(bye), 'b': None, 'w': t_name(bye)})
+            nxt.append(bye)
+        rounds.append(games)
+        cur = nxt
+    champ, pot = cur[0], len(ps) * T_FEE
+    p1 = int(pot * 0.7)
+    p2 = pot - p1
+    res = {'day': d, 'n': len(ps), 'pot': pot, 'champ': t_name(champ), 'runner': t_name(runner), 'p1': p1, 'p2': p2, 'rounds': rounds}
+    store.kv_set(f'tres:{d}', res)
+    store.kv_set('tlast', d)
+    store.add_points(champ, quiz=p1)
+    store.add_points(runner, quiz=p2)
+    for u in ps:
+        t = (f'🏆 Siz bugungi turnir chempionisiz! +{p1} ball' if u == champ else
+             f'🥈 Finalga chiqdingiz! +{p2} ball' if u == runner else
+             f'🏆 Turnir yakunlandi. Chempion: {esc(res["champ"])}. Ertaga yana omad!')
+        send(u, t, reply_markup=app_btn('🏆 Natijalarni ko‘rish', 'games'))
+
+
+# ---------------------------------------------------------------- who is this player?
+GUESS = json.load(open(os.path.join(HERE, 'guess.json'), encoding='utf-8'))
+G_MAX, G_REW = 5, [15, 10, 5]
+
+
+def g_view(s):
+    out = {'played': s['n'], 'max': G_MAX}
+    c = s.get('cur')
+    if c:
+        q = GUESS[c['q']]
+        out['q'] = {'hints': q['hints'][:c['h']], 'opts': c['opts'], 'more': c['h'] < 3 and not c.get('done'),
+                    'reward': G_REW[c['h'] - 1], 'next': G_REW[c['h']] if c['h'] < 3 else None,
+                    'done': bool(c.get('done')), 'ok': c.get('ok'), 'pick': c.get('pick'), 'answer': q['name'] if c.get('done') else None}
+    return out
+
+
+def guess_action(uid, a, b):
+    k = f'gs:{uid}:{today().isoformat()}'
+    with MKT_LOCK:
+        s = store.kv_get(k) or {'n': 0, 'cur': None, 'seen': []}
+        c = s.get('cur')
+        if a == 'guess_new':
+            if c and not c.get('done'):
+                return g_view(s)
+            if s['n'] >= G_MAX:
+                return dict(g_view(s), error='Bugungi savollar tugadi. Ertaga yana 5 ta!')
+            left = [i for i in range(len(GUESS)) if i not in s['seen']] or list(range(len(GUESS)))
+            qi = random.choice(left)
+            opts = [GUESS[qi]['name']] + random.sample([g['name'] for j, g in enumerate(GUESS) if j != qi], 3)
+            random.shuffle(opts)
+            s.update(n=s['n'] + 1, cur={'q': qi, 'h': 1, 'opts': opts}, seen=s['seen'] + [qi])
+        elif a == 'guess_hint' and c and not c.get('done') and c['h'] < 3:
+            c['h'] += 1
+        elif a == 'guess_answer' and c and not c.get('done'):
+            try:
+                i = int(b.get('i'))
+            except (TypeError, ValueError):
+                return {'error': 'Variantni tanlang'}
+            ok = c['opts'][i] == GUESS[c['q']]['name']
+            c.update(done=True, ok=ok, pick=i)
+            if ok:
+                store.add_points(uid, quiz=G_REW[c['h'] - 1])
+        store.kv_set(k, s)
+    return dict(g_view(s), balance=balance(uid))
+
+
 def app_action(user, a, b):
     uid = int(user['id'])
     if a == 'me':
@@ -1403,6 +1678,20 @@ def app_action(user, a, b):
         return bid(uid, b.get('id'), b.get('amount'))
     if a == 'auc_done':
         return {'auctions': auctions('done', 10)}
+    if a == 'wheel':
+        return wheel_state(uid)
+    if a == 'spin':
+        return spin(uid)
+    if a == 'stocks':
+        return stocks_view(uid)
+    if a in ('stock_buy', 'stock_sell'):
+        return stock_trade(uid, b.get('id'), b.get('qty'), a[6:])
+    if a == 'tour':
+        return t_state(uid)
+    if a == 'tour_join':
+        return t_join(uid)
+    if a in ('guess', 'guess_new', 'guess_hint', 'guess_answer'):
+        return guess_action(uid, a, b)
     if a == 'missions':
         return {'missions': missions(uid)}
     if a == 'claim':
