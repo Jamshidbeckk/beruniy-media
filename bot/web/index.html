@@ -341,6 +341,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  <button class="btn red" id="dRand">⚔️ Raqib topish</button>
  <div class="row" style="margin-top:10px"><input id="dCode" type="text" inputmode="numeric" placeholder="Do‘st kodi"><button class="btn ghostb" style="width:auto;padding:13px 18px" id="dCodeBtn">Chaqirish</button></div>
  <div class="msg" id="dMsg"></div>
+ <div id="dAd"></div>
  <div id="dRes"></div>
  <div class="sec">Duel reytingi</div><div class="panel" id="dTop"></div>
  <p class="lead">Ligalar: 🥉 Bronza · 🥈 Kumush 1100 · 🥇 Oltin 1250 · 💠 Platina 1400 · 💎 Olmos 1600. G‘alaba = +5 ball va reyting.</p>
@@ -357,7 +358,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  <div id="g-pl" class="gpane"><div id="plBox"></div></div>
  <div id="g-swap" class="gpane"><div id="swBox"></div></div>
  <div id="g-lotto" class="gpane"><div id="lotto"></div></div>
- <div id="g-wheel" class="gpane"><div class="wwrap"><div class="ptr"></div><div class="wheel" id="wheel"></div><div class="hub"></div></div><button class="btn" id="spinBtn">Aylantirish</button><div class="msg" id="wMsg"></div><div id="wPrize"></div>
+ <div id="g-wheel" class="gpane"><div class="wwrap"><div class="ptr"></div><div class="wheel" id="wheel"></div><div class="hub"></div></div><button class="btn" id="spinBtn">Aylantirish</button><div class="msg" id="wMsg"></div><div id="wAd"></div><div id="wPrize"></div>
   <div style="font:600 12px/1.5 Mont;color:var(--mut);text-align:center;margin-top:10px">Ichida: 5, 10, 25 ball, oltin yoki brilliant karta. Har kuni 1 marta bepul, keyin 10 ball.</div></div>
  <div id="g-tour" class="gpane"><div class="panel" id="tour"></div><div id="tLast"></div></div>
  <div id="g-guess" class="gpane"><div class="panel" id="guess"></div></div>
@@ -434,7 +435,7 @@ $('go').onclick=async()=>{$('err').textContent='';if(!$('name').value.trim()){sa
  catch(e){say('err',0,'Karta yuborilmadi. Qayta bosib ko‘r.')}finally{$('go').disabled=false;$('go').textContent='Kartani olish'}};
 // ---------- pack
 async function loadPack(){loadStarsList();const me=ME||await loadMe(true);packZone(me.pack_today);loadColl();loadShop()}
-function packZone(done){$('packZone').innerHTML=done?'<div class="panel" style="text-align:center;font:700 14px/1.6 Mont">Bugungi paket ochilgan.<br><span style="color:var(--mut)">Ertaga yangisi keladi.</span></div>'
+function packZone(done){$('packZone').innerHTML=done?'<div class="panel" style="text-align:center;font:700 14px/1.6 Mont">Bugungi paket ochilgan.<br><span style="color:var(--mut)">Ertaga yangisi keladi.</span>'+adBtn('pack','Yana paket och','reklama ko‘r — bepul paket')+'</div>'
  :'<div class="packwrap"><div class="pack" id="packBox"><b>BFC</b><span>KUNLIK PAKET</span></div></div><button class="btn" id="openBtn">Paketni ochish</button><div class="msg" id="pkMsg"></div>';if(!done)$('openBtn').onclick=openPack}
 async function openPack(){$('openBtn').disabled=true;$('packBox').classList.add('shake');hap('warning');const [r]=await Promise.all([api('pack_open'),new Promise(s=>setTimeout(s,1400))]);
  if(r.error){$('packBox').classList.remove('shake');say('pkMsg',0,r.error);return}
@@ -445,7 +446,7 @@ async function loadColl(){const r=await api('coll');if(r.error){$('coll').innerH
 // ---------- duel
 let DV=null;
 const RZD=k=>k==='own'?'Shaxsiy':RZ[k];
-async function loadDuel(){const r=await api('duel_view');if(r.error){say('dMsg',0,r.error);return}DV=r;drawDuel()}
+async function loadDuel(){const r=await api('duel_view');if(r.error){say('dMsg',0,r.error);return}DV=r;drawDuel();if(!ADS)await adDraw();$('dAd').innerHTML=(r.saveable?adBtn('elo','Reytingni qaytar','oxirgi mag‘lubiyatdagi reyting qaytadi'):'')+(r.left<=0?adBtn('duel','+3 duel','reklama ko‘r — yana o‘yna'):'')}
 function drawDuel(){const r=DV;const nx=r.next;const pc=nx?Math.min(100,Math.max(0,(r.elo-(nx.at-150))/150*100)):100;
  $('dHead').innerHTML=`<div class="lgd"><div class="e">${r.league.e}</div><div style="flex:1"><h3>${esc(r.league.name)} liga</h3><small>Reyting <b style="color:var(--lime)">${r.elo}</b>${r.rank?` · ${r.rank}-o‘rin`:''} · bugun ${r.left}/${r.limit} duel qoldi</small>${nx?`<div class="bar"><i style="width:${pc}%"></i></div><small style="margin-top:4px">${esc(nx.name)} ligagacha ${nx.at-r.elo} reyting</small>`:''}</div></div>`;
  $('lineup').innerHTML=r.lineup.length?r.lineup.map((c,i)=>`<button class="mi ${c.rarity}" onclick="pickSlot(${i})"><b>${c.ovr}</b><span class="nm">${esc(c.name)}${c.star?' ⭐':''}</span><small>${c.pos} · ${RZD(c.rarity)}</small></button>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px Mont">Tarkib bo‘sh. Kartangni yarat yoki paket och.</div>';
@@ -552,7 +553,7 @@ const WSEG=[['5','pts'],['10','pts'],['—','none'],['25','pts'],['5','pts'],['O
 function buildWheel(){const cols=WSEG.map((x,i)=>x[1]==='gold'?'#6b4f10':x[1]==='diamond'?'#0f4450':x[1]==='none'?'#202320':(i%2?'#1d1d22':'#3a0d16'));
  $('wheel').style.background='conic-gradient('+cols.map((c,i)=>`${c} ${i*45}deg ${(i+1)*45}deg`).join(',')+')';
  $('wheel').innerHTML=WSEG.map((x,i)=>`<div class="lab" style="transform:rotate(${i*45+22.5}deg)">${x[0]}</div>`).join('')}
-function wDraw(r){$('spinBtn').disabled=r.left<=0;$('spinBtn').textContent=r.left<=0?'Ertaga yana':r.free?'Bepul aylantirish':`Aylantirish · ${r.cost} ball`;$('wMsg').className='msg';$('wMsg').textContent=r.left<=0?'Bugungi aylantirishlar tugadi':r.free?'Bugun 1 marta bepul':`Bugun yana ${r.left} marta`}
+function wDraw(r){if($('wAd'))$('wAd').innerHTML=r.left<=0||!r.free?adBtn('spin','Bepul aylantirish','reklama ko‘r — +1 aylantirish'):'';$('spinBtn').disabled=r.left<=0;$('spinBtn').textContent=r.left<=0?'Ertaga yana':r.free?'Bepul aylantirish':`Aylantirish · ${r.cost} ball`;$('wMsg').className='msg';$('wMsg').textContent=r.left<=0?'Bugungi aylantirishlar tugadi':r.free?'Bugun 1 marta bepul':`Bugun yana ${r.left} marta`}
 async function loadWheel(){if(!$('wheel').children.length)buildWheel();const r=await api('wheel');if(!r.error)wDraw(r)}
 $('spinBtn').onclick=async()=>{$('spinBtn').disabled=true;$('wPrize').innerHTML='';const r=await api('spin');if(r.error){say('wMsg',0,r.error);$('spinBtn').disabled=false;return}
  tap();const t=360-(r.idx*45+22.5);wrot+=360*6+((t-wrot%360)+360)%360;$('wheel').style.transform=`rotate(${wrot}deg)`;$('wMsg').textContent='Aylanmoqda…';
@@ -731,13 +732,13 @@ async function passClaim(i,prem){const x=await api('pass_claim',{i,prem});if(x.e
  if(x.kind==='card'){flash(x.rarity==='diamond'?'rgba(140,236,255,.9)':'rgba(246,196,67,.9)');sheet(`<div class="cimg reveal"><img src="${x.img}" alt=""></div><div style="text-align:center;font:400 28px Anton">${esc(x.name)} · ${RZ[x.rarity]}</div><button class="btn ghostb" onclick="closeSheet()">Zo‘r!</button>`)}else flash('rgba(255,45,70,.5)');
  $('ptsChip').textContent=x.balance+' ball';loadPass()}
 // ---------- calendar
-async function openCal(){const r=await api('cal');if(r.error)return;
+async function openCal(){const r=await api('cal');if(r.error)return;if(!ADS)await adDraw();
  sheet(`<div style="font:italic 400 30px Anton">KUNLIK SOVG‘A</div><p class="lead">7 kun ketma-ket kir — sovg‘alar kattalashadi. Bir kun qoldirsang, 1-kundan boshlanadi.</p>
  <div class="cal">${r.days.map(d=>`<div class="cd${d.d===7?' gold7':''}${d.d===r.day&&!r.claimed?' now':''}${d.d<r.day||(d.d===r.day&&r.claimed)?' done':''}">${d.d}-kun<b>${d.kind==='pts'?'+'+d.val:d.val==='diamond'?'💎':'🟡'}</b>${d.kind==='pts'?'ball':d.val==='diamond'?'brilliant':'oltin karta'}</div>`).join('')}</div>
- ${r.claimed?'<div class="msg">Bugungi sovg‘a olindi. Ertaga qayt!</div>':`<button class="btn" id="calB">${r.day}-kun sovg‘asini olish</button>`}<div class="msg" id="calM"></div>`);
+ ${r.claimed?'<div class="msg">Bugungi sovg‘a olindi. Ertaga qayt!</div>'+adBtn('cal','Sovg‘ani 2 barobar qil','reklama ko‘r — bugungi sovg‘a yana bir marta'):`<button class="btn" id="calB">${r.day}-kun sovg‘asini olish</button>`}<div class="msg" id="calM"></div>`);
  if($('calB'))$('calB').onclick=async()=>{const x=await api('cal_claim');if(x.error){say('calM',0,x.error);return}hap('success');
   if(x.kind==='card'){flash(x.rarity==='diamond'?'rgba(140,236,255,.9)':'rgba(246,196,67,.9)');sheet(`<div class="cimg reveal"><img src="${x.img}" alt=""></div><div style="text-align:center;font:400 28px Anton">${esc(x.name)} · ${RZ[x.rarity]}</div><button class="btn ghostb" onclick="closeSheet()">Zo‘r!</button>`)}
-  else{flash('rgba(255,45,70,.5)');say('calM',1,`+${x.val} ball!`);$('calB').disabled=true}$('ptsChip').textContent=x.balance+' ball';$('bCal').style.display='none'}}
+  else{flash('rgba(255,45,70,.5)');say('calM',1,`+${x.val} ball!`);$('calB').disabled=true;$('calM').insertAdjacentHTML('afterend',adBtn('cal','Sovg‘ani 2 barobar qil','reklama ko‘r — bugungi sovg‘a yana bir marta'))}$('ptsChip').textContent=x.balance+' ball';$('bCal').style.display='none'}}
 // ---------- card evolution
 function evoDraw(e){if(!e||!ME||!ME.card){$('evoBox').style.display='none';return}$('evoBox').style.display='block';
  $('evoBox').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font:italic 400 24px Anton">KARTA DARAJASI ${e.lvl}/5</div><div class="bal">Har bir daraja — barcha ko‘rsatkichlarga +1</div></div><b style="font:italic 400 34px Anton;color:var(--lime)">+${e.lvl}</b></div>
@@ -780,15 +781,24 @@ async function swAct(a,id){const r=await api(a,{id});if(r.error){alertMsg(r.erro
 async function cwDraw(){const r=await api('cw');const w=r.war;if(!w||!w.opp){$('cwar').innerHTML=w?'<div class="panel bal">Bu hafta klubingizga raqib topilmadi.</div>':'';return}
  $('cwar').innerHTML=`<div class="panel"><div style="font:italic 400 24px Anton;margin-bottom:8px">⚔️ KLUBLAR URUSHI</div><div class="war"><div>${esc(w.me.emoji)}<b style="color:${w.me.score>=w.opp.score?'var(--lime)':'#fff'}">${w.me.score}</b><small class="bal">${esc(w.me.name)}</small></div><span class="vs">VS</span><div>${esc(w.opp.emoji)}<b>${w.opp.score}</b><small class="bal">${esc(w.opp.name)}</small></div></div><div class="bal" style="text-align:center;margin-top:8px">Hafta oxirida g‘olib klubning faol a’zolari +${w.prize} ball oladi</div></div>`}
 
-// ---------- rewarded ads
-let ADC=null;
-async function adDraw(){const r=await api('ad');if(r.error)return;document.querySelectorAll('.adR').forEach(e=>e.textContent=r.reward);$('adN').textContent=`${r.n}/${r.limit}`;$('adBtn').disabled=r.left<=0;if(r.left<=0)$('adN').textContent='ertaga yana'}
-async function watchAd(){const s=await api('ad_start');if(s.error){alertMsg(s.error);return}
- try{if(!ADC){if(!window.Adsgram){alertMsg('Reklama yuklanmadi, birozdan keyin urinib ko‘ring');return}ADC=window.Adsgram.init({blockId:s.block})}
-  const res=await ADC.show();if(res&&res.done===false)return;
-  const x=await api('ad_reward',{tok:s.tok});if(x.error){alertMsg(x.error);return}hap('success');flash('rgba(255,45,70,.5)');$('ptsChip').textContent=x.balance+' ball';adDraw()}
- catch(e){alertMsg(e&&e.description?'Hozir reklama yo‘q, keyinroq urinib ko‘ring':'Reklama ko‘rsatilmadi');adDraw()}}
-
+// ---------- rewarded ads (everywhere)
+let ADC=null,ADS=null;
+async function adFor(kind){const s=await api('ad_start',{kind});if(s.error){alertMsg(s.error);return null}
+ try{if(!ADC){if(!window.Adsgram){alertMsg('Reklama yuklanmadi, birozdan keyin urinib ko‘ring');return null}ADC=window.Adsgram.init({blockId:s.block})}
+  const res=await ADC.show();if(res&&res.done===false)return null;
+  const x=await api('ad_reward',{tok:s.tok});if(x.error){alertMsg(x.error);return null}ADS=x;hap('success');$('ptsChip').textContent=x.balance+' ball';adDraw();return x}
+ catch(e){alertMsg(e&&e.description?'Hozir reklama yo‘q, keyinroq urinib ko‘ring':'Reklama ko‘rsatilmadi');return null}}
+function adCard(x,title){flash(x.rarity==='diamond'?'rgba(140,236,255,.9)':x.rarity==='gold'?'rgba(246,196,67,.9)':'rgba(225,230,240,.8)');
+ sheet(`<div style="text-align:center;font:italic 400 26px Anton;margin-bottom:8px">${title}</div><div class="cimg reveal"><img src="${x.img}" alt=""></div><div style="text-align:center;font:400 28px Anton">${esc(x.name)} · ${RZ[x.rarity]}</div><button class="btn ghostb" onclick="closeSheet()">Zo‘r!</button>`)}
+function adBtn(kind,label,sub){const k=ADS&&ADS.kinds&&ADS.kinds[kind];const left=k?k.cap-k.n:1;
+ return left>0?`<button class="adbig" style="margin-top:12px" onclick="adGo('${kind}',this)"><i>📺</i><span><b>${label}</b><small>${sub}${k?` · bugun ${left} marta`:''}</small></span><em>AD</em></button>`:''}
+async function adGo(kind,el){if(el)el.disabled=true;const x=await adFor(kind);if(el)el.disabled=false;if(!x)return;
+ if(kind==='pack'){adCard(x,'📦 REKLAMA PAKETI');loadPack()}
+ else if(kind==='cal'&&x.img){adCard(x,'🎁 SOVG‘A x2')}
+ else{flash('rgba(255,45,70,.55)');alertMsg(x.msg||'Tayyor!')}
+ if(kind==='duel'||kind==='elo')loadDuel();if(kind==='spin')loadWheel();if(kind==='cal')closeSheet()}
+async function adDraw(){const r=await api('ad');if(r.error)return;ADS=r;document.querySelectorAll('.adR').forEach(e=>e.textContent=r.reward);$('adN').textContent=r.left>0?`${r.n}/${r.limit}`:'ertaga yana';$('adBtn').disabled=r.left<=0}
+async function watchAd(){const x=await adFor('pts');if(x){flash('rgba(255,215,94,.6)')}}
 // ---------- ad on app entry
 function lsGet(k){try{return +localStorage.getItem(k)||0}catch(e){return 0}}function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 async function adEntry(){if(!ID)return;const r=await api('ad');if(r.error)return;const gap=(r.gap||30)*60000,now=Date.now();

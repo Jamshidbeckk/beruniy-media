@@ -686,7 +686,8 @@ def admin_action(uid, a, b):
             store.kv_set('ad_int', v)
             store.kv_set('ad_gap', max(5, min(720, int(b.get('gap') or 30))))
             store.kv_set('ad_rw', max(1, min(100000, int(b.get('rw') or AD_REWARD))))
-        return {'int': store.kv_get('ad_int') or '', 'gap': store.kv_get('ad_gap') or 30, 'reward_block': AD_BLOCK, 'rw': ad_reward_amt()}
+            store.kv_set('ad_lim', max(1, min(100, int(b.get('lim') or AD_LIMIT))))
+        return {'int': store.kv_get('ad_int') or '', 'gap': store.kv_get('ad_gap') or 30, 'reward_block': AD_BLOCK, 'rw': ad_reward_amt(), 'lim': ad_limit()}
     if a == 'fx':
         return {'src': fx_sources(), 'last': store.kv_get('fx_last')}
     if a == 'fx_set':
@@ -1953,6 +1954,10 @@ def league(r):
     return {'name': n, 'e': e}
 
 
+def duel_cap(uid):
+    return DUEL_LIMIT + (store.kv_get(f'xduel:{uid}:{today().isoformat()}') or 0)
+
+
 def duels_today(uid):
     return store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, today().isoformat()), True)[0][0]
 
@@ -2004,8 +2009,8 @@ def pub(c):
 
 
 def duel2(uid, code=None):
-    if duels_today(uid) >= DUEL_LIMIT:
-        return {'error': f'Bugungi {DUEL_LIMIT} ta duel tugadi. Ertaga yana!'}
+    if duels_today(uid) >= duel_cap(uid):
+        return {'error': 'Bugungi duellar tugadi. Reklama ko‘rib +3 duel ol yoki ertaga qayt!', 'need_ad': True}
     A = lineup(uid)
     if not A:
         return {'error': 'Duel uchun karta kerak: kartangni yarat yoki paket och'}
@@ -2043,13 +2048,14 @@ def duel2(uid, code=None):
         store.q('INSERT INTO duels (id, a, b, winner, day, at) VALUES (?, ?, ?, ?, ?, ?)',
                 (os.urandom(5).hex(), uid, opp, uid if win else opp, today().isoformat(), iso()))
         store.add_points(uid if win else opp, quiz=5)
+        store.kv_set(f'lastloss:{uid}', None if win else {'d': -dlt, 'at': iso()})
     me_name, op_name = t_name(uid), t_name(opp)
     threading.Thread(target=send, args=(opp, f'⚔️ <b>{esc(me_name)}</b> tarkibingizni duelga chaqirdi — '
                                          f'{"u yutdi 😤 Reytingingiz " + str(-dlt) + " ga tushdi" if win else "siz yutdingiz! 🏆 +5 ball, reyting +" + str(dlt)}'),
                      kwargs={'reply_markup': app_btn('⚔️ Qasos olish', 'duel')}, daemon=True).start()
     r = elo(uid)
     return {'win': win, 'opp': op_name, 'opp_elo': elo(opp), 'rounds': rounds, 'elo': r, 'delta': dlt, 'league': league(r),
-            'left': max(0, DUEL_LIMIT - duels_today(uid)), 'balance': balance(uid)}
+            'left': max(0, duel_cap(uid) - duels_today(uid)), 'balance': balance(uid), 'can_save': not win}
 
 
 def duel_view(uid):
@@ -2059,7 +2065,7 @@ def duel_view(uid):
     rank = next((i + 1 for i, (u, _) in enumerate(rows) if u == uid), None)
     nxt = next(((t, n) for t, n, _ in LEAGUES if t > r), None)
     return {'elo': r, 'league': league(r), 'next': {'at': nxt[0], 'name': nxt[1]} if nxt else None, 'rank': rank,
-            'left': max(0, DUEL_LIMIT - duels_today(uid)), 'limit': DUEL_LIMIT,
+            'left': max(0, duel_cap(uid) - duels_today(uid)), 'limit': duel_cap(uid), 'saveable': bool(store.kv_get(f'lastloss:{uid}')),
             'lineup': [pub(c) for c in lineup(uid)], 'saved': store.kv_get(f'lineup:{uid}') or [],
             'top': [{'name': t_name(u), 'elo': e, 'league': league(e), 'me': u == uid} for u, e in rows[:15]]}
 
@@ -2844,25 +2850,53 @@ def admin_stats():
             'rich': [{'name': n or '—', 'score': s} for _, n, s in leaderboard(5)]}
 
 
-# ================================================================ rewarded ads (AdsGram)
-AD_BLOCK, AD_LIMIT, AD_REWARD, AD_MIN_SEC = '63285', 10, 500, 8
+# ================================================================ rewarded ads (AdsGram) — everywhere in the app
+AD_BLOCK, AD_LIMIT, AD_REWARD, AD_MIN_SEC = '63285', 30, 500, 8
+AD_KINDS = {  # kind: daily cap
+    'pts': None,   # cap = admin limit
+    'pack': 3,     # extra daily pack
+    'duel': 3,     # +3 duels
+    'elo': 3,      # undo rating loss of the last lost duel
+    'spin': 5,     # +1 free wheel spin
+    'cal': 1,      # double today's calendar gift
+}
 
 
 def ad_reward_amt():
     return int(store.kv_get('ad_rw') or AD_REWARD)
 
 
+def ad_limit():
+    return int(store.kv_get('ad_lim') or AD_LIMIT)
+
+
+def ad_key(uid, kind):
+    d = today().isoformat()
+    return f'ad:{uid}:{d}' if kind == 'pts' else f'adk:{uid}:{d}:{kind}'
+
+
+def ad_cap(kind):
+    return ad_limit() if kind == 'pts' else AD_KINDS[kind]
+
+
 def ad_state(uid):
-    n = store.kv_get(f'ad:{uid}:{today().isoformat()}') or 0
-    return {'n': n, 'limit': AD_LIMIT, 'left': max(0, AD_LIMIT - n), 'reward': ad_reward_amt(), 'block': AD_BLOCK,
-            'int': store.kv_get('ad_int') or '', 'gap': store.kv_get('ad_gap') or 30}
+    n = store.kv_get(ad_key(uid, 'pts')) or 0
+    kinds = {k: {'n': store.kv_get(ad_key(uid, k)) or 0, 'cap': ad_cap(k)} for k in AD_KINDS}
+    return {'n': n, 'limit': ad_limit(), 'left': max(0, ad_limit() - n), 'reward': ad_reward_amt(), 'block': AD_BLOCK,
+            'int': store.kv_get('ad_int') or '', 'gap': store.kv_get('ad_gap') or 30, 'kinds': kinds}
 
 
-def ad_start(uid):
-    if ad_state(uid)['left'] <= 0:
-        return {'error': 'Bugungi reklamalar tugadi. Ertaga yana!'}
+def ad_start(uid, kind='pts'):
+    if kind not in AD_KINDS:
+        return {'error': 'Noma’lum mukofot'}
+    if (store.kv_get(ad_key(uid, kind)) or 0) >= ad_cap(kind):
+        return {'error': 'Bugun bu mukofot uchun reklamalar tugadi. Ertaga yana!'}
+    if kind == 'elo' and not store.kv_get(f'lastloss:{uid}'):
+        return {'error': 'Qaytariladigan reyting yo‘q'}
+    if kind == 'cal' and not cal_view(uid)['claimed']:
+        return {'error': 'Avval bugungi sovg‘ani ol'}
     tok = os.urandom(6).hex()
-    store.kv_set(f'adtok:{uid}', {'tok': tok, 'at': iso()})
+    store.kv_set(f'adtok:{uid}', {'tok': tok, 'at': iso(), 'kind': kind})
     return {'tok': tok, 'block': AD_BLOCK}
 
 
@@ -2873,17 +2907,46 @@ def ad_reward(uid, tok):
             return {'error': 'Reklama topilmadi'}
         if (now() - ptime(t['at'])).total_seconds() < AD_MIN_SEC:
             return {'error': 'Reklamani oxirigacha ko‘ring'}
+        kind = t.get('kind', 'pts')
         store.kv_set(f'adtok:{uid}', None)
-        k = f'ad:{uid}:{today().isoformat()}'
+        k = ad_key(uid, kind)
         n = store.kv_get(k) or 0
-        if n >= AD_LIMIT:
+        if n >= ad_cap(kind):
             return {'error': 'Bugungi reklamalar tugadi'}
         store.kv_set(k, n + 1)
         g = f'ads:{today().isoformat()}'
         store.kv_set(g, (store.kv_get(g) or 0) + 1)
-        amt = ad_reward_amt()
-        store.add_points(uid, quiz=amt)
-    return dict(ad_state(uid), ok=True, got=amt, balance=balance(uid))
+        out = {'ok': True, 'kind': kind}
+        if kind == 'pts':
+            amt = ad_reward_amt()
+            store.add_points(uid, quiz=amt)
+            out['got'] = amt
+        elif kind == 'pack':
+            rnd = random.SystemRandom()
+            rar = rnd.choices([r[0] for r in RAR], [r[1] for r in RAR])[0]
+            out.update(card_out(give_random(uid, rar, rnd)))
+        elif kind == 'duel':
+            dk = f'xduel:{uid}:{today().isoformat()}'
+            store.kv_set(dk, (store.kv_get(dk) or 0) + 3)
+            out['msg'] = '+3 duel qo‘shildi!'
+        elif kind == 'elo':
+            ll = store.kv_get(f'lastloss:{uid}')
+            if ll:
+                store.kv_set(f'elo:{uid}', elo(uid) + int(ll['d']))
+                store.kv_set(f'lastloss:{uid}', None)
+                out['msg'] = f'Reyting qaytarildi: +{ll["d"]}'
+        elif kind == 'spin':
+            store.kv_set(f'xspin:{uid}', (store.kv_get(f'xspin:{uid}') or 0) + 1)
+            out['msg'] = '+1 bepul aylantirish!'
+        elif kind == 'cal':
+            kd, val = CAL[cal_view(uid)['day'] - 1]
+            if kd == 'pts':
+                store.add_points(uid, quiz=val)
+                out['msg'] = f'Sovg‘a 2 barobar: yana +{val} ball!'
+            else:
+                out.update(card_out(give_random(uid, val)))
+    out.update(ad_state(uid), balance=balance(uid))
+    return out
 
 
 def app_action(user, a, b):
@@ -2925,7 +2988,7 @@ def app_action(user, a, b):
                 'member': bool(is_member(uid)), 'channel': channel_url(), 'points': total, 'rank': rank,
                 'streak': st.get('n', 0), 'bonus': bonus(uid),
                 'pack_today': bool(store.q('SELECT 1 FROM packs WHERE uid=? AND day=?', (uid, today().isoformat()), True)),
-                'duels_left': max(0, DUEL_LIMIT - store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, today().isoformat()), True)[0][0]),
+                'duels_left': max(0, duel_cap(uid) - duels_today(uid)),
                 'muted': bool(store.kv_get(f'mute:{uid}')), 'cast': bool(store.q('SELECT 1 FROM casting WHERE uid=?', (uid,), True)),
                 'event': event_on(), 'level': level_of(uid),
                 'auction': (auctions() or [None])[0], 'cal': not cal_view(uid)['claimed'], 'evo': evo(uid), 'region': store.kv_get(f'reg:{uid}'), 'reflink': ref_link(uid), 'code': uid, 'champion': {'name': (card_info(ch['uid']) or {}).get('name'), 'week': ch.get('week')} if ch.get('uid') else None}
@@ -2956,7 +3019,7 @@ def app_action(user, a, b):
     if a == 'ad':
         return ad_state(uid)
     if a == 'ad_start':
-        return ad_start(uid)
+        return ad_start(uid, b.get('kind') or 'pts')
     if a == 'ad_reward':
         return ad_reward(uid, b.get('tok'))
     if a == 'stars':
