@@ -232,13 +232,29 @@ h1.page{font-style:italic;text-transform:uppercase}
 .nav button.ctr{flex:none;width:70px;height:70px;margin:-30px 4px 0;border-radius:50%;background:var(--red);color:#fff;justify-content:center;box-shadow:0 0 0 6px #0b0b0d,0 0 30px rgba(255,45,70,.5)}
 .nav button.ctr.on{color:#fff}
 body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+
+/* ===== new features ===== */
+.pt{display:grid;grid-template-columns:44px 1fr 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #26262c}
+.pt .n{font:italic 400 24px Anton;text-align:center;color:var(--mut)}.pt.on .n{color:#fff}
+.rw{border-radius:10px;background:#1d1d22;padding:8px;font:800 12px Mont;text-align:center;position:relative;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.rw.pr{background:linear-gradient(150deg,#3a0d16,#1d1d22);border:1px solid rgba(255,45,70,.4)}
+.rw button{border:0;border-radius:8px;background:var(--red);color:#fff;font:900 11px Mont;padding:5px 10px}
+.rw .ok{color:var(--mut);font:800 11px Mont}.rw.lock{opacity:.45}
+.cal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.cd{border-radius:12px;background:#1d1d22;padding:10px 4px;text-align:center;font:800 11px Mont;border:2px solid transparent}
+.cd b{display:block;font:italic 400 22px Anton;margin:2px 0}.cd.now{border-color:var(--red);box-shadow:0 0 20px rgba(255,45,70,.35)}.cd.done{opacity:.4}.cd.gold7{background:linear-gradient(150deg,#123a44,#1d1d22);border-color:rgba(140,236,255,.4)}
+.sitem{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:#1d1d22;margin-bottom:8px}
+.sitem i{font-style:normal;font-size:30px}.sitem div{flex:1;font:800 14px Mont}.sitem small{display:block;color:var(--mut);font:600 11px Mont;margin-top:2px}
+.sitem button{border:0;border-radius:10px;background:linear-gradient(#ffcf4a,#f0a500);color:#2a1a00;font:900 13px Mont;padding:9px 12px;white-space:nowrap}
+.rt{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #26262c;font:700 13px Mont}.rt b{width:26px;font:italic 400 20px Anton;color:var(--mut)}.rt.me{color:#ff6b7d}.rt span{flex:1}
+.war{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:8px}.war b{display:block;font:italic 400 40px Anton}.war .vs{font:italic 400 28px Anton;color:var(--red)}
 </style></head>
 <body>
 <div class="pitch"></div>
 <div id="intro"><div class="beam l"></div><div class="beam r"></div><img src="/assets/logo_red.png" alt="BFC"></div>
 <div class="flash" id="flash"></div>
 
-<header class="top"><img class="lg" src="/assets/logo_red.png" alt="BFC"><div class="rs"><i>⚽</i><span id="ptsChip">0 ball</span><b onclick="go('p-games','g-wheel')">+</b></div><div class="rs"><i>⚔️</i><span id="rDuel">–</span></div><div class="rs"><i>🔥</i><span id="rStreak">0 kun</span></div></header>
+<header class="top"><img class="lg" src="/assets/logo_red.png" alt="BFC"><div class="rs"><i>⚽</i><span id="ptsChip">0 ball</span><b onclick="openStars()">+</b></div><div class="rs"><i>⚔️</i><span id="rDuel">–</span></div><div class="rs"><i>🔥</i><span id="rStreak">0 kun</span></div></header>
 
 <!-- HOME -->
 <section class="pane" id="p-home">
@@ -248,12 +264,14 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
    <button class="lev" onclick="go('p-games','g-tour')"><span class="lbg" id="bTour">20:00</span><i>🏆</i>Turnir<small id="sTour">kunlik</small></button>
    <button class="lev" onclick="go('p-market')"><span class="lbg" id="bAuc" style="display:none"></span><i>🔨</i>Auksion<small id="sAuc">bozor</small></button>
    <button class="lev" onclick="go('p-games','g-stock')"><i>📈</i>Birja<small>aksiyalar</small></button>
+   <button class="lev" onclick="go('p-games','g-pass')"><i>🎫</i>Mavsum<small id="sPass">yo‘li</small></button>
   </div>
   <div class="lmid"><div class="stage" id="stage"><div class="spot"></div><div id="heroSlot"></div></div></div>
   <div class="lcol">
    <button class="lev" id="tPack" onclick="go('p-pack')"><span class="lbg" id="bPack" style="display:none">1</span><i>📦</i><b id="tPackB">Paket</b><small id="tPackS">bugun</small></button>
    <button class="lev" onclick="go('p-games','g-wheel')"><span class="lbg" id="bWheel" style="display:none">!</span><i>🎰</i>G‘ildirak<small id="sWheel">omad</small></button>
    <button class="lev" id="tQuiz" onclick="go('p-games','g-quiz')"><i>🧠</i><b id="tQuizB">Savol</b><small id="tQuizS">+10 ball</small></button>
+   <button class="lev" onclick="openCal()"><span class="lbg" id="bCal" style="display:none">!</span><i>📅</i>Sovg‘a<small>har kuni</small></button>
   </div>
  </div>
  <div class="who"><h1 id="heroName">Maydonga chiq</h1><p id="heroSub">O‘z futbolchi kartangni yarat</p><div id="heroBadge"></div></div>
@@ -283,6 +301,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 <!-- CARD EDITOR -->
 <section class="pane" id="p-card">
  <h1 class="page">Kartangni yarat</h1><p class="lead">O‘zgartirgan zahoting karta yangilanadi.</p>
+ <div class="panel" id="evoBox" style="display:none"></div>
  <div class="prev" id="prev"><img id="pimg" alt=""><div class="spin"><div class="dot"></div></div></div>
  <div class="panel"><div class="row"><div style="flex:2"><label>Ism</label><input id="name" type="text" maxlength="16" placeholder="Jamshid" autocomplete="off"></div>
   <div><label>Raqam</label><input id="num" type="number" min="1" max="99" placeholder="10" inputmode="numeric"></div></div></div>
@@ -297,6 +316,8 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 <section class="pane" id="p-pack">
  <h1 class="page">Kunlik paket</h1><p class="lead">Har kuni bitta bepul. Ichida oddiy, oltin yoki brilliant futbolchi.</p>
  <div id="packZone"></div>
+ <div class="sec">⭐ Stars do‘koni <span style="font:700 14px Mont;color:var(--mut)">· Telegram Stars bilan</span></div>
+ <div id="starsList"></div>
  <div class="sec">Do‘kon <span style="font:700 14px Mont;color:var(--mut)">· ballga, cheksiz</span></div>
  <div class="shop" id="shop"></div><div class="msg" id="shopMsg"></div>
  <div class="sec">Kolleksiyam <span id="collN" style="font:700 14px Mont;color:var(--lime)"></span></div>
@@ -323,7 +344,11 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  <h1 class="page">O‘yinlar</h1>
  <div class="seg" id="gseg"></div>
  <div id="g-pen" class="gpane"><div class="panel" id="pen"></div></div>
- <div id="g-club" class="gpane"><div id="club"></div></div>
+ <div id="g-club" class="gpane"><div id="cwar"></div><div id="club"></div></div>
+ <div id="g-pass" class="gpane"><div id="passBox"></div></div>
+ <div id="g-region" class="gpane"><div id="regBox"></div></div>
+ <div id="g-pl" class="gpane"><div id="plBox"></div></div>
+ <div id="g-swap" class="gpane"><div id="swBox"></div></div>
  <div id="g-lotto" class="gpane"><div id="lotto"></div></div>
  <div id="g-wheel" class="gpane"><div class="wwrap"><div class="ptr"></div><div class="wheel" id="wheel"></div><div class="hub"></div></div><button class="btn" id="spinBtn">Aylantirish</button><div class="msg" id="wMsg"></div><div id="wPrize"></div>
   <div style="font:600 12px/1.5 Mont;color:var(--mut);text-align:center;margin-top:10px">Ichida: 5, 10, 25 ball, oltin yoki brilliant karta. Har kuni 1 marta bepul, keyin 10 ball.</div></div>
@@ -401,7 +426,7 @@ $('go').onclick=async()=>{$('err').textContent='';if(!$('name').value.trim()){sa
   if(!r.ok)throw 0;hap('success');flash('rgba(255,45,70,.7)');ME=null;await loadMe(true);go('p-home')}
  catch(e){say('err',0,'Karta yuborilmadi. Qayta bosib ko‘r.')}finally{$('go').disabled=false;$('go').textContent='Kartani olish'}};
 // ---------- pack
-async function loadPack(){const me=ME||await loadMe(true);packZone(me.pack_today);loadColl();loadShop()}
+async function loadPack(){loadStarsList();const me=ME||await loadMe(true);packZone(me.pack_today);loadColl();loadShop()}
 function packZone(done){$('packZone').innerHTML=done?'<div class="panel" style="text-align:center;font:700 14px/1.6 Mont">Bugungi paket ochilgan.<br><span style="color:var(--mut)">Ertaga yangisi keladi.</span></div>'
  :'<div class="packwrap"><div class="pack" id="packBox"><b>BFC</b><span>KUNLIK PAKET</span></div></div><button class="btn" id="openBtn">Paketni ochish</button><div class="msg" id="pkMsg"></div>';if(!done)$('openBtn').onclick=openPack}
 async function openPack(){$('openBtn').disabled=true;$('packBox').classList.add('shake');hap('warning');const [r]=await Promise.all([api('pack_open'),new Promise(s=>setTimeout(s,1400))]);
@@ -434,7 +459,7 @@ async function duel(extra){$('dRand').disabled=true;$('dMsg').className='msg';$(
  DV.left=r.left;DV.elo=r.elo;DV.league=r.league;setTimeout(loadDuel,2600)}
 $('dRand').onclick=()=>duel({});$('dCodeBtn').onclick=()=>{if($('dCode').value)duel({code:$('dCode').value})};
 // ---------- games
-const G=[['g-pen','⚽ Penalti',loadPen],['g-club','🛡 Klub',loadClub],['g-lotto','🎟 Lotereya',loadLotto],['g-wheel','🎰 G‘ildirak',loadWheel],['g-tour','🏆 Turnir',loadTour],['g-guess','❓ Kim bu?',loadGuess],['g-stock','📈 Birja',loadStock],['g-quiz','Kunning savoli',loadQuiz],['g-pred','Hisob taxmini',loadPred],['g-poll','Ovoz berish',loadPoll],['g-top','Reyting',loadTop],['g-ser','Serial',loadEps]];let gcur='g-pen';
+const G=[['g-pass','🎫 Mavsum',loadPass],['g-region','🗺 Viloyatlar',loadRegion],['g-pl','🏅 Ligalarim',loadPL],['g-swap','🔁 Almashuv',loadSwap],['g-pen','⚽ Penalti',loadPen],['g-club','🛡 Klub',loadClub],['g-lotto','🎟 Lotereya',loadLotto],['g-wheel','🎰 G‘ildirak',loadWheel],['g-tour','🏆 Turnir',loadTour],['g-guess','❓ Kim bu?',loadGuess],['g-stock','📈 Birja',loadStock],['g-quiz','Kunning savoli',loadQuiz],['g-pred','Hisob taxmini',loadPred],['g-poll','Ovoz berish',loadPoll],['g-top','Reyting',loadTop],['g-ser','Serial',loadEps]];let gcur='g-pen';
 G.forEach(([id,t])=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=()=>{tap();gshow(id)};$('gseg').appendChild(b)});
 function gshow(id){gcur=id;document.querySelectorAll('.gpane').forEach(p=>p.style.display=p.id===id?'block':'none');[...$('gseg').children].forEach((b,i)=>b.classList.toggle('on',G[i][0]===id));G.find(g=>g[0]===id)[2]()}
 async function loadQuiz(){const r=await api('quiz');if(r.error){$('quiz').textContent=r.error;return}$('quiz').innerHTML=`<div style="font:800 18px/1.4 Mont;margin-bottom:8px">${esc(r.q)}</div>`+r.opts.map(o=>`<button class="opt${r.answered&&o.i===r.correct?' good':''}" data-i="${o.i}" ${r.answered?'disabled':''}>${esc(o.t)}</button>`).join('')+(r.answered?`<div class="msg ${r.ok?'ok':'err'}">${r.ok?'To‘g‘ri, +10 ball.':'Bu safar topolmading.'} Ertaga yangi savol.</div>`:'');
@@ -593,7 +618,7 @@ async function penGo(d){const g=PEN&&PEN.game;if(PBUSY||!g||g.done||!$('zn'))ret
 
 // ---------- clubs
 let CL=null,CEMO='⚽';
-async function loadClub(){CL=await api('clubs');drawClub()}
+async function loadClub(){CL=await api('clubs');drawClub();cwDraw()}
 function drawClub(msg){const r=CL;if(r.error){$('club').innerHTML=`<div class="msg err">${esc(r.error)}</div>`;return}let h='';const m=r.mine;
  const last=r.last?`<div class="panel"><div style="font:700 12px Mont;color:var(--mut)">O‘tgan hafta g‘oliblari</div>${r.last.top.map((c,i)=>`<div class="clb"><span class="r">${['🥇','🥈','🥉'][i]}</span><span class="e">${c.emoji}</span><span>${esc(c.name)}</span><span class="s">+${c.prize}</span></div>`).join('')}</div>`:'';
  if(m){h+=`<div class="panel" style="text-align:center"><div style="font-size:54px">${m.emoji}</div><div style="font:400 34px Anton">${esc(m.name)}</div>
@@ -674,12 +699,86 @@ async function openAdvent(){const r=ADV||await api('advent');ADV=r;
   sheet(`<div style="text-align:center;font:400 30px Anton;margin-bottom:8px">🎁 ${x.day}-dekabr sovg‘asi</div>${c?`<div class="cimg reveal"><img src="${c.img}" alt=""></div><div style="text-align:center;font:400 26px Anton">${RZ[c.rarity]}: ${esc(c.name)} ${c.ovr}</div>`:''}
    ${x.pts?`<div style="text-align:center;font:400 44px Anton;color:var(--lime)" class="reveal">+${x.pts} ball</div>`:''}<div class="msg ok">Ertaga yangi quti!</div><button class="btn" onclick="closeSheet()">Zo‘r!</button>`);evBanner()}}
 
+
+// ---------- Stars shop
+const SICON={pts300:'💰',pts1500:'💎',pk_gold:'📦',pk_dia:'💠',spin10:'🎰',pass:'🎫'};
+async function starsHtml(){const r=await api('stars');if(r.error)return `<div class="msg err">${esc(r.error)}</div>`;
+ return r.items.map(x=>`<div class="sitem"><i>${SICON[x.sku]||'⭐'}</i><div>${esc(x.title)}<small>${esc(x.desc)}</small></div>${x.owned?'<span class="ok" style="color:var(--mut);font:800 12px Mont">✓ Ochilgan</span>':`<button onclick="buyStars('${x.sku}')">⭐ ${x.stars}</button>`}</div>`).join('')}
+async function loadStarsList(){$('starsList').innerHTML=await starsHtml()}
+async function openStars(){sheet('<div style="font:italic 400 30px Anton;margin-bottom:6px">⭐ STARS DO‘KONI</div><p class="lead" style="margin-bottom:10px">Telegram Stars bilan to‘lov — xavfsiz, Telegram ichida.</p><div id="stSheet"><div class="dot" style="margin:20px auto"></div></div>');$('stSheet').innerHTML=await starsHtml()}
+async function buyStars(sku){const r=await api('stars_link',{sku});if(r.error){alertMsg(r.error);return}
+ if(!tg||!tg.openInvoice){alertMsg('Telegram ilovasini yangilang');return}
+ tg.openInvoice(r.link,st=>{if(st==='paid'){hap('success');flash('rgba(255,207,74,.8)');closeSheet();setTimeout(()=>{loadMe(true);if($('p-pack').classList.contains('on'))loadPack();if(gcur==='g-pass')loadPass();if(gcur==='g-wheel')loadWheel()},1800)}else if(st==='failed')alertMsg('To‘lov amalga oshmadi')})}
+function alertMsg(t){try{tg.showAlert(t)}catch(e){alert(t)}}
+// ---------- season pass
+const RW=(k)=>k[0]==='pts'?`+${k[1]} ball`:k[1]==='diamond'?'💎 Brilliant':'🟡 Oltin';
+async function loadPass(){const r=await api('pass');if(r.error){$('passBox').textContent=r.error;return}
+ const d=Math.floor(r.left/86400);let h=`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font:italic 400 30px Anton">MAVSUM YO‘LI</div><div class="bal">${r.season} · tugashiga ${d} kun</div></div><div style="text-align:right"><b style="font:italic 400 38px Anton;color:var(--lime)">${r.tier}</b><span class="bal">/30</span></div></div>
+ <div class="bar" style="margin-top:10px"><i style="width:${Math.min(100,(r.xp%r.per)/r.per*100)}%"></i></div><div class="bal" style="margin-top:6px">${r.xp} XP · har ${r.per} XP — yangi bosqich. XP savol, duel, paket va savdodan yig‘iladi.</div>
+ ${r.premium?'<div class="msg ok">⭐ Premium yo‘l ochilgan</div>':`<button class="btn" style="margin-top:12px;background:linear-gradient(#ffcf4a,#f0a500);color:#2a1a00" onclick="buyStars('pass')">⭐ Premiumni ochish · ${r.price} Stars</button>`}</div>
+ <div class="panel" style="padding:6px 12px"><div class="pt" style="font:800 11px Mont;color:var(--mut)"><span></span><span style="text-align:center">BEPUL</span><span style="text-align:center">PREMIUM ⭐</span></div>`;
+ h+=r.tiers.map(t=>{const op=t.i<=r.tier;const cell=(rw,cl,prem)=>`<div class="rw${prem?' pr':''}${op?'':' lock'}">${RW(rw)}${cl?'<span class="ok">✓ olindi</span>':op&&(!prem||r.premium)?`<button onclick="passClaim(${t.i},${prem})">Olish</button>`:prem&&!r.premium?'<span class="ok">🔒</span>':''}</div>`;
+  return `<div class="pt${op?' on':''}"><span class="n">${t.i}</span>${cell(t.f,t.fc,false)}${cell(t.p,t.pc,true)}</div>`}).join('')+'</div>';
+ $('passBox').innerHTML=h}
+async function passClaim(i,prem){const x=await api('pass_claim',{i,prem});if(x.error){alertMsg(x.error);return}hap('success');
+ if(x.kind==='card'){flash(x.rarity==='diamond'?'rgba(140,236,255,.9)':'rgba(246,196,67,.9)');sheet(`<div class="cimg reveal"><img src="${x.img}" alt=""></div><div style="text-align:center;font:400 28px Anton">${esc(x.name)} · ${RZ[x.rarity]}</div><button class="btn ghostb" onclick="closeSheet()">Zo‘r!</button>`)}else flash('rgba(255,45,70,.5)');
+ $('ptsChip').textContent=x.balance+' ball';loadPass()}
+// ---------- calendar
+async function openCal(){const r=await api('cal');if(r.error)return;
+ sheet(`<div style="font:italic 400 30px Anton">KUNLIK SOVG‘A</div><p class="lead">7 kun ketma-ket kir — sovg‘alar kattalashadi. Bir kun qoldirsang, 1-kundan boshlanadi.</p>
+ <div class="cal">${r.days.map(d=>`<div class="cd${d.d===7?' gold7':''}${d.d===r.day&&!r.claimed?' now':''}${d.d<r.day||(d.d===r.day&&r.claimed)?' done':''}">${d.d}-kun<b>${d.kind==='pts'?'+'+d.val:d.val==='diamond'?'💎':'🟡'}</b>${d.kind==='pts'?'ball':d.val==='diamond'?'brilliant':'oltin karta'}</div>`).join('')}</div>
+ ${r.claimed?'<div class="msg">Bugungi sovg‘a olindi. Ertaga qayt!</div>':`<button class="btn" id="calB">${r.day}-kun sovg‘asini olish</button>`}<div class="msg" id="calM"></div>`);
+ if($('calB'))$('calB').onclick=async()=>{const x=await api('cal_claim');if(x.error){say('calM',0,x.error);return}hap('success');
+  if(x.kind==='card'){flash(x.rarity==='diamond'?'rgba(140,236,255,.9)':'rgba(246,196,67,.9)');sheet(`<div class="cimg reveal"><img src="${x.img}" alt=""></div><div style="text-align:center;font:400 28px Anton">${esc(x.name)} · ${RZ[x.rarity]}</div><button class="btn ghostb" onclick="closeSheet()">Zo‘r!</button>`)}
+  else{flash('rgba(255,45,70,.5)');say('calM',1,`+${x.val} ball!`);$('calB').disabled=true}$('ptsChip').textContent=x.balance+' ball';$('bCal').style.display='none'}}
+// ---------- card evolution
+function evoDraw(e){if(!e||!ME||!ME.card){$('evoBox').style.display='none';return}$('evoBox').style.display='block';
+ $('evoBox').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font:italic 400 24px Anton">KARTA DARAJASI ${e.lvl}/5</div><div class="bal">Har bir daraja — barcha ko‘rsatkichlarga +1</div></div><b style="font:italic 400 34px Anton;color:var(--lime)">+${e.lvl}</b></div>
+ <div class="bar" style="margin-top:10px"><i style="width:${e.next?(e.wins-(e.lvl*15))/15*100:100}%"></i></div><div class="bal" style="margin-top:6px">${e.next?`${e.wins} ta duel g‘alabasi · keyingi daraja ${e.next} da`:'Maksimal daraja!'}</div>`}
+// ---------- regions
+async function loadRegion(){const r=await api('region');if(r.error){$('regBox').textContent=r.error;return}const d=Math.floor(r.left/86400),hh=Math.floor(r.left%86400/3600);
+ let h=`<div class="panel"><div style="font:italic 400 30px Anton">VILOYATLAR BELLASHUVI</div><p class="lead" style="margin:4px 0 10px">Har hafta eng faol viloyat a’zolari <b style="color:var(--lime)">+${r.prize} ball</b> oladi. Duel, savol, penalti va paket — hammasi viloyatingga ochko.</p>
+ ${r.mine?`<div style="font:800 14px Mont">Sening viloyating: <span style="color:var(--lime)">${esc(r.mine)}</span> · bu hafta ${r.my_score} ochko</div>`:'<div style="font:800 14px Mont;margin-bottom:8px">Viloyatingni tanla:</div>'}
+ ${r.mine?'':`<div class="chips">${r.regions.map(x=>`<button class="chip" onclick="regSet('${x}')">${esc(x)}</button>`).join('')}</div>`}
+ <div class="bal" style="margin-top:8px">Yakunlanishiga ${d} kun ${hh} soat${r.last?` · o‘tgan hafta g‘olibi: <b style="color:#fff">${esc(r.last.name)}</b>`:''}</div></div>
+ <div class="panel">${r.table.map((t,i)=>`<div class="rt${t.name===r.mine?' me':''}"><b>${i+1}</b><span>${['🥇','🥈','🥉'][i]||''} ${esc(t.name)}<small class="bal" style="display:block">${t.n} a’zo · ${t.active} faol</small></span><b style="width:auto;color:var(--lime)">${t.score}</b></div>`).join('')}</div>`;
+ $('regBox').innerHTML=h}
+async function regSet(x){const r=await api('region_set',{r:x});if(r.error){alertMsg(r.error);return}hap('success');loadRegion()}
+// ---------- private leagues
+async function loadPL(){const r=await api('pl');if(r.error){$('plBox').textContent=r.error;return}
+ let h=`<div class="panel"><div style="font:italic 400 30px Anton">SHAXSIY LIGALAR</div><p class="lead" style="margin:4px 0 10px">Do‘stlaring bilan yopiq liga och. Haftalik faollik bo‘yicha kim kuchli — ko‘rinadi.</p>
+ <div class="row"><input id="plN" type="text" placeholder="Liga nomi" maxlength="24"><button class="btn" style="width:auto;padding:13px 16px" onclick="plAct('pl_new',{name:$('plN').value})">Ochish</button></div>
+ <div class="row" style="margin-top:8px"><input id="plC" type="text" placeholder="Kod (masalan A1B2C3)" maxlength="6" style="text-transform:uppercase"><button class="btn ghostb" style="width:auto;padding:13px 16px;margin:0" onclick="plAct('pl_join',{code:$('plC').value})">Qo‘shilish</button></div><div class="msg" id="plM"></div></div>`;
+ h+=r.leagues.map(l=>`<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center"><div style="font:italic 400 24px Anton">${esc(l.name)}</div><button class="chip" onclick="shareLeague('${l.id}','${esc(l.name).replace(/'/g,'')}')">Kod: ${l.id} ↗</button></div>
+  ${l.members.map((m,i)=>`<div class="rt${m.me?' me':''}"><b>${i+1}</b><span>${esc(m.name)}<small class="bal" style="display:block">reyting ${m.elo}</small></span><b style="width:auto;color:var(--lime)">${m.score}</b></div>`).join('')}
+  <button class="btn ghostb" style="margin-top:10px" onclick="plAct('pl_leave',{id:'${l.id}'})">Ligadan chiqish</button></div>`).join('')||'';
+ $('plBox').innerHTML=h}
+async function plAct(a,x){const r=await api(a,x);if(r.error){say('plM',0,r.error);return}hap('success');loadPL()}
+function shareLeague(id,n){tg.openTelegramLink('https://t.me/share/url?'+new URLSearchParams({url:ME&&ME.reflink||'https://t.me/BeruniyFc_bot',text:`🏅 «${n}» ligamga qo‘shil! BFC ilovasi → O‘yinlar → Ligalarim → kod: ${id}`}))}
+// ---------- swaps
+let SWF=null,SWG=null,SWT=null;
+async function loadSwap(){const r=await api('swaps');if(r.error){$('swBox').textContent=r.error;return}const ST={open:'kutilmoqda',done:'✓ bajarildi',declined:'rad etildi',cancelled:'bekor qilindi',failed:'bajarilmadi'};
+ let h=`<div class="panel"><div style="font:italic 400 30px Anton">KARTA ALMASHUVI</div><p class="lead" style="margin:4px 0 10px">Do‘stingning kodini yoz, uning kartasini tanla va o‘zingnikini taklif qil. Sening kodingni ber: <b style="color:var(--lime)">${r.code}</b></p>
+ <div class="row"><input id="swC" type="text" inputmode="numeric" placeholder="Do‘st kodi"><button class="btn" style="width:auto;padding:13px 16px" onclick="swLoad()">Ko‘rish</button></div><div id="swPick"></div><div class="msg" id="swM"></div></div>`;
+ h+=`<div class="panel">${r.swaps.length?r.swaps.map(x=>`<div class="item" style="flex-wrap:wrap"><div>${x.mine?'Siz → '+esc(x.to):esc(x.from)+' → siz'}<small>${esc(x.give.name)} (${x.give.ovr}) ⇄ ${esc(x.get.name)} (${x.get.ovr}) · ${ST[x.status]}</small></div>
+  ${x.status==='open'?(x.mine?`<button class="chip" onclick="swAct('swap_decline','${x.id}')">Bekor</button>`:`<div style="display:flex;gap:6px"><button class="chip on" onclick="swAct('swap_accept','${x.id}')">Qabul</button><button class="chip" onclick="swAct('swap_decline','${x.id}')">Rad</button></div>`):''}</div>`).join(''):'<div class="bal">Hali almashuv bo‘lmagan.</div>'}</div>`;
+ $('swBox').innerHTML=h}
+async function swLoad(){const f=await api('coll_of',{code:$('swC').value});if(f.error){say('swM',0,f.error);return}const m=await api('coll');SWT=f.uid;SWF=null;SWG=null;
+ const g=(L,k)=>`<div class="grid" style="margin-top:8px">${L.map(c=>`<button class="ci ${c.rarity}" data-k="${c.key}" onclick="swSel('${k}',this)"><b>${c.ovr}</b><span>${esc(c.name)}</span><small>${c.pos}</small></button>`).join('')||'<div class="bal">Kartasi yo‘q</div>'}</div>`;
+ $('swPick').innerHTML=`<div class="sec" style="font-size:17px">${esc(f.name)}ning kartasi (olasan)</div>${g(f.cards,'g')}<div class="sec" style="font-size:17px">Sening kartang (berasan)</div>${g(m.items||[],'f')}<button class="btn" style="margin-top:12px" onclick="swSend()">Taklif yuborish</button>`}
+function swSel(k,el){el.parentNode.querySelectorAll('.ci').forEach(x=>x.style.outline='');el.style.outline='2px solid var(--red)';if(k==='g')SWG=el.dataset.k;else SWF=el.dataset.k}
+async function swSend(){if(!SWF||!SWG){say('swM',0,'Ikkala kartani tanla');return}const r=await api('swap_new',{code:SWT,give:SWF,get:SWG});if(r.error){say('swM',0,r.error);return}hap('success');loadSwap()}
+async function swAct(a,id){const r=await api(a,{id});if(r.error){alertMsg(r.error);return}hap('success');loadSwap()}
+// ---------- club war
+async function cwDraw(){const r=await api('cw');const w=r.war;if(!w||!w.opp){$('cwar').innerHTML=w?'<div class="panel bal">Bu hafta klubingizga raqib topilmadi.</div>':'';return}
+ $('cwar').innerHTML=`<div class="panel"><div style="font:italic 400 24px Anton;margin-bottom:8px">⚔️ KLUBLAR URUSHI</div><div class="war"><div>${esc(w.me.emoji)}<b style="color:${w.me.score>=w.opp.score?'var(--lime)':'#fff'}">${w.me.score}</b><small class="bal">${esc(w.me.name)}</small></div><span class="vs">VS</span><div>${esc(w.opp.emoji)}<b>${w.opp.score}</b><small class="bal">${esc(w.opp.name)}</small></div></div><div class="bal" style="text-align:center;margin-top:8px">Hafta oxirida g‘olib klubning faol a’zolari +${w.prize} ball oladi</div></div>`}
 // ---------- lobby
 let LB0=Date.now();
 async function lobbyFill(r){const nm=(r.card&&r.card.name)||r.name||'Futbolchi';$('lAv').textContent=(nm[0]||'?').toUpperCase();$('lName').textContent=nm;
  $('lSub').textContent=(r.rank?r.rank+'-o‘rin · ':'')+(r.card?(r.card.pos||'')+(r.card.num?' · '+r.card.num+'-raqam':''):'karta yo‘q');
  $('rDuel').textContent=r.duels_left;$('rStreak').textContent=r.streak+' kun';$('bPack').style.display=r.pack_today?'none':'block';
  const A=r.auction;if(A){$('bAuc').style.display='block';$('bAuc').dataset.left=A.left;$('sAuc').textContent=RZ[A.rarity]}else{$('bAuc').style.display='none';$('sAuc').textContent='bozor'}LB0=Date.now();
+ $('bCal').style.display=r.cal?'block':'none';evoDraw(r.evo);
  api('wheel').then(w=>{if(w.error)return;$('bWheel').style.display=w.free?'block':'none';$('sWheel').textContent=w.free?'bepul':w.left+' marta'});
  api('tour').then(t=>{if(t.error)return;$('bTour').dataset.left=t.left;$('sTour').textContent=t.joined?'ro‘yxatdasiz':t.pot+' ball'});
  api('missions').then(m=>{const q=(m.missions||[]).find(x=>!x.claimed);const e=$('lQuest');if(!q){e.style.display='none';return}e.style.display='block';

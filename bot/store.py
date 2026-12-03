@@ -39,6 +39,9 @@ SCHEMA = [
     'CREATE TABLE IF NOT EXISTS bfc_auctions (id TEXT PRIMARY KEY, item TEXT, rarity TEXT, start INTEGER, step INTEGER, ends TEXT, top_bid INTEGER, top_uid BIGINT, bids INTEGER, status TEXT, created TEXT)',
     'CREATE TABLE IF NOT EXISTS bfc_stocks (uid BIGINT, item TEXT, qty INTEGER, cost INTEGER, PRIMARY KEY (uid, item))',
     'CREATE TABLE IF NOT EXISTS bfc_tourn (day TEXT, uid BIGINT, PRIMARY KEY (day, uid))',
+    'CREATE TABLE IF NOT EXISTS bfc_swaps (id TEXT PRIMARY KEY, a BIGINT, b BIGINT, ka TEXT, kb TEXT, status TEXT, at TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_pleague (id TEXT PRIMARY KEY, name TEXT, owner BIGINT, at TEXT)',
+    'CREATE TABLE IF NOT EXISTS bfc_plm (lid TEXT, uid BIGINT, PRIMARY KEY (lid, uid))',
     'CREATE TABLE IF NOT EXISTS bfc_trades (id TEXT PRIMARY KEY, seller BIGINT, buyer BIGINT, item TEXT, rarity TEXT, price INTEGER, at TEXT)',
     'CREATE TABLE IF NOT EXISTS bfc_buys (id TEXT PRIMARY KEY, uid BIGINT, kind TEXT, item TEXT, price INTEGER, day TEXT, at TEXT)',
     'CREATE TABLE IF NOT EXISTS bfc_gifts (id TEXT PRIMARY KEY, src BIGINT, dst BIGINT, item TEXT, day TEXT, at TEXT)',
@@ -53,7 +56,7 @@ import re as _re
 
 
 def q(sql, args=(), fetch=False):
-    sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes|refs|points|quiz|matches|preds|casting|team|coll|packs|duels|market|trades|auctions|stocks|tourn|buys|gifts|pens|clubs|clubm|lotto)\b', r'\1 bfc_\2', sql)
+    sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes|refs|points|quiz|matches|preds|casting|team|coll|packs|duels|market|trades|auctions|stocks|tourn|buys|gifts|pens|clubs|clubm|lotto|swaps|pleague|plm)\b', r'\1 bfc_\2', sql)
     if PH == '%s':
         sql = sql.replace('%', '%%')  # literal % (e.g. LIKE 'card:%') must be escaped for psycopg2
     sql = sql.replace('?', PH)

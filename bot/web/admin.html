@@ -104,6 +104,21 @@ textarea{min-height:90px;resize:vertical}
   <div class="box"><h2>Oxirgi berilganlar</h2><div id="glog"></div></div>
 </div>
 
+<div class="pane" data-t="📈 Analitika">
+  <div class="box"><h2>Bugun va hafta</h2><div class="grid" id="anK"></div></div>
+  <div class="box"><h2>⭐ Stars to‘lovlari</h2><div id="pays"></div><div class="msg" id="paym"></div></div>
+  <div class="box"><h2>Eng boylar</h2><div id="rich"></div></div>
+  <div class="box"><h2>⚠️ Shubhali taklif qiluvchilar</h2><div style="font:600 12px Mont;color:var(--mut);margin-bottom:6px">3+ do‘st chaqirgan, lekin ularning 60%+ hech narsa qilmagan (soxta akkaunt bo‘lishi mumkin)</div><div id="sus"></div></div>
+</div>
+
+<div class="pane" data-t="⚽ Avto o‘yinlar">
+  <div class="box"><h2>Haqiqiy o‘yinlarni avtomatik yuklash</h2>
+    <div style="font:600 12px/1.5 Mont;color:var(--mut);margin-bottom:8px">Manba: TheSportsDB. Har soatda kelgusi 14 kun o‘yinlari qo‘shiladi, tugaganlari avtomatik hisoblanadi (aniq hisob +5, g‘olib +2). O‘zbekiston Superligasi ID: 4794.</div>
+    <small class="lbl">Liga ID'lari (vergul bilan)</small><input id="fxl">
+    <small class="lbl">Jamoa ID'lari (masalan, terma jamoa)</small><input id="fxt">
+    <div class="row"><button class="btn" onclick="fxSave()">Saqlash</button><button class="btn sec" onclick="fxSync()">Hozir yangilash</button></div><div class="msg" id="fxm"></div></div>
+</div>
+
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#07080b');tg.setBackgroundColor('#07080b')}catch(e){}}
 const $=id=>document.getElementById(id),v=id=>$(id).value,esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -113,7 +128,7 @@ function say(id,r,ok){const m=$(id);m.className='msg'+(r.error?' err':'');m.text
 function confirmSend(){return !tg||!tg.showConfirm?confirm('Hammaga yuborilsinmi?'):(tg.showConfirm('Hammaga yuborilsinmi?',ok=>{if(ok)act('broadcast',{text:v('bt')}).then(r=>say('bmsg',r,'Yuborilmoqda ✅'))}),false)}
 // tabs
 const secs=[...document.querySelectorAll('.pane')];secs.forEach((s,i)=>{const b=document.createElement('button');b.className='tab';b.textContent=s.dataset.t;b.onclick=()=>show(i);$('tabs').appendChild(b)});
-function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps,aucs,gpts][i]()}
+function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps,aucs,gpts,an2,fx][i]()}
 async function load(){const s=await act('stats');
  $('kpis').innerHTML=[['users','👥 Foydalanuvchi'],['cards','🃏 Karta'],['refs','🎁 Taklif orqali'],['casting','🎬 Kasting'],['quiz_today','🧠 Bugun viktorina']].map(([k,l])=>`<div class="kpi"><b>${s[k]}</b><span>${l}</span></div>`).join('');
  $('top').innerHTML=s.top.length?s.top.map((t,i)=>`<div class="item"><span>${i+1}. ${esc(t.name)}</span><b>${t.score}</b></div>`).join(''):'<div class="item">Hali yo‘q</div>';
@@ -154,4 +169,17 @@ function usel(u){GU=u;$('gbox').style.display='block';$('gsel').textContent=`${u
 async function give(){if(!GU)return;const amt=+v('ga');if(!amt){say('gmsg',{error:'Miqdorni yozing'});return}
  if(!await ask(`${GU.name||GU.id} ga ${amt>0?'+':''}${amt} ball berilsinmi?`))return;
  const r=await act('give_points',{uid:GU.id,amount:amt,note:v('gn'),notify:$('gnot').checked});say('gmsg',r,`Berildi ✅ Yangi balans: ${r.balance}`);if(!r.error){GU.points=r.balance;usel(GU);say('gmsg',r,`Berildi ✅ Yangi balans: ${r.balance}`);gpts()}}
+
+// ---------- analytics
+const SKU={pts300:'300 ball',pts1500:'1500 ball',pk_gold:'Oltin paket',pk_dia:'Brilliant paket',spin10:'10 aylantirish',pass:'Premium yo‘l'};
+async function an2(){const s=await act('stats2');const K=[['users','Jami foydalanuvchi'],['new_today','Bugun yangi'],['new_week','7 kunda yangi'],['dau','Bugun faol'],['wau','7 kunda faol'],['duels_today','Bugungi duellar'],['packs_today','Bugungi paketlar'],['trades_week','Haftalik savdolar'],['points','Muomaladagi ball'],['stars_total','⭐ Jami Stars']];
+ $('anK').innerHTML=K.map(([k,t])=>`<div class="kpi"><b>${s[k]??0}</b><span>${t}</span></div>`).join('');
+ $('pays').innerHTML=s.payments.length?s.payments.map(p=>`<div class="item"><div>${esc(p.name)} · ${SKU[p.sku]||p.sku}<small>${p.at} · ID ${p.uid}</small></div><div class="row" style="flex:none;gap:6px"><b style="color:var(--gold)">⭐ ${p.stars}</b><button class="btn sm sec" onclick="refund('${p.cid}')">Qaytarish</button></div></div>`).join(''):'<div class="item">Hali to‘lov yo‘q</div>';
+ $('rich').innerHTML=s.rich.map((r,i)=>`<div class="item"><span>${i+1}. ${esc(r.name)}</span><b style="color:var(--gold)">${r.score}</b></div>`).join('');
+ $('sus').innerHTML=s.suspicious.length?s.suspicious.map(u=>`<div class="item"><div>${esc(u.name)}<small>ID ${u.uid}</small></div><span>${u.dead}/${u.refs} nofaol</span></div>`).join(''):'<div class="item">Shubhali holat yo‘q ✅</div>'}
+async function refund(cid){if(!await ask('Stars foydalanuvchiga qaytarilsinmi? Berilgan narsa qaytib olinmaydi.'))return;const r=await act('refund',{cid});say('paym',r,'Qaytarildi ✅')}
+// ---------- fixtures
+async function fx(){const r=await act('fx');$('fxl').value=r.src.leagues.join(', ');$('fxt').value=r.src.teams.join(', ');$('fxm').className='msg';$('fxm').textContent=r.last?`Oxirgi yangilash: ${r.last.at} · qo‘shildi ${r.last.added}, hisoblandi ${r.last.settled}`:'Hali yangilanmagan'}
+async function fxSave(){const r=await act('fx_set',{leagues:v('fxl'),teams:v('fxt')});say('fxm',r,'Saqlandi ✅')}
+async function fxSync(){$('fxm').textContent='Yangilanmoqda…';const r=await act('fx_sync');say('fxm',r,`Tayyor: ${r.added} ta o‘yin qo‘shildi, ${r.settled} ta hisoblandi`)}
 </script></body></html>
