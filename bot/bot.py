@@ -1012,6 +1012,126 @@ def b64img(jpeg):
     return 'data:image/jpeg;base64,' + base64.b64encode(jpeg).decode()
 
 
+# ---------------------------------------------------------------- transfer market
+QUICK = {'silver': 5, 'gold': 15, 'diamond': 40}
+MAX_LISTINGS, FEE = 5, 0.10
+MKT_LOCK = threading.Lock()
+POOL_BY = {it['id']: it for it in POOL}
+
+
+def balance(uid):
+    r = store.q('SELECT quiz + pred FROM points WHERE uid=?', (uid,), True)
+    return r[0][0] if r else 0
+
+
+def item_info(key):
+    iid, rar = key.split(':')
+    it = POOL_BY.get(iid)
+    if not it:
+        return None
+    st = item_stats(it, rar)
+    return {'key': key, 'name': it['name'], 'pos': it['pos'], 'num': it.get('num'), 'rarity': rar,
+            'ovr': round(sum(st) / 6), 'star': bool(it.get('star')), 'stats': st}
+
+
+def quick_price(key):
+    i = item_info(key)
+    return QUICK[i['rarity']] * (2 if i['star'] else 1)
+
+
+def coll_take(uid, key):
+    r = store.q('SELECT cnt FROM coll WHERE uid=? AND item=?', (uid, key), True)
+    if not r or r[0][0] < 1:
+        return False
+    if r[0][0] == 1:
+        store.q('DELETE FROM coll WHERE uid=? AND item=?', (uid, key))
+    else:
+        store.q('UPDATE coll SET cnt = cnt - 1 WHERE uid=? AND item=?', (uid, key))
+    return True
+
+
+def coll_give(uid, key):
+    store.q('INSERT INTO coll (uid, item, rarity, cnt) VALUES (?, ?, ?, 1) ON CONFLICT (uid, item) DO UPDATE SET cnt = bfc_coll.cnt + 1',
+            (uid, key, key.split(':')[1]))
+
+
+def uname(uid):
+    r = store.q('SELECT name FROM users WHERE id=?', (uid,), True)
+    return (r[0][0] if r and r[0][0] else 'Futbolchi')
+
+
+def market_state(uid):
+    rows = store.q('SELECT id, seller, item, price, at FROM market ORDER BY at DESC LIMIT 200', (), True)
+    lst = []
+    for mid, seller, key, price, at in rows:
+        i = item_info(key)
+        if i:
+            i.pop('stats')
+            lst.append(dict(i, id=mid, price=price, seller=uname(seller), mine=seller == uid))
+    tr = []
+    for seller, buyer, key, price in store.q('SELECT seller, buyer, item, price FROM trades ORDER BY at DESC LIMIT 10', (), True):
+        i = item_info(key)
+        if i:
+            tr.append({'name': i['name'], 'rarity': i['rarity'], 'price': price, 'from': uname(seller), 'to': uname(buyer)})
+    return {'listings': lst, 'trades': tr, 'balance': balance(uid), 'quick': QUICK, 'fee': int(FEE * 100), 'max': MAX_LISTINGS}
+
+
+def market_action(uid, a, b):
+    key = str(b.get('key') or '')
+    with MKT_LOCK:
+        if a == 'quick_sell':
+            if not item_info(key) or not coll_take(uid, key):
+                return {'error': 'Bu karta kolleksiyangizda yo‘q'}
+            p = quick_price(key)
+            store.add_points(uid, pred=p)
+            return {'ok': True, 'got': p, 'balance': balance(uid)}
+        if a == 'list':
+            if not item_info(key):
+                return {'error': 'Karta topilmadi'}
+            try:
+                price = int(b.get('price'))
+            except (TypeError, ValueError):
+                return {'error': 'Narxni raqam bilan yozing'}
+            lo = quick_price(key)
+            if price < lo or price > 9999:
+                return {'error': f'Narx {lo} dan 9999 gacha bo‘lishi kerak'}
+            if store.q('SELECT COUNT(*) FROM market WHERE seller=?', (uid,), True)[0][0] >= MAX_LISTINGS:
+                return {'error': f'Bir vaqtda {MAX_LISTINGS} tadan ko‘p karta qo‘yib bo‘lmaydi'}
+            if not coll_take(uid, key):
+                return {'error': 'Bu karta kolleksiyangizda yo‘q'}
+            store.q('INSERT INTO market (id, seller, item, rarity, price, at) VALUES (?, ?, ?, ?, ?, ?)',
+                    (os.urandom(6).hex(), uid, key, key.split(':')[1], price, iso()))
+            return {'ok': True}
+        if a == 'unlist':
+            r = store.q('SELECT item FROM market WHERE id=? AND seller=?', (b.get('id'), uid), True)
+            if not r:
+                return {'error': 'E’lon topilmadi'}
+            store.q('DELETE FROM market WHERE id=?', (b.get('id'),))
+            coll_give(uid, r[0][0])
+            return {'ok': True}
+        if a == 'buy':
+            r = store.q('SELECT seller, item, price FROM market WHERE id=?', (b.get('id'),), True)
+            if not r:
+                return {'error': 'Bu karta allaqachon sotilgan'}
+            seller, key, price = r[0]
+            if seller == uid:
+                return {'error': 'O‘z kartangizni sotib ololmaysiz'}
+            if balance(uid) < price:
+                return {'error': f'Ball yetmaydi: kerak {price}, sizda {balance(uid)}'}
+            store.q('DELETE FROM market WHERE id=?', (b.get('id'),))
+            net = price - int(price * FEE)
+            store.add_points(uid, pred=-price)
+            store.add_points(seller, pred=net)
+            coll_give(uid, key)
+            store.q('INSERT INTO trades (id, seller, buyer, item, rarity, price, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                    (os.urandom(6).hex(), seller, uid, key, key.split(':')[1], price, iso()))
+            i = item_info(key)
+            threading.Thread(target=send, args=(seller, f'💸 <b>{esc(i["name"])}</b> kartangiz {price} ballga sotildi! Sizga +{net} ball.'),
+                             kwargs={'reply_markup': app_btn('🛒 Bozorni ochish', 'market')}, daemon=True).start()
+            return {'ok': True, 'name': i['name'], 'rarity': i['rarity'], 'balance': balance(uid)}
+    return {'error': 'unknown'}
+
+
 def app_action(user, a, b):
     uid = int(user['id'])
     if a == 'me':
@@ -1046,13 +1166,22 @@ def app_action(user, a, b):
         store.q('INSERT INTO coll (uid, item, rarity, cnt) VALUES (?, ?, ?, 1) ON CONFLICT (uid, item) DO UPDATE SET cnt = bfc_coll.cnt + 1', (uid, key, rarity))
         return {'rarity': rarity, 'name': item['name'], 'pos': item['pos'], 'ovr': round(sum(st) / 6), 'star': bool(item.get('star')),
                 'img': b64img(card.render(item['name'], item['pos'], item['num'], stats=st, tier=rarity))}
+    if a == 'mkt':
+        return market_state(uid)
+    if a in ('quick_sell', 'list', 'unlist', 'buy'):
+        return market_action(uid, a, b)
+    if a == 'item_img':
+        i = item_info(str(b.get('key') or ''))
+        if not i:
+            return {'error': 'Karta topilmadi'}
+        return {'img': b64img(card.render(i['name'], i['pos'], i['num'], stats=i['stats'], tier=i['rarity'])), 'quick': quick_price(i['key'])}
     if a == 'coll':
         by = {it['id']: it for it in POOL}
         items = []
         for key, rar, cnt in store.q('SELECT item, rarity, cnt FROM coll WHERE uid=?', (uid,), True):
             it = by.get(key.split(':')[0])
             if it:
-                items.append({'name': it['name'], 'pos': it['pos'], 'rarity': rar, 'ovr': round(sum(item_stats(it, rar)) / 6), 'cnt': cnt, 'star': bool(it.get('star'))})
+                items.append({'key': key, 'name': it['name'], 'pos': it['pos'], 'rarity': rar, 'ovr': round(sum(item_stats(it, rar)) / 6), 'cnt': cnt, 'star': bool(it.get('star'))})
         items.sort(key=lambda x: ({'diamond': 0, 'gold': 1, 'silver': 2}[x['rarity']], -x['ovr']))
         return {'items': items, 'max': len(POOL) * 3}
     if a == 'duel':

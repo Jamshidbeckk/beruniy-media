@@ -98,6 +98,22 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 .bar{height:6px;border-radius:6px;background:rgba(244,247,236,.1);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--lime)}
 .sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;font:700 14px Mont}
 .toggle{width:52px;height:30px;border-radius:15px;background:rgba(244,247,236,.15);position:relative;border:0;flex:none}.toggle::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}.toggle.on{background:var(--lime)}.toggle.on::after{left:25px}
+/* market + sheet */
+.mk{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.mi{border-radius:18px;padding:14px 12px;background:rgba(5,6,7,.68);border:1px solid var(--line);text-align:left;color:var(--chalk);font:inherit;position:relative}
+.mi b{font:400 34px Anton;display:block;line-height:1}.mi .nm{font:800 14px Mont;display:block;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mi small{color:var(--mut);font:700 11px Mont}
+.mi .pr{margin-top:10px;display:flex;justify-content:space-between;align-items:center;font:800 15px Mont;color:var(--lime)}.mi .pr i{font-style:normal;color:var(--mut);font-size:11px}
+.mi.silver b{color:#e1e6f0}.mi.gold{border-color:rgba(246,196,67,.5)}.mi.gold b{color:var(--gold)}.mi.diamond{border-color:rgba(140,236,255,.6);box-shadow:0 0 22px rgba(140,236,255,.15)}.mi.diamond b{color:var(--cyan)}
+.mi .tag{position:absolute;top:10px;right:10px;font:800 10px Mont;padding:3px 8px;border-radius:99px;background:rgba(200,255,26,.15);color:var(--lime)}
+.ci{cursor:pointer;color:var(--chalk);font:inherit}
+.tick{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font:600 13px Mont;color:#cfd6c6}.tick:last-child{border:0}.tick b{color:var(--lime)}
+#sheet{position:fixed;inset:0;z-index:60;display:none}#sheet.on{display:block}
+#sheet .bd{position:absolute;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
+#sheet .bx{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;border-radius:26px 26px 0 0;background:#0c0f0c;border-top:1px solid rgba(200,255,26,.35);padding:14px 18px calc(22px + env(safe-area-inset-bottom));animation:up .32s cubic-bezier(.2,1.1,.3,1)}
+@keyframes up{from{transform:translateY(100%)}}
+#sheet .grab{width:44px;height:5px;border-radius:5px;background:rgba(244,247,236,.2);margin:0 auto 12px}
+#sheet .cimg{width:min(58vw,240px);margin:0 auto 12px;border-radius:18px;overflow:hidden;box-shadow:0 0 40px rgba(200,255,26,.2)}#sheet .cimg img{width:100%;display:block}
+.bal{font:800 13px Mont;color:var(--mut)}.bal b{color:var(--lime);font:400 22px Anton}
 /* nav */
 .nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;border-radius:24px;padding:6px;background:rgba(10,12,10,.88);border:1px solid var(--line);backdrop-filter:blur(14px);z-index:30;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .nav .ind{position:absolute;top:6px;bottom:6px;border-radius:18px;background:var(--lime);transition:left .35s cubic-bezier(.3,1.4,.5,1),width .35s;z-index:0}
@@ -176,6 +192,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
  <div id="g-ser" class="gpane"><div class="panel"><div id="eps"></div><div class="msg" id="eMsg"></div></div></div>
 </section>
 
+
+<!-- MARKET -->
+<section class="pane" id="p-market">
+ <h1 class="page">Transfer bozori</h1><p class="lead">Kartalarni ballga sot va sotib ol. Balansing: <b id="mBal" style="color:var(--lime)">–</b> ball</p>
+ <div class="seg" id="mseg"></div>
+ <div id="m-buy" class="mpane"><div class="chips" id="mFilt" style="margin-bottom:12px"></div><div class="mk" id="mList"></div></div>
+ <div id="m-sell" class="mpane"><p class="lead" style="margin-top:0">Kartani bos: darhol sot yoki o‘z narxingni qo‘y.</p><div class="mk" id="mMine"></div><div class="sec" style="font-size:18px">Kolleksiyamdan</div><div class="grid" id="mColl"></div></div>
+ <div id="m-log" class="mpane"><div class="panel" id="mLog"></div></div>
+</section>
+<div id="sheet"><div class="bd" onclick="closeSheet()"></div><div class="bx" id="sheetBox"></div></div>
 <nav class="nav" id="nav"><span class="ind" id="ind"></span></nav>
 
 <script>
@@ -189,8 +215,8 @@ let ME=null;
 // intro
 setTimeout(()=>$('intro').classList.add('out'),1500);setTimeout(()=>$('intro').remove(),2200);
 // nav
-const TABS=[['p-home','🏟','Maydon'],['p-card','🃏','Karta'],['p-pack','📦','Paket'],['p-duel','⚔️','Duel'],['p-games','🎯','O‘yinlar']];
-const loaders={'p-home':()=>loadMe(false),'p-pack':loadPack,'p-duel':loadDuel,'p-games':()=>gshow(gcur)};
+const TABS=[['p-home','🏟','Maydon'],['p-card','🃏','Karta'],['p-pack','📦','Paket'],['p-duel','⚔️','Duel'],['p-market','🛒','Bozor'],['p-games','🎯','O‘yinlar']];
+const loaders={'p-home':()=>loadMe(false),'p-pack':loadPack,'p-duel':loadDuel,'p-games':()=>gshow(gcur),'p-market':()=>mshow(mcur)};
 TABS.forEach(([id,ic,t])=>{const b=document.createElement('button');b.dataset.id=id;b.innerHTML=`<b>${ic}</b>${t}`;b.onclick=()=>{tap();show(id)};$('nav').appendChild(b)});
 function show(id){document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===id));const bs=[...$('nav').querySelectorAll('button')];bs.forEach(b=>b.classList.toggle('on',b.dataset.id===id));
  const b=bs.find(x=>x.dataset.id===id);if(b){$('ind').style.left=b.offsetLeft+'px';$('ind').style.width=b.offsetWidth+'px'}window.scrollTo(0,0);if(loaders[id])loaders[id]()}
@@ -237,7 +263,7 @@ async function openPack(){$('openBtn').disabled=true;$('packBox').classList.add(
  const col={silver:'rgba(225,230,240,.8)',gold:'rgba(246,196,67,.85)',diamond:'rgba(140,236,255,.9)'}[r.rarity],lab={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'}[r.rarity];flash(col);hap('success');
  $('packZone').innerHTML=`<div class="big reveal" style="box-shadow:0 0 60px ${col}"><img src="${r.img}" alt="${esc(r.name)}"></div><div style="text-align:center;font:400 28px Anton">${lab}: ${esc(r.name)} ${r.ovr}${r.star?' ⭐':''}</div><div class="msg">Ertaga yangi paket.</div>`;if(ME)ME.pack_today=true;loadColl()}
 async function loadColl(){const r=await api('coll');if(r.error){$('coll').innerHTML=`<div style="grid-column:1/-1;color:var(--mut);font-size:13px">${esc(r.error)}</div>`;return}$('collN').textContent=`${r.items.length} / ${r.max}`;
- $('coll').innerHTML=r.items.length?r.items.map(i=>`<div class="ci ${i.rarity}"><b>${i.ovr}</b><span>${esc(i.name)}${i.star?' ⭐':''}</span><small>${i.pos}${i.cnt>1?' ×'+i.cnt:''}</small></div>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px Mont">Kolleksiya bo‘sh. Birinchi paketni och.</div>'}
+ $('coll').innerHTML=r.items.length?r.items.map(i=>`<button class="ci ${i.rarity}" onclick="openItem('${i.key}')"><b>${i.ovr}</b><span>${esc(i.name)}${i.star?' ⭐':''}</span><small>${i.pos}${i.cnt>1?' ×'+i.cnt:''}</small></button>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px Mont">Kolleksiya bo‘sh. Birinchi paketni och.</div>'}
 // ---------- duel
 async function loadDuel(){const me=ME||await loadMe(true);$('dleft').textContent=me.duels_left}
 async function duel(extra){$('dMsg').className='msg';$('dMsg').textContent='Bellashuv ketmoqda…';const r=await api('duel',extra);
@@ -262,6 +288,38 @@ async function loadTop(){const r=await api('top');const m=['🥇','🥈','🥉']
  const me=ME||await loadMe(true);if(me.champion&&me.champion.name){$('champBox').style.display='block';$('champBox').innerHTML=`<div style="font:700 13px Mont;color:var(--mut)">Haftaning chempioni</div><div style="font:400 36px Anton;color:#ffb3a8">👑 ${esc(me.champion.name)}</div><div style="font:600 12px Mont;color:var(--mut)">Har dushanba yangi chempion aniqlanadi</div>`}}
 async function loadEps(){const r=await api('eps');$('eps').innerHTML=(r.eps||[]).map(e=>`<div class="item"><div>${e.n}-qism: ${esc(e.title)}<small>${esc(e.text)}</small></div><button class="btn" style="width:auto;padding:10px 14px" onclick="ep(${e.n})">Ko‘rish</button></div>`).join('')||'<div style="color:var(--mut)">Qismlar tez orada.</div>'}
 async function ep(n){await api('ep_send',{n});say('eMsg',1,'Video chatga yuborilmoqda');hap('success')}
+
+// ---------- market
+const RZ={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'};let MK=null,mcur='m-buy',mfilt='all';
+const MS=[['m-buy','Sotuvda'],['m-sell','Sotish'],['m-log','So‘nggi savdolar']];
+MS.forEach(([id,t])=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=()=>{tap();mshow(id)};$('mseg').appendChild(b)});
+[['all','Hammasi'],['diamond','Brilliant'],['gold','Oltin'],['silver','Oddiy']].forEach(([k,t])=>{const b=document.createElement('button');b.className='chip'+(k==='all'?' on':'');b.dataset.k=k;b.textContent=t;b.onclick=()=>{mfilt=k;[...$('mFilt').children].forEach(x=>x.classList.toggle('on',x.dataset.k===k));drawMk()};$('mFilt').appendChild(b)});
+async function mshow(id){mcur=id;document.querySelectorAll('.mpane').forEach(p=>p.style.display=p.id===id?'block':'none');[...$('mseg').children].forEach((b,i)=>b.classList.toggle('on',MS[i][0]===id));await loadMk();if(id==='m-sell')loadMColl()}
+async function loadMk(){const r=await api('mkt');if(r.error){$('mList').innerHTML=`<div style="grid-column:1/-1;color:var(--mut)">${esc(r.error)}</div>`;return}MK=r;$('mBal').textContent=r.balance;$('ptsChip').textContent=r.balance+' ball';drawMk()}
+function tile(i,extra){return `<button class="mi ${i.rarity}" ${extra}><b>${i.ovr}</b><span class="nm">${esc(i.name)}${i.star?' ⭐':''}</span><small>${i.pos} · ${RZ[i.rarity]}</small>`}
+function drawMk(){if(!MK)return;const L=MK.listings.filter(l=>!l.mine&&(mfilt==='all'||l.rarity===mfilt));
+ $('mList').innerHTML=L.length?L.map(l=>tile(l,`onclick="openBuy('${l.id}')"`)+`<div class="pr">${l.price} ball<i>${esc(l.seller)}</i></div></button>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px/1.5 Mont">Hozircha sotuvda karta yo‘q. Birinchi bo‘lib o‘z kartangni qo‘y — «Sotish» bo‘limida.</div>';
+ const M=MK.listings.filter(l=>l.mine);$('mMine').innerHTML=M.map(l=>tile(l,`onclick="openMine('${l.id}')"`)+`<span class="tag">Sotuvda</span><div class="pr">${l.price} ball<i>qaytarish</i></div></button>`).join('');
+ $('mLog').innerHTML=MK.trades.length?MK.trades.map(t=>`<div class="tick">🤝 <span><b>${esc(t.to)}</b> ${esc(t.from)}dan ${esc(t.name)} (${RZ[t.rarity]}) kartasini <b>${t.price}</b> ballga oldi</span></div>`).join(''):'<div style="color:var(--mut);font:600 13px Mont">Hali savdo bo‘lmagan.</div>'}
+async function loadMColl(){const r=await api('coll');$('mColl').innerHTML=(r.items||[]).length?r.items.map(i=>`<button class="ci ${i.rarity}" onclick="openItem('${i.key}')"><b>${i.ovr}</b><span>${esc(i.name)}${i.star?' ⭐':''}</span><small>${i.pos}${i.cnt>1?' ×'+i.cnt:''}</small></button>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px Mont">Kolleksiya bo‘sh. Avval paket och.</div>'}
+function sheet(h){$('sheetBox').innerHTML='<div class="grab"></div>'+h;$('sheet').classList.add('on')}
+function closeSheet(){$('sheet').classList.remove('on')}
+async function cardImg(key){const r=await api('item_img',{key});return r}
+async function openItem(key){sheet('<div style="text-align:center;padding:40px"><div class="dot" style="margin:auto"></div></div>');const r=await cardImg(key);if(r.error){sheet(`<div class="msg err">${esc(r.error)}</div>`);return}
+ sheet(`<div class="cimg"><img src="${r.img}" alt=""></div>
+ <button class="btn ghostb" id="qs">Darhol sotish: +${r.quick} ball</button>
+ <div class="row" style="margin-top:12px"><input id="lp" type="number" inputmode="numeric" value="${r.quick*2}" min="${r.quick}" aria-label="Narx"><button class="btn" style="width:auto;padding:13px 18px" id="lb">Bozorga qo‘yish</button></div>
+ <div class="msg" id="shMsg">Eng kam narx ${r.quick} ball. Sotilganda ${MK?MK.fee:10}% komissiya ushlanadi.</div>`);
+ $('qs').onclick=async()=>{const x=await api('quick_sell',{key});if(x.error){say('shMsg',0,x.error);return}hap('success');flash('rgba(200,255,26,.5)');say('shMsg',1,`+${x.got} ball! Balans: ${x.balance}`);$('ptsChip').textContent=x.balance+' ball';$('qs').disabled=true;refreshAfter()};
+ $('lb').onclick=async()=>{const x=await api('list',{key,price:+$('lp').value});if(x.error){say('shMsg',0,x.error);return}hap('success');say('shMsg',1,'Karta bozorga qo‘yildi');$('lb').disabled=true;refreshAfter()}}
+function refreshAfter(){ME=null;if($('p-market').classList.contains('on')){loadMk();loadMColl()}else loadColl()}
+async function openBuy(id){const l=MK.listings.find(x=>x.id===id);if(!l)return;sheet('<div style="text-align:center;padding:40px"><div class="dot" style="margin:auto"></div></div>');const r=await cardImg(l.key);
+ sheet(`<div class="cimg"><img src="${r.img}" alt=""></div><div style="text-align:center;font:600 13px Mont;color:var(--mut);margin-bottom:10px">Sotuvchi: ${esc(l.seller)} · <span class="bal">Balansing <b>${MK.balance}</b></span></div>
+ <button class="btn" id="bb">${l.price} ballga sotib olish</button><div class="msg" id="shMsg"></div>`);
+ $('bb').onclick=async()=>{$('bb').disabled=true;const x=await api('buy',{id});if(x.error){say('shMsg',0,x.error);$('bb').disabled=false;return}
+  hap('success');flash({silver:'rgba(225,230,240,.8)',gold:'rgba(246,196,67,.85)',diamond:'rgba(140,236,255,.9)'}[x.rarity]);say('shMsg',1,`${x.name} endi sening kolleksiyangda!`);$('bb').textContent='Sotib olindi';loadMk()}}
+function openMine(id){const l=MK.listings.find(x=>x.id===id);if(!l)return;sheet(`<div style="text-align:center;font:400 30px Anton;margin:6px 0">${esc(l.name)} · ${l.price} ball</div><button class="btn ghostb" id="ub">Bozordan qaytarib olish</button><div class="msg" id="shMsg"></div>`);
+ $('ub').onclick=async()=>{const x=await api('unlist',{id});if(x.error){say('shMsg',0,x.error);return}say('shMsg',1,'Karta kolleksiyaga qaytdi');$('ub').disabled=true;loadMk();loadMColl()}}
 // ---------- me / home
 async function loadMe(silent){if(!ID){ME={pack_today:false,duels_left:5,card:null};if(!silent)hero();return ME}
  const r=await api('me');if(r.error){ME={pack_today:false,duels_left:5};return ME}ME=r;
