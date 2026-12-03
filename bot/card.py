@@ -101,7 +101,27 @@ TIERS = {
     'gold': dict(acc=(246, 196, 67), frame=(231, 185, 70), ray=(255, 210, 120), inner=((40, 52, 104), (12, 16, 38)), bg=((16, 32, 78), (4, 6, 18)), label='OLTIN', logo='logo_neon.png'),
     'champion': dict(acc=(255, 214, 70), frame=(255, 90, 60), ray=(255, 140, 60), inner=((70, 20, 20), (20, 6, 6)), bg=((60, 10, 10), (8, 2, 2)), label='CHEMPION', logo='logo_neon.png'),
     'diamond': dict(acc=(140, 236, 255), frame=(196, 244, 255), ray=(150, 230, 255), inner=((30, 62, 110), (8, 18, 40)), bg=((10, 40, 80), (2, 6, 18)), label='BRILLIANT', logo='logo_neon.png'),
+    'snow': dict(acc=(255, 255, 255), frame=(214, 40, 56), ray=(200, 235, 255), inner=((22, 70, 64), (6, 24, 26)), bg=((120, 14, 28), (18, 2, 6)), label='YANGI YIL', logo='logo_neon.png', snow=True),
 }
+
+
+def snowflakes(im, seed, n=46):
+    """White six-armed flakes scattered over the image (New Year cards)."""
+    import math
+    import random as _r
+    rnd = _r.Random(seed)
+    lay = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lay)
+    for _ in range(n):
+        x, y = rnd.randint(0, im.width), rnd.randint(0, im.height)
+        r = rnd.choice([6, 8, 10, 14, 18])
+        a = rnd.randint(110, 230)
+        for k in range(3):
+            t = math.pi / 3 * k + rnd.random() * 0.3
+            dx, dy = math.cos(t) * r, math.sin(t) * r
+            ld.line((x - dx, y - dy, x + dx, y + dy), fill=(255, 255, 255, a), width=max(2, r // 5))
+        ld.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(255, 255, 255, a))
+    im.alpha_composite(lay)
 
 
 def render(name, pos, num=None, photo=None, stats=None, tier='neon'):
@@ -132,7 +152,15 @@ def render(name, pos, num=None, photo=None, stats=None, tier='neon'):
     card.paste(inner, (134, 94), mask)
     glow = card.filter(ImageFilter.GaussianBlur(30))
     im.alpha_composite(glow)
+    if P.get('snow'):
+        snowflakes(im, name + pos)
     im.alpha_composite(card)
+    if P.get('snow'):
+        snowflakes(im, pos + name, 18)
+        d = ImageDraw.Draw(im)
+        # snow cap along the top edge of the frame
+        for i in range(0, 860, 34):
+            d.ellipse((110 + i - 6, 52, 110 + i + 46, 98), fill=(250, 252, 255))
     d = ImageDraw.Draw(im)
     # rating + position
     d.text((200, 140), str(ovr), font=font(200, anton=True), fill=GOLD)

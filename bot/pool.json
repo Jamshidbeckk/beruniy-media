@@ -1,233 +1,377 @@
 [
-{
-"id": "asror",
-"name": "Asror",
-"pos": "LW",
-"num": 7,
-"star": true
-},
-{
-"id": "rahimbobo",
-"name": "Rahim bobo",
-"pos": "GK",
-"num": 1,
-"star": true
-},
-{
-"id": "murabbiy",
-"name": "Murabbiy",
-"pos": "CM",
-"num": 8,
-"star": true
-},
-{
-"id": "p1",
-"name": "Jasur",
-"pos": "CM",
-"num": 20
-},
-{
-"id": "p2",
-"name": "Sardor",
-"pos": "CAM",
-"num": 84
-},
-{
-"id": "p3",
-"name": "Diyor",
-"pos": "GK",
-"num": 10
-},
-{
-"id": "p4",
-"name": "Bekzod",
-"pos": "RW",
-"num": 13
-},
-{
-"id": "p5",
-"name": "Otabek",
-"pos": "CM",
-"num": 75
-},
-{
-"id": "p6",
-"name": "Sherzod",
-"pos": "GK",
-"num": 65
-},
-{
-"id": "p7",
-"name": "Doston",
-"pos": "RB",
-"num": 5
-},
-{
-"id": "p8",
-"name": "Javohir",
-"pos": "CB",
-"num": 56
-},
-{
-"id": "p9",
-"name": "Sanjar",
-"pos": "CAM",
-"num": 9
-},
-{
-"id": "p10",
-"name": "Ulug‘bek",
-"pos": "RB",
-"num": 12
-},
-{
-"id": "p11",
-"name": "Eldor",
-"pos": "RW",
-"num": 55
-},
-{
-"id": "p12",
-"name": "Abbos",
-"pos": "GK",
-"num": 73
-},
-{
-"id": "p13",
-"name": "Shoxrux",
-"pos": "CB",
-"num": 29
-},
-{
-"id": "p14",
-"name": "Islom",
-"pos": "CF",
-"num": 81
-},
-{
-"id": "p15",
-"name": "Azizbek",
-"pos": "ST",
-"num": 8
-},
-{
-"id": "p16",
-"name": "Murod",
-"pos": "ST",
-"num": 75
-},
-{
-"id": "p17",
-"name": "Farrux",
-"pos": "CAM",
-"num": 7
-},
-{
-"id": "p18",
-"name": "Nodir",
-"pos": "RB",
-"num": 6
-},
-{
-"id": "p19",
-"name": "Bobur",
-"pos": "RW",
-"num": 18
-},
-{
-"id": "p20",
-"name": "Temur",
-"pos": "CDM",
-"num": 54
-},
-{
-"id": "p21",
-"name": "Akmal",
-"pos": "LB",
-"num": 70
-},
-{
-"id": "p22",
-"name": "Rustam",
-"pos": "CB",
-"num": 74
-},
-{
-"id": "p23",
-"name": "Jamshid",
-"pos": "CDM",
-"num": 72
-},
-{
-"id": "p24",
-"name": "Ilhom",
-"pos": "CF",
-"num": 24
-},
-{
-"id": "p25",
-"name": "Xurshid",
-"pos": "CB",
-"num": 75
-},
-{
-"id": "p26",
-"name": "Odil",
-"pos": "ST",
-"num": 82
-},
-{
-"id": "p27",
-"name": "Zafar",
-"pos": "RB",
-"num": 48
-},
-{
-"id": "p28",
-"name": "Ravshan",
-"pos": "CB",
-"num": 71
-},
-{
-"id": "p29",
-"name": "Kamron",
-"pos": "CB",
-"num": 73
-},
-{
-"id": "p30",
-"name": "Muhammad",
-"pos": "GK",
-"num": 80
-},
-{
-"id": "p31",
-"name": "Alisher",
-"pos": "RB",
-"num": 64
-},
-{
-"id": "p32",
-"name": "Sarvar",
-"pos": "CF",
-"num": 69
-},
-{
-"id": "p33",
-"name": "Behruz",
-"pos": "CAM",
-"num": 41
-},
-{
-"id": "p34",
-"name": "Firdavs",
-"pos": "LW",
-"num": 75
-},
-{
-"id": "p35",
-"name": "Shahzod",
-"pos": "LW",
-"num": 47
-}
+ {
+  "id": "asror",
+  "name": "Asror",
+  "pos": "LW",
+  "num": 7,
+  "star": true
+ },
+ {
+  "id": "rahimbobo",
+  "name": "Rahim bobo",
+  "pos": "GK",
+  "num": 1,
+  "star": true
+ },
+ {
+  "id": "murabbiy",
+  "name": "Murabbiy",
+  "pos": "CM",
+  "num": 8,
+  "star": true
+ },
+ {
+  "id": "p1",
+  "name": "Jasur",
+  "pos": "CM",
+  "num": 20
+ },
+ {
+  "id": "p2",
+  "name": "Sardor",
+  "pos": "CAM",
+  "num": 84
+ },
+ {
+  "id": "p3",
+  "name": "Diyor",
+  "pos": "GK",
+  "num": 10
+ },
+ {
+  "id": "p4",
+  "name": "Bekzod",
+  "pos": "RW",
+  "num": 13
+ },
+ {
+  "id": "p5",
+  "name": "Otabek",
+  "pos": "CM",
+  "num": 75
+ },
+ {
+  "id": "p6",
+  "name": "Sherzod",
+  "pos": "GK",
+  "num": 65
+ },
+ {
+  "id": "p7",
+  "name": "Doston",
+  "pos": "RB",
+  "num": 5
+ },
+ {
+  "id": "p8",
+  "name": "Javohir",
+  "pos": "CB",
+  "num": 56
+ },
+ {
+  "id": "p9",
+  "name": "Sanjar",
+  "pos": "CAM",
+  "num": 9
+ },
+ {
+  "id": "p10",
+  "name": "Ulug‘bek",
+  "pos": "RB",
+  "num": 12
+ },
+ {
+  "id": "p11",
+  "name": "Eldor",
+  "pos": "RW",
+  "num": 55
+ },
+ {
+  "id": "p12",
+  "name": "Abbos",
+  "pos": "GK",
+  "num": 73
+ },
+ {
+  "id": "p13",
+  "name": "Shoxrux",
+  "pos": "CB",
+  "num": 29
+ },
+ {
+  "id": "p14",
+  "name": "Islom",
+  "pos": "CF",
+  "num": 81
+ },
+ {
+  "id": "p15",
+  "name": "Azizbek",
+  "pos": "ST",
+  "num": 8
+ },
+ {
+  "id": "p16",
+  "name": "Murod",
+  "pos": "ST",
+  "num": 75
+ },
+ {
+  "id": "p17",
+  "name": "Farrux",
+  "pos": "CAM",
+  "num": 7
+ },
+ {
+  "id": "p18",
+  "name": "Nodir",
+  "pos": "RB",
+  "num": 6
+ },
+ {
+  "id": "p19",
+  "name": "Bobur",
+  "pos": "RW",
+  "num": 18
+ },
+ {
+  "id": "p20",
+  "name": "Temur",
+  "pos": "CDM",
+  "num": 54
+ },
+ {
+  "id": "p21",
+  "name": "Akmal",
+  "pos": "LB",
+  "num": 70
+ },
+ {
+  "id": "p22",
+  "name": "Rustam",
+  "pos": "CB",
+  "num": 74
+ },
+ {
+  "id": "p23",
+  "name": "Jamshid",
+  "pos": "CDM",
+  "num": 72
+ },
+ {
+  "id": "p24",
+  "name": "Ilhom",
+  "pos": "CF",
+  "num": 24
+ },
+ {
+  "id": "p25",
+  "name": "Xurshid",
+  "pos": "CB",
+  "num": 75
+ },
+ {
+  "id": "p26",
+  "name": "Odil",
+  "pos": "ST",
+  "num": 82
+ },
+ {
+  "id": "p27",
+  "name": "Zafar",
+  "pos": "RB",
+  "num": 48
+ },
+ {
+  "id": "p28",
+  "name": "Ravshan",
+  "pos": "CB",
+  "num": 71
+ },
+ {
+  "id": "p29",
+  "name": "Kamron",
+  "pos": "CB",
+  "num": 73
+ },
+ {
+  "id": "p30",
+  "name": "Muhammad",
+  "pos": "GK",
+  "num": 80
+ },
+ {
+  "id": "p31",
+  "name": "Alisher",
+  "pos": "RB",
+  "num": 64
+ },
+ {
+  "id": "p32",
+  "name": "Sarvar",
+  "pos": "CF",
+  "num": 69
+ },
+ {
+  "id": "p33",
+  "name": "Behruz",
+  "pos": "CAM",
+  "num": 41
+ },
+ {
+  "id": "p34",
+  "name": "Firdavs",
+  "pos": "LW",
+  "num": 75
+ },
+ {
+  "id": "p35",
+  "name": "Shahzod",
+  "pos": "LW",
+  "num": 47
+ },
+ {
+  "id": "p36",
+  "name": "Mirjalol",
+  "pos": "ST",
+  "num": 11
+ },
+ {
+  "id": "p37",
+  "name": "Oybek",
+  "pos": "GK",
+  "num": 12
+ },
+ {
+  "id": "p38",
+  "name": "Asilbek",
+  "pos": "CB",
+  "num": 4
+ },
+ {
+  "id": "p39",
+  "name": "Husan",
+  "pos": "CM",
+  "num": 16
+ },
+ {
+  "id": "p40",
+  "name": "Shohjahon",
+  "pos": "RW",
+  "num": 17
+ },
+ {
+  "id": "p41",
+  "name": "Sanjarbek",
+  "pos": "LB",
+  "num": 3
+ },
+ {
+  "id": "p42",
+  "name": "Ozodbek",
+  "pos": "CDM",
+  "num": 6
+ },
+ {
+  "id": "p43",
+  "name": "Muhriddin",
+  "pos": "CAM",
+  "num": 10
+ },
+ {
+  "id": "p44",
+  "name": "Jahongir",
+  "pos": "ST",
+  "num": 19
+ },
+ {
+  "id": "p45",
+  "name": "Lazizbek",
+  "pos": "LW",
+  "num": 77
+ },
+ {
+  "id": "p46",
+  "name": "Nurbek",
+  "pos": "CB",
+  "num": 15
+ },
+ {
+  "id": "p47",
+  "name": "Abdulaziz",
+  "pos": "RB",
+  "num": 2
+ },
+ {
+  "id": "p48",
+  "name": "Sirojiddin",
+  "pos": "CM",
+  "num": 14
+ },
+ {
+  "id": "p49",
+  "name": "Umidjon",
+  "pos": "GK",
+  "num": 30
+ },
+ {
+  "id": "p50",
+  "name": "Diyorbek",
+  "pos": "CF",
+  "num": 99
+ },
+ {
+  "id": "p51",
+  "name": "Hojiakbar",
+  "pos": "CB",
+  "num": 23
+ },
+ {
+  "id": "p52",
+  "name": "Rasul",
+  "pos": "LB",
+  "num": 21
+ },
+ {
+  "id": "p53",
+  "name": "Elyor",
+  "pos": "CAM",
+  "num": 22
+ },
+ {
+  "id": "p54",
+  "name": "Bahodir",
+  "pos": "CDM",
+  "num": 25
+ },
+ {
+  "id": "p55",
+  "name": "Ibrohim",
+  "pos": "RW",
+  "num": 27
+ },
+ {
+  "id": "p56",
+  "name": "Komil",
+  "pos": "ST",
+  "num": 29
+ },
+ {
+  "id": "p57",
+  "name": "Saidakbar",
+  "pos": "LW",
+  "num": 31
+ },
+ {
+  "id": "p58",
+  "name": "Anvar",
+  "pos": "CM",
+  "num": 33
+ },
+ {
+  "id": "p59",
+  "name": "Qudrat",
+  "pos": "CB",
+  "num": 44
+ }
 ]

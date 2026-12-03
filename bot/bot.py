@@ -3,6 +3,8 @@
 Features: player cards (Web App + chat), referral tiers (gold -> diamond), channel-subscription gate,
 votes, daily quiz + leaderboard, match predictions, 5-a-side team image, series episodes + new-episode
 broadcast, casting sign-up, weekly card pick, admin Web App panel.
+Also: card prices, point shop with unlimited packs, card gifts, levels + achievements, New Year event
+(1 Dec - 7 Jan: daily gift box, snow cards, event pack).
 
 Env:
   BOT_TOKEN      token from @BotFather (set in host dashboard; never commit)
@@ -511,9 +513,10 @@ def notify_episode(n):
 
 # ---------------------------------------------------------------- daily pack + collection
 POOL = json.load(open(os.path.join(HERE, 'pool.json'), encoding='utf-8'))
-RAR = [('silver', 65, (60, 78)), ('gold', 28, (74, 88)), ('diamond', 7, (85, 97))]
+RAR = [('silver', 65, (60, 78)), ('gold', 28, (74, 88)), ('diamond', 7, (85, 97)), ('snow', 0, (88, 99))]
 POOL_BY = {it['id']: it for it in POOL}
-RAR_UZ = {'silver': '⚪ ODDIY', 'gold': '🟡 OLTIN', 'diamond': '💎 BRILLIANT'}
+RAR_UZ = {'silver': '⚪ ODDIY', 'gold': '🟡 OLTIN', 'diamond': '💎 BRILLIANT', 'snow': '❄️ YANGI YIL'}
+RORDER = {'snow': 0, 'diamond': 1, 'gold': 2, 'silver': 3}
 
 
 def get_item(iid):
@@ -555,15 +558,15 @@ def show_coll(chat, uid):
     if not rows:
         return send(chat, '📚 Kolleksiyangiz bo‘sh. 📦 Paket ochib boshlang!')
     by = {it['id']: it for it in POOL}
-    order = {'diamond': 0, 'gold': 1, 'silver': 2}
-    rows = sorted(rows, key=lambda r: (order[r[1]], r[0]))
+    order = RORDER
+    rows = sorted(rows, key=lambda r: (order.get(r[1], 9), r[0]))
     lines = []
     for key, rar, cnt in rows[:40]:
         it = by.get(key.split(':')[0])
         if it:
             lines.append(f'{RAR_UZ[rar].split()[0]} {esc(it["name"])} · {it["pos"]} · {round(sum(item_stats(it, rar)) / 6)}{f"  ×{cnt}" if cnt > 1 else ""}')
     cnt = {r: sum(1 for x in rows if x[1] == r) for r in order}
-    send(chat, f'📚 <b>Kolleksiyangiz</b> — {len(rows)}/{len(POOL) * 3}\n💎 {cnt["diamond"]} · 🟡 {cnt["gold"]} · ⚪ {cnt["silver"]}\n\n' + '\n'.join(lines))
+    send(chat, f'📚 <b>Kolleksiyangiz</b> — {len(rows)}/{len(POOL) * 3}\n❄️ {cnt["snow"]} · 💎 {cnt["diamond"]} · 🟡 {cnt["gold"]} · ⚪ {cnt["silver"]}\n\n' + '\n'.join(lines))
 
 
 # ---------------------------------------------------------------- duels
@@ -720,7 +723,7 @@ def admin_action(uid, a, b):
     if a == 'auc_new':
         it = get_item(b.get('id', ''))
         rar = b.get('rarity')
-        if not it or rar not in ('silver', 'gold', 'diamond'):
+        if not it or rar not in RORDER:
             return {'error': 'Karta va noyoblikni tanlang'}
         try:
             start, step, hours = int(b.get('start')), int(b.get('step') or 5), float(b.get('hours'))
@@ -1109,7 +1112,7 @@ def b64img(jpeg):
 
 
 # ---------------------------------------------------------------- transfer market
-QUICK = {'silver': 5, 'gold': 15, 'diamond': 40}
+QUICK = {'silver': 5, 'gold': 15, 'diamond': 40, 'snow': 60}
 MAX_LISTINGS, FEE = 5, 0.10
 MKT_LOCK = threading.Lock()
 
@@ -1638,8 +1641,269 @@ def guess_action(uid, a, b):
     return dict(g_view(s), balance=balance(uid))
 
 
+# ---------------------------------------------------------------- card value (price tag on every card)
+VAL = {'silver': 10, 'gold': 30, 'diamond': 80, 'snow': 160}
+
+
+def recent_sales():
+    out = {}
+    for key, p in store.q('SELECT item, price FROM trades ORDER BY at DESC LIMIT 600', (), True):
+        if len(out.setdefault(key, [])) < 5:
+            out[key].append(p)
+    return out
+
+
+def card_value(key, sales=None):
+    """Estimated price: rarity base x rating curve x star bonus, blended with recent market sales."""
+    i = item_info(key)
+    if not i:
+        return 0
+    v = VAL.get(i['rarity'], 10) * (i['ovr'] / 80) ** 2 * (1.5 if i['star'] else 1)
+    sold = sales.get(key, []) if sales is not None else \
+        [p for (p,) in store.q('SELECT price FROM trades WHERE item=? ORDER BY at DESC LIMIT 5', (key,), True)]
+    if sold:
+        v = 0.5 * v + 0.5 * sum(sold) / len(sold)
+    return max(quick_price(key) + 1, int(round(v)))
+
+
+# ---------------------------------------------------------------- shop: unlimited packs for points
+SHOP = [
+    # id, title, price, odds, event_only
+    ('std', 'Oddiy paket', 25, [('silver', 65), ('gold', 28), ('diamond', 7)], False),
+    ('gold', 'Oltin paket', 70, [('gold', 80), ('diamond', 20)], False),
+    ('diamond', 'Brilliant paket', 180, [('diamond', 100)], False),
+    ('snow', 'Yangi yil paketi', 140, [('snow', 30), ('diamond', 30), ('gold', 40)], True),
+]
+
+
+def shop_view(uid):
+    ev = event_on()
+    return {'packs': [{'id': i, 'title': t, 'price': p, 'odds': [[r, w] for r, w in o], 'event': e}
+                      for i, t, p, o, e in SHOP if ev or not e], 'balance': balance(uid)}
+
+
+def give_random(uid, rarity, rnd=None):
+    rnd = rnd or random.SystemRandom()
+    key = f'{rnd.choice(POOL)["id"]}:{rarity}'
+    coll_give(uid, key)
+    return key
+
+
+def card_out(key):
+    i = item_info(key)
+    rarity = i['rarity']
+    return {'key': key, 'rarity': rarity, 'name': i['name'], 'pos': i['pos'], 'ovr': i['ovr'], 'star': i['star'],
+            'value': card_value(key), 'img': b64img(card.render(i['name'], i['pos'], i['num'], stats=i['stats'], tier=rarity))}
+
+
+def shop_buy(uid, pid):
+    p = next((x for x in SHOP if x[0] == pid), None)
+    if not p or (p[4] and not event_on()):
+        return {'error': 'Bu paket hozir sotuvda yo‘q'}
+    _, title, price, odds, _ = p
+    with MKT_LOCK:
+        if balance(uid) < price:
+            return {'error': f'Ball yetmaydi: {price} kerak, sizda {balance(uid)}'}
+        store.add_points(uid, pred=-price)
+        rnd = random.SystemRandom()
+        rarity = rnd.choices([r for r, _ in odds], [w for _, w in odds])[0]
+        key = give_random(uid, rarity, rnd)
+        store.q('INSERT INTO buys (id, uid, kind, item, price, day, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+                (os.urandom(6).hex(), uid, pid, key, price, today().isoformat(), iso()))
+    return dict(card_out(key), ok=True, title=title, balance=balance(uid))
+
+
+# ---------------------------------------------------------------- gifts: send a card from your collection to a friend
+GIFT_DAY = 3
+
+
+def gifts_left(uid):
+    n = store.q('SELECT COUNT(*) FROM gifts WHERE src=? AND day=?', (uid, today().isoformat()), True)[0][0]
+    return max(0, GIFT_DAY - n)
+
+
+def gift(uid, key, code, sender_name):
+    m = re.search(r'\d{5,15}', str(code or ''))
+    if not m:
+        return {'error': 'Do‘stingizning kodini yozing (u «Maydon» bo‘limida ko‘rinadi)'}
+    to = int(m[0])
+    if to == uid:
+        return {'error': 'O‘zingizga sovg‘a qilib bo‘lmaydi'}
+    if not store.q('SELECT 1 FROM users WHERE id=?', (to,), True):
+        return {'error': 'Bu kod bo‘yicha foydalanuvchi topilmadi'}
+    i = item_info(key)
+    if not i:
+        return {'error': 'Karta topilmadi'}
+    with MKT_LOCK:
+        if gifts_left(uid) <= 0:
+            return {'error': f'Bugun {GIFT_DAY} ta sovg‘a yuborildi. Ertaga yana!'}
+        if not coll_take(uid, key):
+            return {'error': 'Bu karta kolleksiyangizda yo‘q'}
+        coll_give(to, key)
+        store.q('INSERT INTO gifts (id, src, dst, item, day, at) VALUES (?, ?, ?, ?, ?, ?)',
+                (os.urandom(6).hex(), uid, to, key, today().isoformat(), iso()))
+    img = card.render(i['name'], i['pos'], i['num'], stats=i['stats'], tier=i['rarity'])
+    threading.Thread(target=tg, args=('sendPhoto',), kwargs={
+        'files': {'photo': ('sovga.jpg', img, 'image/jpeg')}, 'chat_id': to, 'parse_mode': 'HTML',
+        'caption': f'🎁 <b>{esc(sender_name)}</b> sizga karta sovg‘a qildi: {RAR_UZ[i["rarity"]]} <b>{esc(i["name"])}</b> · {i["ovr"]}\nKarta kolleksiyangizda!',
+        'reply_markup': app_btn('📚 Kolleksiyani ochish', 'pack')}, daemon=True).start()
+    return {'ok': True, 'to': uname(to), 'left': gifts_left(uid)}
+
+
+# ---------------------------------------------------------------- levels + achievements
+LEVELS = [(0, 'Havaskor'), (100, 'Akademiya'), (300, 'Dubl'), (700, 'Asosiy tarkib'), (1500, 'Kapitan'), (3000, 'Yulduz'), (6000, 'Afsona')]
+LVL_REWARD = 25  # x level number, paid once when the level is reached
+ACH = [
+    # id, emoji, title, description, stat, target, reward
+    ('card', '🃏', 'Birinchi qadam', 'O‘z kartangni yarat', 'card', 1, 10),
+    ('coll25', '📚', 'Kolleksioner', '25 xil karta yig‘', 'kinds', 25, 30),
+    ('coll60', '🗂', 'Ensiklopediya', '60 xil karta yig‘', 'kinds', 60, 100),
+    ('dia5', '💎', 'Brilliant ovchi', '5 xil brilliant karta', 'dia', 5, 50),
+    ('snow1', '❄️', 'Qor bobo', 'Yangi yil kartasini ol', 'snow', 1, 30),
+    ('duel25', '⚔️', 'Gladiator', '25 ta duelda yut', 'duels', 25, 40),
+    ('duel100', '🗡', 'Afsonaviy jangchi', '100 ta duelda yut', 'duels', 100, 120),
+    ('quiz15', '🧠', 'Bilimdon', 'Kunning savoliga 15 marta to‘g‘ri javob ber', 'quiz', 15, 40),
+    ('streak14', '🔥', 'Temir iroda', '14 kun ketma-ket kir', 'streak', 14, 50),
+    ('trade10', '🤝', 'Savdogar', 'Bozorda 10 ta savdo qil', 'trades', 10, 40),
+    ('gift5', '🎁', 'Saxiy', 'Do‘stlarga 5 ta karta sovg‘a qil', 'gifts', 5, 30),
+    ('ref3', '👥', 'Lider', '3 ta do‘st taklif qil', 'refs', 3, 50),
+    ('pred1', '🔮', 'Bashoratchi', 'O‘yin hisobini aniq top', 'exact', 1, 25),
+    ('shop10', '🛍', 'Paket ishqibozi', 'Do‘kondan 10 ta paket och', 'buys', 10, 30),
+]
+
+
+def prog_stats(uid):
+    one = lambda sql, args=(uid,): store.q(sql, args, True)[0][0] or 0
+    rar = {r: n for r, n in store.q('SELECT rarity, COUNT(*) FROM coll WHERE uid=? GROUP BY rarity', (uid,), True)}
+    return {'card': 1 if card_info(uid) else 0, 'kinds': sum(rar.values()), 'dia': rar.get('diamond', 0), 'snow': rar.get('snow', 0),
+            'duels': one('SELECT COUNT(*) FROM duels WHERE winner=?'), 'quiz': one('SELECT COUNT(*) FROM quiz WHERE uid=? AND ok=1'),
+            'streak': (store.kv_get(f'streak:{uid}') or {}).get('n', 0), 'trades': one('SELECT COUNT(*) FROM trades WHERE seller=? OR buyer=?', (uid, uid)),
+            'gifts': one('SELECT COUNT(*) FROM gifts WHERE src=?'), 'refs': ref_count(uid),
+            'exact': one('SELECT COUNT(*) FROM preds WHERE uid=? AND pts=5'), 'buys': one('SELECT COUNT(*) FROM buys WHERE uid=?'),
+            'packs': one('SELECT COUNT(*) FROM packs WHERE uid=?')}
+
+
+def xp_of(s, badges):
+    return (10 * s['quiz'] + 4 * s['duels'] + 3 * s['packs'] + 5 * s['buys'] + 25 * s['refs'] + 10 * s['gifts'] +
+            8 * s['trades'] + 15 * s['exact'] + 5 * s['kinds'] + 20 * badges + 2 * min(s['streak'], 60))
+
+
+def progress(uid):
+    """Returns level + badges. Unlocks are remembered (a broken streak keeps its badge); level-ups pay out once."""
+    s = prog_stats(uid)
+    with MKT_LOCK:
+        st = store.kv_get(f'prog:{uid}') or {'u': [], 'c': [], 'lvl': 0}
+        new_u = [a[0] for a in ACH if a[0] not in st['u'] and s[a[4]] >= a[5]]
+        st['u'] += new_u
+        xp = xp_of(s, len(st['u']))
+        lvl = max(i for i, (t, _) in enumerate(LEVELS) if xp >= t)
+        paid = 0
+        if lvl > st['lvl']:
+            paid = sum(LVL_REWARD * k for k in range(st['lvl'] + 1, lvl + 1))
+            store.add_points(uid, quiz=paid)
+            st['lvl'] = lvl
+        if new_u or paid:
+            store.kv_set(f'prog:{uid}', st)
+    nxt = LEVELS[lvl + 1][0] if lvl + 1 < len(LEVELS) else None
+    return {'xp': xp, 'level': lvl + 1, 'title': LEVELS[lvl][1], 'from': LEVELS[lvl][0], 'to': nxt,
+            'next_title': LEVELS[lvl + 1][1] if nxt else None, 'levelup': paid, 'new': new_u,
+            'badges': [{'id': i, 'e': e, 't': t, 'd': d, 'p': min(s[k], n), 'n': n, 'r': r,
+                        'u': i in st['u'], 'c': i in st['c']} for i, e, t, d, k, n, r in ACH]}
+
+
+def claim_badge(uid, bid_):
+    a = next((x for x in ACH if x[0] == bid_), None)
+    if not a:
+        return {'error': 'Yutuq topilmadi'}
+    progress(uid)
+    with MKT_LOCK:
+        st = store.kv_get(f'prog:{uid}') or {'u': [], 'c': [], 'lvl': 0}
+        if bid_ not in st['u']:
+            return {'error': 'Bu yutuq hali ochilmagan'}
+        if bid_ in st['c']:
+            return {'error': 'Mukofot olingan'}
+        st['c'].append(bid_)
+        store.kv_set(f'prog:{uid}', st)
+        store.add_points(uid, quiz=a[6])
+    return dict(progress(uid), ok=True, reward=a[6], balance=balance(uid))
+
+
+def level_of(uid):
+    st = store.kv_get(f'prog:{uid}') or {}
+    return st.get('lvl', 0) + 1
+
+
+# ---------------------------------------------------------------- New Year event: 1 Dec – 7 Jan, daily gift box, snow cards
+def event_on(d=None):
+    d = d or today()
+    return d.month == 12 or (d.month == 1 and d.day <= 7)
+
+
+def advent_prize(day):
+    if day in (25, 31):
+        return {'kind': 'snow', 'pts': 100 if day == 31 else 30}
+    if day % 7 == 0:
+        return {'kind': 'diamond', 'pts': 0}
+    if day % 3 == 0:
+        return {'kind': 'gold', 'pts': 0}
+    return {'kind': 'pts', 'pts': 10 + day}
+
+
+def new_year_at():
+    d = today()
+    y = d.year + 1 if d.month == 12 else d.year
+    return dt.datetime(y, 1, 1, tzinfo=TZ)
+
+
+def advent_view(uid):
+    d = today()
+    got = {k.rsplit(':', 1)[1] for (k,) in store.q('SELECT k FROM kv WHERE k LIKE ?', (f'adv:{uid}:%',), True)}
+    days = []
+    if d.month == 12:
+        for n in range(1, 32):
+            iso_d = dt.date(d.year, 12, n).isoformat()
+            days.append({'n': n, 'prize': advent_prize(n), 'got': iso_d in got,
+                         'state': 'today' if n == d.day else ('past' if n < d.day else 'soon')})
+    return {'on': event_on(), 'today': d.day if d.month == 12 else None, 'days': days,
+            'left': max(0, int((new_year_at() - now()).total_seconds())), 'got_today': d.isoformat() in got}
+
+
+def advent_open(uid):
+    d = today()
+    if d.month != 12:
+        return {'error': 'Sovg‘a qutilari faqat dekabrda'}
+    k = f'adv:{uid}:{d.isoformat()}'
+    with MKT_LOCK:
+        if store.kv_get(k):
+            return {'error': 'Bugungi qutini ochib bo‘lgansiz. Ertaga yangisi!'}
+        store.kv_set(k, 1)
+        p = advent_prize(d.day)
+        out = {'ok': True, 'day': d.day, 'kind': p['kind'], 'pts': p['pts']}
+        if p['pts']:
+            store.add_points(uid, quiz=p['pts'])
+        key = give_random(uid, p['kind']) if p['kind'] != 'pts' else None
+    if key:
+        out['card'] = card_out(key)
+    out['balance'] = balance(uid)
+    return out
+
+
 def app_action(user, a, b):
     uid = int(user['id'])
+    if a == 'shop':
+        return shop_view(uid)
+    if a == 'shop_buy':
+        return shop_buy(uid, b.get('id'))
+    if a == 'gift':
+        return gift(uid, str(b.get('key') or ''), b.get('to'), user.get('first_name') or uname(uid))
+    if a == 'prog':
+        return progress(uid)
+    if a == 'badge':
+        return claim_badge(uid, b.get('id'))
+    if a == 'advent':
+        return advent_view(uid)
+    if a == 'advent_open':
+        return advent_open(uid)
     if a == 'me':
         c = card_info(uid)
         pts = store.q('SELECT quiz, pred FROM points WHERE uid=?', (uid,), True)
@@ -1653,6 +1917,7 @@ def app_action(user, a, b):
                 'pack_today': bool(store.q('SELECT 1 FROM packs WHERE uid=? AND day=?', (uid, today().isoformat()), True)),
                 'duels_left': max(0, DUEL_LIMIT - store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, today().isoformat()), True)[0][0]),
                 'muted': bool(store.kv_get(f'mute:{uid}')), 'cast': bool(store.q('SELECT 1 FROM casting WHERE uid=?', (uid,), True)),
+                'event': event_on(), 'level': level_of(uid),
                 'auction': (auctions() or [None])[0], 'reflink': ref_link(uid), 'code': uid, 'champion': {'name': (card_info(ch['uid']) or {}).get('name'), 'week': ch.get('week')} if ch.get('uid') else None}
     if a == 'card_img':
         c = my_card(uid)
@@ -1709,16 +1974,22 @@ def app_action(user, a, b):
         if not i:
             return {'error': 'Karta topilmadi'}
         cnt = store.q('SELECT cnt FROM coll WHERE uid=? AND item=?', (uid, i['key']), True)
+        last = [p for (p,) in store.q('SELECT price FROM trades WHERE item=? ORDER BY at DESC LIMIT 5', (i['key'],), True)]
         return {'img': b64img(card.render(i['name'], i['pos'], i['num'], stats=i['stats'], tier=i['rarity'])), 'quick': quick_price(i['key']),
-                'cnt': cnt[0][0] if cnt else 0, 'rarity': i['rarity'], 'up': UP.get(i['rarity'])}
+                'cnt': cnt[0][0] if cnt else 0, 'rarity': i['rarity'], 'up': UP.get(i['rarity']), 'value': card_value(i['key']),
+                'last': last, 'gifts_left': gifts_left(uid)}
     if a == 'coll':
         items = []
         for key, rar, cnt in store.q('SELECT item, rarity, cnt FROM coll WHERE uid=?', (uid,), True):
             it = get_item(key.split(':')[0])
             if it:
                 items.append({'key': key, 'name': it['name'], 'pos': it['pos'], 'rarity': rar, 'ovr': round(sum(item_stats(it, rar)) / 6), 'cnt': cnt, 'star': bool(it.get('star')), 'special': bool(it.get('special'))})
-        items.sort(key=lambda x: ({'diamond': 0, 'gold': 1, 'silver': 2}[x['rarity']], -x['ovr']))
-        return {'items': items, 'max': len(POOL) * 3}
+        items.sort(key=lambda x: (RORDER.get(x['rarity'], 9), -x['ovr']))
+        sales = recent_sales()
+        for x in items:
+            x['value'] = card_value(x['key'], sales)
+        return {'items': items, 'max': len(POOL) * 3, 'have': sum(1 for x in items if x['rarity'] != 'snow'),
+                'worth': sum(x['value'] * x['cnt'] for x in items)}
     if a == 'duel':
         if not card_info(uid):
             return {'error': 'Avval kartangizni yasang'}

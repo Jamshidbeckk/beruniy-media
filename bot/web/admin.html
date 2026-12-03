@@ -130,8 +130,8 @@ show(0);
 
 // ---------- auctions
 const ask=m=>new Promise(r=>tg&&tg.showConfirm?tg.showConfirm(m,r):r(confirm(m)));
-let POOLA=[],SEL=null,RARA='diamond';const RZA={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'};
-['silver','gold','diamond'].forEach(k=>{const b=document.createElement('button');b.className='chip'+(k===RARA?' on':'');b.dataset.k=k;b.textContent=RZA[k];b.onclick=()=>{RARA=k;[...$('arar').children].forEach(x=>x.classList.toggle('on',x.dataset.k===k));prev()};$('arar').appendChild(b)});
+let POOLA=[],SEL=null,RARA='diamond';const RZA={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant',snow:'Yangi yil'};
+['silver','gold','diamond','snow'].forEach(k=>{const b=document.createElement('button');b.className='chip'+(k===RARA?' on':'');b.dataset.k=k;b.textContent=RZA[k];b.onclick=()=>{RARA=k;[...$('arar').children].forEach(x=>x.classList.toggle('on',x.dataset.k===k));prev()};$('arar').appendChild(b)});
 ['TEZ','ZAR','PAS','DRI','HIM','KUC'].forEach((l,i)=>{const e=document.createElement('input');e.type='number';e.placeholder=l;e.id='xs'+i;e.value=85;e.className='mini';e.style.flex='1';$('xst').appendChild(e)});
 async function aucs(){const p=await act('pool');POOLA=p.pool;drawPool();const r=await act('auc_list');
  $('aopen').innerHTML=r.open.length?r.open.map(a=>`<div class="item"><div>${esc(a.name)} · ${RZA[a.rarity]}<small>${a.top?a.top+' ball · '+esc(a.top_name):'boshlang‘ich '+a.start}, ${a.bids} taklif · qoldi ${Math.round(a.left/60)} daq</small></div><div class="row" style="flex:none;gap:4px"><button class="btn sm sec" onclick="aucEnd('${a.id}')">Yakunlash</button><button class="btn sm sec" onclick="aucCancel('${a.id}')">✕</button></div></div>`).join(''):'<div class="item">Ochiq auksion yo‘q</div>';

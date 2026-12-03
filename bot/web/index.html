@@ -141,6 +141,31 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 .rnd{font:800 12px Mont;color:var(--mut);margin:12px 0 4px}.gm{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font:700 13px Mont}.gm .w{color:var(--lime)}
 .hint{padding:12px 14px;border-radius:14px;background:rgba(200,255,26,.07);border:1px solid rgba(200,255,26,.25);margin-bottom:8px;font:700 15px/1.4 Mont;animation:rv .5s ease-out}
 /* nav */
+/* new: snow rarity, shop, price, levels, badges, New Year */
+.ci.snow,.mi.snow{border-color:rgba(255,90,100,.7);background:linear-gradient(160deg,rgba(214,40,56,.22),rgba(5,6,7,.7) 60%);box-shadow:0 0 22px rgba(255,90,100,.18)}.ci.snow b,.mi.snow b{color:#fff}
+.ci em{display:block;font:800 11px Mont;color:var(--lime);font-style:normal;margin-top:3px}
+.shop{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:6px}
+.sk{position:relative;overflow:hidden;border-radius:18px;padding:14px 12px;text-align:left;color:var(--chalk);font:inherit;border:1px solid var(--line);background:rgba(5,6,7,.68)}
+.sk b{display:block;font:400 22px Anton;letter-spacing:.5px}.sk span{display:block;font:700 11px/1.4 Mont;color:var(--mut);margin-top:4px;min-height:30px}.sk i{display:inline-block;margin-top:8px;font:900 13px Mont;font-style:normal;padding:6px 10px;border-radius:99px;background:var(--lime);color:var(--ink)}
+.sk.std b{color:#e1e6f0}.sk.gold{border-color:rgba(246,196,67,.5)}.sk.gold b{color:var(--gold)}.sk.diamond{border-color:rgba(140,236,255,.6)}.sk.diamond b{color:var(--cyan)}
+.sk.snow{grid-column:1/-1;border-color:rgba(255,90,100,.7);background:linear-gradient(120deg,rgba(214,40,56,.35),rgba(22,70,64,.35))}.sk.snow b{color:#fff}
+.pack.gold{border-color:var(--gold);box-shadow:0 0 60px rgba(246,196,67,.4)}.pack.gold b{color:var(--gold)}.pack.diamond{border-color:var(--cyan);box-shadow:0 0 60px rgba(140,236,255,.45)}.pack.diamond b{color:var(--cyan)}
+.pack.snow{border-color:#ff5a64;background:linear-gradient(160deg,#7a0e1c,#0a2a26 70%);box-shadow:0 0 60px rgba(255,90,100,.45)}.pack.snow b{color:#fff}
+.val{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px;margin-bottom:10px;border-radius:14px;background:rgba(200,255,26,.07);border:1px solid rgba(200,255,26,.25);font:700 13px Mont;color:var(--mut)}.val b{font:400 30px Anton;color:var(--lime)}
+.lv{display:flex;align-items:center;gap:14px}.lv .n{width:64px;height:64px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font:400 32px Anton;color:var(--ink);background:var(--lime);box-shadow:0 0 24px rgba(200,255,26,.4)}
+.lv h3{margin:0;font:400 26px Anton}.lv small{font:700 12px Mont;color:var(--mut)}
+.bgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bdg{min-width:0;border-radius:14px;padding:10px 6px;text-align:center;border:1px solid var(--line);background:rgba(5,6,7,.6);color:var(--chalk);font:inherit;opacity:.5}
+.bdg i{display:block;font-size:26px;font-style:normal;filter:grayscale(1)}.bdg b{display:block;font:800 11px Mont;margin-top:4px}.bdg small{display:block;font:700 10px Mont;color:var(--mut);margin-top:2px}
+.bdg.u{opacity:1}.bdg.u i{filter:none}.bdg.r{border-color:var(--lime);animation:pulse 1.4s ease-in-out infinite}.bdg.r small{color:var(--lime)}
+.ev{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:14px 16px;border-radius:18px;border:1px solid rgba(255,90,100,.6);background:linear-gradient(100deg,rgba(214,40,56,.4),rgba(22,70,64,.45));color:#fff;font:700 14px Mont;text-align:left}
+.ev i{font-style:normal;font-size:30px}.ev b{font:400 22px Anton;color:#fff}.ev small{display:block;color:rgba(255,255,255,.75);font-size:12px}
+.adv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin:12px 0}
+.adv div{aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 11px Mont;background:rgba(244,247,236,.05);border:1px solid var(--line);color:var(--mut)}
+.adv div i{font-style:normal;font-size:15px}.adv .got{background:rgba(200,255,26,.14);border-color:rgba(200,255,26,.5);color:var(--lime)}.adv .today{border-color:#ff5a64;background:rgba(214,40,56,.3);color:#fff;animation:pulse 1.4s ease-in-out infinite}.adv .miss{opacity:.35}
+.snowfall{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}.snowfall i{position:absolute;top:-20px;color:#fff;font-style:normal;opacity:.7;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(110vh) translateX(30px) rotate(200deg)}}
+@media (prefers-reduced-motion:reduce){.snowfall{display:none}}
 .nav{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;border-radius:24px;padding:6px;background:rgba(10,12,10,.88);border:1px solid var(--line);backdrop-filter:blur(14px);z-index:30;box-shadow:0 12px 40px rgba(0,0,0,.6)}
 .nav .ind{position:absolute;top:6px;bottom:6px;border-radius:18px;background:var(--lime);transition:left .35s cubic-bezier(.3,1.4,.5,1),width .35s;z-index:0}
 .nav button{position:relative;z-index:1;flex:1;border:0;background:none;color:var(--mut);font:800 10px Mont;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0}
@@ -159,6 +184,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 <section class="pane" id="p-home">
  <div class="stage" id="stage"><div class="spot"></div><div id="heroSlot"></div></div>
  <div class="who"><h1 id="heroName">Maydonga chiq</h1><p id="heroSub">O‘z futbolchi kartangni yarat</p><div id="heroBadge"></div></div>
+ <div id="evBanner"></div>
  <div id="aucBanner"></div>
  <div class="today">
   <button class="tile" id="tPack" onclick="go('p-pack')"><i>📦</i><b id="tPackB">Paket</b><span id="tPackS">bugun</span></button>
@@ -166,6 +192,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
   <button class="tile" id="tDuel" onclick="go('p-duel')"><i>⚔️</i><b id="tDuelB">5</b><span>duel qoldi</span></button>
  </div>
  <div class="panel"><div class="stats3"><div><b id="kPts">0</b><span>ball</span></div><div><b id="kRank">–</b><span>reytingda</span></div><div><b id="kStreak">0</b><span>🔥 kun ketma-ket</span></div></div></div>
+ <div class="sec">Darajang</div>
+ <div class="panel" id="lvl"><div style="color:var(--mut);font:600 13px Mont">Yuklanmoqda…</div></div>
+ <div class="sec">Yutuqlar <span id="bN" style="font:700 14px Mont;color:var(--lime)"></span></div>
+ <div class="panel"><div class="bgrid" id="badges"></div></div>
  <div class="sec">Vazifalar</div>
  <div class="panel" id="missions"><div style="color:var(--mut);font:600 13px Mont">Yuklanmoqda…</div></div>
  <div class="sec">Brilliant karta</div>
@@ -195,9 +225,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 
 <!-- PACK -->
 <section class="pane" id="p-pack">
- <h1 class="page">Kunlik paket</h1><p class="lead">Har kuni bitta. Ichida oddiy, oltin yoki brilliant futbolchi.</p>
+ <h1 class="page">Kunlik paket</h1><p class="lead">Har kuni bitta bepul. Ichida oddiy, oltin yoki brilliant futbolchi.</p>
  <div id="packZone"></div>
+ <div class="sec">Do‘kon <span style="font:700 14px Mont;color:var(--mut)">· ballga, cheksiz</span></div>
+ <div class="shop" id="shop"></div><div class="msg" id="shopMsg"></div>
  <div class="sec">Kolleksiyam <span id="collN" style="font:700 14px Mont;color:var(--lime)"></span></div>
+ <div class="val" id="collW" style="display:none">Kolleksiya qiymati <b id="collWB">0</b></div>
  <div class="grid" id="coll"></div>
 </section>
 
@@ -290,15 +323,15 @@ $('go').onclick=async()=>{$('err').textContent='';if(!$('name').value.trim()){sa
   if(!r.ok)throw 0;hap('success');flash('rgba(200,255,26,.7)');ME=null;await loadMe(true);go('p-home')}
  catch(e){say('err',0,'Karta yuborilmadi. Qayta bosib ko‘r.')}finally{$('go').disabled=false;$('go').textContent='Kartani olish'}};
 // ---------- pack
-async function loadPack(){const me=ME||await loadMe(true);packZone(me.pack_today);loadColl()}
+async function loadPack(){const me=ME||await loadMe(true);packZone(me.pack_today);loadColl();loadShop()}
 function packZone(done){$('packZone').innerHTML=done?'<div class="panel" style="text-align:center;font:700 14px/1.6 Mont">Bugungi paket ochilgan.<br><span style="color:var(--mut)">Ertaga yangisi keladi.</span></div>'
  :'<div class="packwrap"><div class="pack" id="packBox"><b>BFC</b><span>KUNLIK PAKET</span></div></div><button class="btn" id="openBtn">Paketni ochish</button><div class="msg" id="pkMsg"></div>';if(!done)$('openBtn').onclick=openPack}
 async function openPack(){$('openBtn').disabled=true;$('packBox').classList.add('shake');hap('warning');const [r]=await Promise.all([api('pack_open'),new Promise(s=>setTimeout(s,1400))]);
  if(r.error){$('packBox').classList.remove('shake');say('pkMsg',0,r.error);return}
  const col={silver:'rgba(225,230,240,.8)',gold:'rgba(246,196,67,.85)',diamond:'rgba(140,236,255,.9)'}[r.rarity],lab={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'}[r.rarity];flash(col);hap('success');
  $('packZone').innerHTML=`<div class="big reveal" style="box-shadow:0 0 60px ${col}"><img src="${r.img}" alt="${esc(r.name)}"></div><div style="text-align:center;font:400 28px Anton">${lab}: ${esc(r.name)} ${r.ovr}${r.star?' ⭐':''}</div><div class="msg">Ertaga yangi paket.</div>`;if(ME)ME.pack_today=true;loadColl()}
-async function loadColl(){const r=await api('coll');if(r.error){$('coll').innerHTML=`<div style="grid-column:1/-1;color:var(--mut);font-size:13px">${esc(r.error)}</div>`;return}$('collN').textContent=`${r.items.length} / ${r.max}`;
- $('coll').innerHTML=r.items.length?r.items.map(i=>`<button class="ci ${i.rarity}" onclick="openItem('${i.key}')"><b>${i.ovr}</b><span>${esc(i.name)}${i.star?' ⭐':''}</span><small>${i.pos}${i.cnt>1?' ×'+i.cnt:''}</small></button>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px Mont">Kolleksiya bo‘sh. Birinchi paketni och.</div>'}
+async function loadColl(){const r=await api('coll');if(r.error){$('coll').innerHTML=`<div style="grid-column:1/-1;color:var(--mut);font-size:13px">${esc(r.error)}</div>`;return}$('collN').textContent=`${r.have} / ${r.max}`;$('collW').style.display=r.items.length?'flex':'none';$('collWB').textContent=r.worth+' ball';
+ $('coll').innerHTML=r.items.length?r.items.map(i=>`<button class="ci ${i.rarity}" onclick="openItem('${i.key}')"><b>${i.ovr}</b><span>${esc(i.name)}${i.star?' ⭐':''}</span><small>${i.pos}${i.cnt>1?' ×'+i.cnt:''}</small><em>${i.value} ball</em></button>`).join(''):'<div style="grid-column:1/-1;color:var(--mut);font:600 13px Mont">Kolleksiya bo‘sh. Birinchi paketni och.</div>'}
 // ---------- duel
 async function loadDuel(){const me=ME||await loadMe(true);$('dleft').textContent=me.duels_left}
 async function duel(extra){$('dMsg').className='msg';$('dMsg').textContent='Bellashuv ketmoqda…';const r=await api('duel',extra);
@@ -325,7 +358,7 @@ async function loadEps(){const r=await api('eps');$('eps').innerHTML=(r.eps||[])
 async function ep(n){await api('ep_send',{n});say('eMsg',1,'Video chatga yuborilmoqda');hap('success')}
 
 // ---------- market
-const RZ={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant'};let MK=null,mcur='m-auc',mfilt='all';
+const RZ={silver:'Oddiy',gold:'Oltin',diamond:'Brilliant',snow:'Yangi yil'};const RCOL={silver:'rgba(225,230,240,.8)',gold:'rgba(246,196,67,.85)',diamond:'rgba(140,236,255,.9)',snow:'rgba(255,90,100,.9)'};let MK=null,mcur='m-auc',mfilt='all';
 const MS=[['m-auc','🔨 Auksion'],['m-buy','Sotuvda'],['m-sell','Sotish'],['m-log','So‘nggi savdolar']];
 MS.forEach(([id,t])=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=()=>{tap();mshow(id)};$('mseg').appendChild(b)});
 [['all','Hammasi'],['diamond','Brilliant'],['gold','Oltin'],['silver','Oddiy']].forEach(([k,t])=>{const b=document.createElement('button');b.className='chip'+(k==='all'?' on':'');b.dataset.k=k;b.textContent=t;b.onclick=()=>{mfilt=k;[...$('mFilt').children].forEach(x=>x.classList.toggle('on',x.dataset.k===k));drawMk()};$('mFilt').appendChild(b)});
@@ -342,10 +375,16 @@ function closeSheet(){$('sheet').classList.remove('on')}
 async function cardImg(key){const r=await api('item_img',{key});return r}
 async function openItem(key){sheet('<div style="text-align:center;padding:40px"><div class="dot" style="margin:auto"></div></div>');const r=await cardImg(key);if(r.error){sheet(`<div class="msg err">${esc(r.error)}</div>`);return}
  sheet(`<div class="cimg"><img src="${r.img}" alt=""></div>
+ <div class="val">Narxi<span><b>${r.value}</b> ball</span></div>${r.last&&r.last.length?`<div style="font:600 12px Mont;color:var(--mut);text-align:center;margin:-4px 0 10px">Bozordagi oxirgi savdolar: ${r.last.join(', ')} ball</div>`:''}
  ${r.up?`<button class="btn" id="upb" ${r.cnt<3?'disabled':''} style="margin-bottom:10px">⬆️ Yaxshilash: 3 ta → 1 ${RZ[r.up].toLowerCase()} (${Math.min(r.cnt,3)}/3)</button>`:''}
  <button class="btn ghostb" id="qs">Darhol sotish: +${r.quick} ball</button>
- <div class="row" style="margin-top:12px"><input id="lp" type="number" inputmode="numeric" value="${r.quick*2}" min="${r.quick}" aria-label="Narx"><button class="btn" style="width:auto;padding:13px 18px" id="lb">Bozorga qo‘yish</button></div>
- <div class="msg" id="shMsg">Eng kam narx ${r.quick} ball. Sotilganda ${MK?MK.fee:10}% komissiya ushlanadi.</div>`);
+ <div class="row" style="margin-top:12px"><input id="lp" type="number" inputmode="numeric" value="${Math.min(9999,r.value)}" min="${r.quick}" aria-label="Narx"><button class="btn" style="width:auto;padding:13px 18px" id="lb">Bozorga qo‘yish</button></div>
+ <div class="msg" id="shMsg">Eng kam narx ${r.quick} ball. Sotilganda ${MK?MK.fee:10}% komissiya ushlanadi.</div>
+ <div class="sec" style="font-size:18px;margin-top:14px">🎁 Do‘stga sovg‘a qilish</div>
+ <div class="row"><input id="gto" type="text" inputmode="numeric" placeholder="Do‘st kodi"><button class="btn" style="width:auto;padding:13px 18px" id="gb" ${r.gifts_left?'':'disabled'}>Yuborish</button></div>
+ <div class="msg" id="gMsg">Bugun yana ${r.gifts_left} ta sovg‘a yuborish mumkin. Do‘stingning kodi uning «Maydon» bo‘limida.</div>`);
+ $('gb').onclick=async()=>{const to=$('gto').value.trim();if(!to){say('gMsg',0,'Do‘stingning kodini yoz');return}$('gb').disabled=true;const x=await api('gift',{key,to});
+  if(x.error){say('gMsg',0,x.error);$('gb').disabled=false;hap('error');return}hap('success');flash('rgba(200,255,26,.5)');say('gMsg',1,`Karta ${x.to}ga yuborildi! Bugun yana ${x.left} ta.`);refreshAfter()};
  $('qs').onclick=async()=>{const x=await api('quick_sell',{key});if(x.error){say('shMsg',0,x.error);return}hap('success');flash('rgba(200,255,26,.5)');say('shMsg',1,`+${x.got} ball! Balans: ${x.balance}`);$('ptsChip').textContent=x.balance+' ball';$('qs').disabled=true;refreshAfter()};
  if($('upb'))$('upb').onclick=async()=>{$('upb').disabled=true;const x=await api('upgrade',{key});if(x.error){say('shMsg',0,x.error);return}
   hap('success');flash({gold:'rgba(246,196,67,.9)',diamond:'rgba(140,236,255,.95)'}[x.rarity]);sheet(`<div class="cimg reveal"><img src="${x.img}" alt=""></div><div style="text-align:center;font:400 30px Anton">${esc(x.name)} — ${RZ[x.rarity]}!</div><div class="msg ok">Yangi karta kolleksiyangga qo‘shildi</div><button class="btn ghostb" onclick="closeSheet()">Yopish</button>`);refreshAfter()};
@@ -435,6 +474,56 @@ function openStock(id){const x=SK.stocks.find(s=>s.id===id);if(!x)return;const p
  <div class="msg" id="shMsg">Balans: ${SK.balance} ball · sotishda ${SK.fee}% komissiya</div>`);
  const go2=async side=>{const x2=await api('stock_'+side,{id,qty:+$('sq').value});if(x2.error){say('shMsg',0,x2.error);hap('error');return}hap('success');SK=x2;drawStock();openStock(id);say('shMsg',1,x2.msg)};
  $('sb').onclick=()=>go2('buy');if($('ss'))$('ss').onclick=()=>go2('sell')}
+// ---------- shop (unlimited packs for points)
+let SHOP=null;
+async function loadShop(){const r=await api('shop');if(r.error){$('shop').innerHTML='';return}SHOP=r;
+ $('shop').innerHTML=r.packs.map(p=>`<button class="sk ${p.id}" onclick="buyPack('${p.id}')"><b>${p.id==='snow'?'❄️ ':''}${esc(p.title)}</b><span>${p.odds.map(([k,w])=>`${RZ[k]} ${w}%`).join(' · ')}</span><i>${p.price} ball</i></button>`).join('')}
+async function buyPack(id,again){const p=SHOP&&SHOP.packs.find(x=>x.id===id);if(!p)return;
+ sheet(`<div class="packwrap"><div class="pack shake ${id}"><b>BFC</b><span>${esc(p.title.toUpperCase())}</span></div></div><div class="msg">Ochilmoqda…</div>`);hap('warning');
+ const [r]=await Promise.all([api('shop_buy',{id}),new Promise(s=>setTimeout(s,1300))]);
+ if(r.error){sheet(`<div class="msg err" style="font-size:15px;margin:20px 0">${esc(r.error)}</div><button class="btn ghostb" onclick="closeSheet()">Yopish</button>`);hap('error');return}
+ flash(RCOL[r.rarity]);hap('success');$('ptsChip').textContent=r.balance+' ball';
+ sheet(`<div class="cimg reveal" style="box-shadow:0 0 60px ${RCOL[r.rarity]}"><img src="${r.img}" alt="${esc(r.name)}"></div>
+  <div style="text-align:center;font:400 28px Anton">${RZ[r.rarity]}: ${esc(r.name)} ${r.ovr}${r.star?' ⭐':''}</div>
+  <div class="val" style="margin-top:10px">Narxi<span><b>${r.value}</b> ball</span></div>
+  <button class="btn" onclick="buyPack('${id}')">Yana ochish · ${p.price} ball</button><button class="btn ghostb" onclick="closeSheet()">Yopish</button>
+  <div class="msg">Balansing: ${r.balance} ball</div>`);loadColl()}
+
+// ---------- levels + badges
+async function loadProg(){const r=await api('prog');if(r.error)return;const pc=r.to?Math.min(100,(r.xp-r.from)/(r.to-r.from)*100):100;
+ $('lvl').innerHTML=`<div class="lv"><div class="n">${r.level}</div><div style="flex:1"><h3>${esc(r.title)}</h3><small>${r.xp} XP${r.to?` · «${esc(r.next_title)}»gacha ${r.to-r.xp} XP`:' · eng yuqori daraja!'}</small><div class="bar"><i style="width:${pc}%"></i></div></div></div>
+  <div style="font:600 12px/1.5 Mont;color:var(--mut);margin-top:10px">XP savol, duel, paket, savdo, sovg‘a va yutuqlardan yig‘iladi. Har yangi darajada ball sovg‘a.</div>`;
+ const u=r.badges.filter(b=>b.u).length;$('bN').textContent=`${u} / ${r.badges.length}`;
+ $('badges').innerHTML=r.badges.map(b=>`<button class="bdg${b.u?' u':''}${b.u&&!b.c?' r':''}" onclick="badge('${b.id}')"><i>${b.e}</i><b>${esc(b.t)}</b><small>${b.u?(b.c?'✓ olindi':`+${b.r} olish`):`${b.p}/${b.n}`}</small></button>`).join('');
+ if(r.levelup){hap('success');flash('rgba(200,255,26,.7)');sheet(`<div style="text-align:center;padding:10px 0"><div style="font-size:60px">🎉</div><div style="font:400 40px Anton;color:var(--lime)">${r.level}-daraja!</div><div style="font:400 24px Anton">${esc(r.title)}</div><div class="msg ok" style="font-size:15px">+${r.levelup} ball sovg‘a</div></div><button class="btn" onclick="closeSheet()">Zo‘r!</button>`);loadMe(true)}
+ PROG=r}
+let PROG=null;
+async function badge(id){const b=PROG&&PROG.badges.find(x=>x.id===id);if(!b)return;
+ if(!b.u||b.c){sheet(`<div style="text-align:center"><div style="font-size:56px">${b.e}</div><div style="font:400 30px Anton">${esc(b.t)}</div><p class="lead">${esc(b.d)}</p><div class="bar"><i style="width:${b.p/b.n*100}%"></i></div><div class="msg">${b.c?'Mukofot olingan ✓':`${b.p} / ${b.n} · mukofot +${b.r} ball`}</div></div><button class="btn ghostb" onclick="closeSheet()">Yopish</button>`);return}
+ const x=await api('badge',{id});if(x.error){hap('error');return}hap('success');flash('rgba(200,255,26,.6)');$('ptsChip').textContent=x.balance+' ball';$('kPts').textContent=x.balance;
+ sheet(`<div style="text-align:center"><div style="font-size:64px" class="reveal">${b.e}</div><div style="font:400 32px Anton">${esc(b.t)}</div><div class="msg ok" style="font-size:16px">+${x.reward} ball!</div></div><button class="btn" onclick="closeSheet()">Zo‘r!</button>`);loadProg()}
+
+// ---------- New Year event
+const PRI={pts:'🎁',gold:'🟡',diamond:'💎',snow:'❄️'};let ADV=null,ADVT0=Date.now();
+function snowfall(){if($('snowfall'))return;const s=document.createElement('div');s.className='snowfall';s.id='snowfall';
+ s.innerHTML=Array.from({length:22},()=>`<i style="left:${Math.random()*100}%;font-size:${8+Math.random()*12}px;animation-duration:${7+Math.random()*9}s;animation-delay:-${Math.random()*14}s">❄</i>`).join('');document.body.appendChild(s)}
+function evBanner(){if(!ME||!ME.event){$('evBanner').innerHTML='';return}snowfall();
+ api('advent').then(r=>{if(r.error||!r.on)return;ADV=r;ADVT0=Date.now();
+  $('evBanner').innerHTML=`<button class="ev" onclick="openAdvent()"><i>🎄</i><div style="flex:1"><b>Yangi yil eventi</b><small>${r.today?(r.got_today?'Bugungi quti ochilgan · ertaga yangisi':'🎁 Bugungi sovg‘a qutisi seni kutyapti!'):'Yangi yil paketlari do‘konda'}</small></div><b id="nyCd" data-left="${r.left}" style="font-size:18px">${fmtD(r.left)}</b></button>`})}
+const fmtD=s=>{s=Math.max(0,s|0);const d=s/86400|0;return d?`${d} kun ${String((s%86400)/3600|0).padStart(2,'0')}:${String((s%3600)/60|0).padStart(2,'0')}`:fmtT(s)};
+setInterval(()=>{['nyCd','nyCd2'].forEach(i=>{const c=$(i);if(c){const l=+c.dataset.left-(Date.now()-ADVT0)/1000;c.textContent=l>0?fmtD(l):'🎆 Yangi yil!'}})},1000);
+async function openAdvent(){const r=ADV||await api('advent');ADV=r;
+ const pre=[...Array(7)].map(()=>'<div style="visibility:hidden"></div>').slice(0,(new Date(new Date().getFullYear(),11,1).getDay()+6)%7).join('');
+ sheet(`<div style="text-align:center"><div style="font:400 34px Anton">🎄 Yangi yil eventi</div><div style="font:700 13px Mont;color:var(--mut)">Yangi yilgacha <b id="nyCd2" data-left="${r.left}" style="color:#ff8a92">${fmtD(r.left)}</b></div></div>
+  ${r.days.length?`<div class="adv">${pre}${r.days.map(d=>`<div class="${d.got?'got':d.state==='today'?'today':d.state==='past'?'miss':''}"><i>${d.got?'✓':PRI[d.prize.kind]}</i>${d.n}</div>`).join('')}</div>
+  <div style="font:600 12px/1.5 Mont;color:var(--mut);margin-bottom:12px">Har kuni bitta sovg‘a qutisi: ball, oltin yoki brilliant karta. 25 va 31-dekabrda ❄️ Yangi yil kartasi! O‘tkazib yuborilgan kun qaytmaydi.</div>
+  ${r.got_today?'<button class="btn ghostb" disabled>Bugungi quti ochilgan ✓</button>':'<button class="btn red" id="advB">🎁 Bugungi qutini ochish</button>'}`:'<p class="lead" style="text-align:center">Sovg‘a qutilari tugadi. Yangi yil paketlari 7-yanvargacha do‘konda!</p>'}
+  <button class="btn ghostb" onclick="closeSheet();go('p-pack')">❄️ Yangi yil paketlari</button><div class="msg" id="advM"></div>`);
+ if($('advB'))$('advB').onclick=async()=>{$('advB').disabled=true;hap('warning');const x=await api('advent_open');if(x.error){say('advM',0,x.error);return}
+  ADV=null;hap('success');$('ptsChip').textContent=x.balance+' ball';const c=x.card;flash(c?RCOL[c.rarity]:'rgba(255,90,100,.7)');
+  sheet(`<div style="text-align:center;font:400 30px Anton;margin-bottom:8px">🎁 ${x.day}-dekabr sovg‘asi</div>${c?`<div class="cimg reveal"><img src="${c.img}" alt=""></div><div style="text-align:center;font:400 26px Anton">${RZ[c.rarity]}: ${esc(c.name)} ${c.ovr}</div>`:''}
+   ${x.pts?`<div style="text-align:center;font:400 44px Anton;color:var(--lime)" class="reveal">+${x.pts} ball</div>`:''}<div class="msg ok">Ertaga yangi quti!</div><button class="btn" onclick="closeSheet()">Zo‘r!</button>`);evBanner()}}
+
 // ---------- me / home
 async function loadMe(silent){if(!ID){ME={pack_today:false,duels_left:5,card:null};if(!silent)hero();return ME}
  const r=await api('me');if(r.error){ME={pack_today:false,duels_left:5};return ME}ME=r;
@@ -445,7 +534,7 @@ async function loadMe(silent){if(!ID){ME={pack_today:false,duels_left:5,card:nul
  const n=Math.min(r.refs,r.need);$('boots').innerHTML=Array.from({length:r.need},(_,i)=>`<div class="boot${i<n?' on':''}">${i<n?'💎':'👤'}</div>`).join('');
  $('refInfo').textContent=r.refs>=r.need?'Kartang brilliant. Do‘stlaring havolang orqali kelsa, jamoangga qo‘shiladi.':`Yana ${r.need-r.refs} ta do‘st kelsa, kartang brilliant bo‘ladi. Ular avtomatik jamoangga ham qo‘shiladi.`;
  const A=r.auction;$('aucBanner').innerHTML=A?`<button class="banner" onclick="go('p-market')"><i>🔨</i><div style="flex:1">Auksion: ${esc(A.name)} · ${RZ[A.rarity]}<br><span style="color:var(--mut);font-size:12px">${A.top?'taklif '+A.top+' ball':'boshlang‘ich '+A.start+' ball'}</span></div><b id="aucBn" data-left="${A.left}">${fmtT(A.left)}</b></button>`:'';AUCT0=Date.now();
- loadMissions();
+ loadMissions();evBanner();loadProg();
  $('myCode').textContent=r.code;$('tCast').classList.toggle('on',r.cast);$('tRemind').classList.toggle('on',!r.muted);
  $('shareBtn').onclick=()=>tg.openTelegramLink('https://t.me/share/url?'+new URLSearchParams({url:r.reflink,text:'⚽ O‘z futbolchi kartangni yasa — BFC'}));
  if(!silent||$('p-home').classList.contains('on')){hero();if(r.card){const ti=await api('team_img');if(ti.img)$('teamImg').innerHTML=`<img src="${ti.img}" style="width:100%;border-radius:14px;display:block" alt="Jamoa">`}else $('teamImg').innerHTML='<div style="color:var(--mut);font:600 13px Mont">Jamoa tuzish uchun avval kartangni yarat.</div>'}
