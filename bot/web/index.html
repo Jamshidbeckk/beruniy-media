@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>BFC</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js" async></script>
 <style>
 @font-face{font-family:Anton;src:url('/assets/Anton.ttf')}
 @font-face{font-family:Mont;src:url('/assets/Montserrat.ttf');font-weight:100 900}
@@ -248,6 +249,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .sitem button{border:0;border-radius:10px;background:linear-gradient(#ffcf4a,#f0a500);color:#2a1a00;font:900 13px Mont;padding:9px 12px;white-space:nowrap}
 .rt{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #26262c;font:700 13px Mont}.rt b{width:26px;font:italic 400 20px Anton;color:var(--mut)}.rt.me{color:#ff6b7d}.rt span{flex:1}
 .war{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:8px}.war b{display:block;font:italic 400 40px Anton}.war .vs{font:italic 400 28px Anton;color:var(--red)}
+.adb{display:flex;justify-content:space-between;align-items:center;font:800 14px Mont;border:1px solid rgba(255,45,70,.35)}.adb:disabled{opacity:.5}
 </style></head>
 <body>
 <div class="pitch"></div>
@@ -276,6 +278,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  </div>
  <div class="who"><h1 id="heroName">Maydonga chiq</h1><p id="heroSub">O‘z futbolchi kartangni yarat</p><div id="heroBadge"></div></div>
  <button class="lgo" id="tDuel" onclick="go('p-duel')"><b>O‘YNASH</b><small><span id="tDuelB">–</span> duel qoldi · g‘alaba uchun ball</small></button>
+ <button class="lquest adb" id="adBtn" onclick="watchAd()"><span>📺 Reklama ko‘r — <b style="color:var(--lime)">+10 ball</b></span><span id="adN" class="bal"></span></button>
  <button class="lquest" id="lQuest" onclick="document.getElementById('missions').scrollIntoView({behavior:'smooth',block:'center'})" style="display:none"></button>
  <div id="evBanner"></div>
  <div id="aucBanner"></div>
@@ -772,13 +775,22 @@ async function swAct(a,id){const r=await api(a,{id});if(r.error){alertMsg(r.erro
 // ---------- club war
 async function cwDraw(){const r=await api('cw');const w=r.war;if(!w||!w.opp){$('cwar').innerHTML=w?'<div class="panel bal">Bu hafta klubingizga raqib topilmadi.</div>':'';return}
  $('cwar').innerHTML=`<div class="panel"><div style="font:italic 400 24px Anton;margin-bottom:8px">⚔️ KLUBLAR URUSHI</div><div class="war"><div>${esc(w.me.emoji)}<b style="color:${w.me.score>=w.opp.score?'var(--lime)':'#fff'}">${w.me.score}</b><small class="bal">${esc(w.me.name)}</small></div><span class="vs">VS</span><div>${esc(w.opp.emoji)}<b>${w.opp.score}</b><small class="bal">${esc(w.opp.name)}</small></div></div><div class="bal" style="text-align:center;margin-top:8px">Hafta oxirida g‘olib klubning faol a’zolari +${w.prize} ball oladi</div></div>`}
+
+// ---------- rewarded ads
+let ADC=null;
+async function adDraw(){const r=await api('ad');if(r.error)return;$('adN').textContent=`${r.n}/${r.limit}`;$('adBtn').disabled=r.left<=0;if(r.left<=0)$('adN').textContent='ertaga yana'}
+async function watchAd(){const s=await api('ad_start');if(s.error){alertMsg(s.error);return}
+ try{if(!ADC){if(!window.Adsgram){alertMsg('Reklama yuklanmadi, birozdan keyin urinib ko‘ring');return}ADC=window.Adsgram.init({blockId:s.block})}
+  const res=await ADC.show();if(res&&res.done===false)return;
+  const x=await api('ad_reward',{tok:s.tok});if(x.error){alertMsg(x.error);return}hap('success');flash('rgba(255,45,70,.5)');$('ptsChip').textContent=x.balance+' ball';adDraw()}
+ catch(e){alertMsg(e&&e.description?'Hozir reklama yo‘q, keyinroq urinib ko‘ring':'Reklama ko‘rsatilmadi');adDraw()}}
 // ---------- lobby
 let LB0=Date.now();
 async function lobbyFill(r){const nm=(r.card&&r.card.name)||r.name||'Futbolchi';$('lAv').textContent=(nm[0]||'?').toUpperCase();$('lName').textContent=nm;
  $('lSub').textContent=(r.rank?r.rank+'-o‘rin · ':'')+(r.card?(r.card.pos||'')+(r.card.num?' · '+r.card.num+'-raqam':''):'karta yo‘q');
  $('rDuel').textContent=r.duels_left;$('rStreak').textContent=r.streak+' kun';$('bPack').style.display=r.pack_today?'none':'block';
  const A=r.auction;if(A){$('bAuc').style.display='block';$('bAuc').dataset.left=A.left;$('sAuc').textContent=RZ[A.rarity]}else{$('bAuc').style.display='none';$('sAuc').textContent='bozor'}LB0=Date.now();
- $('bCal').style.display=r.cal?'block':'none';evoDraw(r.evo);
+ $('bCal').style.display=r.cal?'block':'none';evoDraw(r.evo);adDraw();
  api('wheel').then(w=>{if(w.error)return;$('bWheel').style.display=w.free?'block':'none';$('sWheel').textContent=w.free?'bepul':w.left+' marta'});
  api('tour').then(t=>{if(t.error)return;$('bTour').dataset.left=t.left;$('sTour').textContent=t.joined?'ro‘yxatdasiz':t.pot+' ball'});
  api('missions').then(m=>{const q=(m.missions||[]).find(x=>!x.claimed);const e=$('lQuest');if(!q){e.style.display='none';return}e.style.display='block';

@@ -2832,9 +2832,45 @@ def admin_stats():
             'dau': one("SELECT COUNT(*) FROM kv WHERE k LIKE 'streak:%' AND v LIKE ?", (f'%{td}%',)), 'wau': len(sc),
             'points': one('SELECT SUM(quiz + pred) FROM points'), 'duels_today': one('SELECT COUNT(*) FROM duels WHERE day=?', (td,)),
             'packs_today': one('SELECT COUNT(*) FROM packs WHERE day=?', (td,)), 'trades_week': one('SELECT COUNT(*) FROM trades WHERE at >= ?', (wk,)),
-            'stars_total': sum(p['stars'] for p in pays), 'pay_n': len(pays),
+            'stars_total': sum(p['stars'] for p in pays), 'ads_today': store.kv_get(f'ads:{td}') or 0, 'pay_n': len(pays),
             'payments': pays[:15], 'suspicious': sus[:20],
             'rich': [{'name': n or '—', 'score': s} for _, n, s in leaderboard(5)]}
+
+
+# ================================================================ rewarded ads (AdsGram)
+AD_BLOCK, AD_LIMIT, AD_REWARD, AD_MIN_SEC = '63285', 10, 10, 8
+
+
+def ad_state(uid):
+    n = store.kv_get(f'ad:{uid}:{today().isoformat()}') or 0
+    return {'n': n, 'limit': AD_LIMIT, 'left': max(0, AD_LIMIT - n), 'reward': AD_REWARD, 'block': AD_BLOCK}
+
+
+def ad_start(uid):
+    if ad_state(uid)['left'] <= 0:
+        return {'error': 'Bugungi reklamalar tugadi. Ertaga yana!'}
+    tok = os.urandom(6).hex()
+    store.kv_set(f'adtok:{uid}', {'tok': tok, 'at': iso()})
+    return {'tok': tok, 'block': AD_BLOCK}
+
+
+def ad_reward(uid, tok):
+    with MKT_LOCK:
+        t = store.kv_get(f'adtok:{uid}')
+        if not t or t.get('tok') != tok:
+            return {'error': 'Reklama topilmadi'}
+        if (now() - ptime(t['at'])).total_seconds() < AD_MIN_SEC:
+            return {'error': 'Reklamani oxirigacha ko‘ring'}
+        store.kv_set(f'adtok:{uid}', None)
+        k = f'ad:{uid}:{today().isoformat()}'
+        n = store.kv_get(k) or 0
+        if n >= AD_LIMIT:
+            return {'error': 'Bugungi reklamalar tugadi'}
+        store.kv_set(k, n + 1)
+        g = f'ads:{today().isoformat()}'
+        store.kv_set(g, (store.kv_get(g) or 0) + 1)
+        store.add_points(uid, quiz=AD_REWARD)
+    return dict(ad_state(uid), ok=True, balance=balance(uid))
 
 
 def app_action(user, a, b):
@@ -2904,6 +2940,12 @@ def app_action(user, a, b):
         return bid(uid, b.get('id'), b.get('amount'))
     if a == 'auc_done':
         return {'auctions': auctions('done', 10)}
+    if a == 'ad':
+        return ad_state(uid)
+    if a == 'ad_start':
+        return ad_start(uid)
+    if a == 'ad_reward':
+        return ad_reward(uid, b.get('tok'))
     if a == 'stars':
         return stars_view(uid)
     if a == 'stars_link':

@@ -172,7 +172,7 @@ async function give(){if(!GU)return;const amt=+v('ga');if(!amt){say('gmsg',{erro
 
 // ---------- analytics
 const SKU={pts300:'300 ball',pts1500:'1500 ball',pk_gold:'Oltin paket',pk_dia:'Brilliant paket',spin10:'10 aylantirish',pass:'Premium yo‘l'};
-async function an2(){const s=await act('stats2');const K=[['users','Jami foydalanuvchi'],['new_today','Bugun yangi'],['new_week','7 kunda yangi'],['dau','Bugun faol'],['wau','7 kunda faol'],['duels_today','Bugungi duellar'],['packs_today','Bugungi paketlar'],['trades_week','Haftalik savdolar'],['points','Muomaladagi ball'],['stars_total','⭐ Jami Stars']];
+async function an2(){const s=await act('stats2');const K=[['users','Jami foydalanuvchi'],['new_today','Bugun yangi'],['new_week','7 kunda yangi'],['dau','Bugun faol'],['wau','7 kunda faol'],['duels_today','Bugungi duellar'],['packs_today','Bugungi paketlar'],['trades_week','Haftalik savdolar'],['points','Muomaladagi ball'],['stars_total','⭐ Jami Stars'],['ads_today','📺 Bugun reklama']];
  $('anK').innerHTML=K.map(([k,t])=>`<div class="kpi"><b>${s[k]??0}</b><span>${t}</span></div>`).join('');
  $('pays').innerHTML=s.payments.length?s.payments.map(p=>`<div class="item"><div>${esc(p.name)} · ${SKU[p.sku]||p.sku}<small>${p.at} · ID ${p.uid}</small></div><div class="row" style="flex:none;gap:6px"><b style="color:var(--gold)">⭐ ${p.stars}</b><button class="btn sm sec" onclick="refund('${p.cid}')">Qaytarish</button></div></div>`).join(''):'<div class="item">Hali to‘lov yo‘q</div>';
  $('rich').innerHTML=s.rich.map((r,i)=>`<div class="item"><span>${i+1}. ${esc(r.name)}</span><b style="color:var(--gold)">${r.score}</b></div>`).join('');
