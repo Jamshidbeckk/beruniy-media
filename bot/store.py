@@ -54,6 +54,8 @@ import re as _re
 
 def q(sql, args=(), fetch=False):
     sql = _re.sub(r'\b(INTO|FROM|UPDATE)\s+(users|cards|kv|votes|refs|points|quiz|matches|preds|casting|team|coll|packs|duels|market|trades|auctions|stocks|tourn|buys|gifts|pens|clubs|clubm|lotto)\b', r'\1 bfc_\2', sql)
+    if PH == '%s':
+        sql = sql.replace('%', '%%')  # literal % (e.g. LIKE 'card:%') must be escaped for psycopg2
     sql = sql.replace('?', PH)
     with _lock:
         c = _conn()
