@@ -600,16 +600,16 @@ def duel_image(a, b, res, win):
         fM.set_variation_by_axes([800])
     except Exception:
         pass
-    d.text((540 - d.textlength('VS', font=fA) / 2, 380), 'VS', font=fA, fill=(200, 255, 26))
+    d.text((540 - d.textlength('VS', font=fA) / 2, 380), 'VS', font=fA, fill=(255, 45, 70))
     t = 'G‘ALABA!' if win else 'MAG‘LUBIYAT'
-    d.text((540 - d.textlength(t, font=fA) / 2, 20), t, font=fA, fill=(200, 255, 26) if win else (255, 80, 80))
+    d.text((540 - d.textlength(t, font=fA) / 2, 20), t, font=fA, fill=(255, 45, 70) if win else (255, 80, 80))
     y = 880
     for lab, va, vb in res:
         s = f'{lab}:  {va}  —  {vb}'
-        d.text((540 - d.textlength(s, font=fM) / 2, y), s, font=fM, fill=(200, 255, 26) if va > vb else (230, 230, 235))
+        d.text((540 - d.textlength(s, font=fM) / 2, y), s, font=fM, fill=(255, 45, 70) if va > vb else (230, 230, 235))
         y += 80
     s = '@BERUNIYFCC'
-    d.text((540 - d.textlength(s, font=fM) / 2, H_ - 90), s, font=fM, fill=(200, 255, 26))
+    d.text((540 - d.textlength(s, font=fM) / 2, H_ - 90), s, font=fM, fill=(255, 45, 70))
     out = io.BytesIO()
     im.save(out, 'JPEG', quality=90)
     return out.getvalue()
