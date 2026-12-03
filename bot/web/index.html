@@ -249,7 +249,11 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .sitem button{border:0;border-radius:10px;background:linear-gradient(#ffcf4a,#f0a500);color:#2a1a00;font:900 13px Mont;padding:9px 12px;white-space:nowrap}
 .rt{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #26262c;font:700 13px Mont}.rt b{width:26px;font:italic 400 20px Anton;color:var(--mut)}.rt.me{color:#ff6b7d}.rt span{flex:1}
 .war{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;text-align:center;gap:8px}.war b{display:block;font:italic 400 40px Anton}.war .vs{font:italic 400 28px Anton;color:var(--red)}
-.adb{display:flex;justify-content:space-between;align-items:center;font:800 14px Mont;border:1px solid rgba(255,45,70,.35)}.adb:disabled{opacity:.5}
+.adbig{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 14px;padding:14px 16px;border:0;border-radius:14px;color:#2a1a00;text-align:left;background:linear-gradient(100deg,#ffd75e,#f0a500);box-shadow:0 6px 0 #9a6a00,0 0 30px rgba(255,200,60,.35)}
+.adbig:active{transform:translateY(4px);box-shadow:0 2px 0 #9a6a00}.adbig:disabled{filter:grayscale(.7);opacity:.6}
+.adbig i{font-style:normal;font-size:34px}.adbig span{flex:1}.adbig b{display:block;font:italic 400 26px Anton;letter-spacing:.5px;line-height:1}.adbig small{font:800 12px Mont;opacity:.8}
+.adbig em{font:italic 400 30px Anton;background:#2a1a00;color:#ffd75e;border-radius:10px;padding:4px 10px}
+.adpop{text-align:center}.adpop .ic{font-size:70px;line-height:1;margin:6px 0}.adpop h2{font:italic 400 38px Anton;margin:4px 0}.adpop p{color:var(--mut);font:600 14px/1.5 Mont;margin:0 0 16px}
 </style></head>
 <body>
 <div class="pitch"></div>
@@ -278,7 +282,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  </div>
  <div class="who"><h1 id="heroName">Maydonga chiq</h1><p id="heroSub">O‘z futbolchi kartangni yarat</p><div id="heroBadge"></div></div>
  <button class="lgo" id="tDuel" onclick="go('p-duel')"><b>O‘YNASH</b><small><span id="tDuelB">–</span> duel qoldi · g‘alaba uchun ball</small></button>
- <button class="lquest adb" id="adBtn" onclick="watchAd()"><span>📺 Reklama ko‘r — <b style="color:var(--lime)">+10 ball</b></span><span id="adN" class="bal"></span></button>
+ <button class="adbig" id="adBtn" onclick="watchAd()"><i>📺</i><span><b>Reklama ko‘r</b><small>har biri uchun +<span class="adR">500</span> ball · <span id="adN"></span></small></span><em>+<span class="adR">500</span></em></button>
  <button class="lquest" id="lQuest" onclick="document.getElementById('missions').scrollIntoView({behavior:'smooth',block:'center'})" style="display:none"></button>
  <div id="evBanner"></div>
  <div id="aucBanner"></div>
@@ -778,12 +782,22 @@ async function cwDraw(){const r=await api('cw');const w=r.war;if(!w||!w.opp){$('
 
 // ---------- rewarded ads
 let ADC=null;
-async function adDraw(){const r=await api('ad');if(r.error)return;$('adN').textContent=`${r.n}/${r.limit}`;$('adBtn').disabled=r.left<=0;if(r.left<=0)$('adN').textContent='ertaga yana'}
+async function adDraw(){const r=await api('ad');if(r.error)return;document.querySelectorAll('.adR').forEach(e=>e.textContent=r.reward);$('adN').textContent=`${r.n}/${r.limit}`;$('adBtn').disabled=r.left<=0;if(r.left<=0)$('adN').textContent='ertaga yana'}
 async function watchAd(){const s=await api('ad_start');if(s.error){alertMsg(s.error);return}
  try{if(!ADC){if(!window.Adsgram){alertMsg('Reklama yuklanmadi, birozdan keyin urinib ko‘ring');return}ADC=window.Adsgram.init({blockId:s.block})}
   const res=await ADC.show();if(res&&res.done===false)return;
   const x=await api('ad_reward',{tok:s.tok});if(x.error){alertMsg(x.error);return}hap('success');flash('rgba(255,45,70,.5)');$('ptsChip').textContent=x.balance+' ball';adDraw()}
  catch(e){alertMsg(e&&e.description?'Hozir reklama yo‘q, keyinroq urinib ko‘ring':'Reklama ko‘rsatilmadi');adDraw()}}
+
+// ---------- ad on app entry
+function lsGet(k){try{return +localStorage.getItem(k)||0}catch(e){return 0}}function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+async function adEntry(){if(!ID)return;const r=await api('ad');if(r.error)return;const gap=(r.gap||30)*60000,now=Date.now();
+ if(r.int&&now-lsGet('adInt')>gap&&window.Adsgram){lsSet('adInt',now);try{await window.Adsgram.init({blockId:r.int}).show()}catch(e){}return}
+ if(r.left>0&&now-lsGet('adPop')>gap){lsSet('adPop',now);
+  sheet(`<div class="adpop"><div class="ic">🎁</div><h2>BONUS BALL!</h2><p>Qisqa reklamani oxirigacha ko‘r va darhol <b style="color:#ffd75e">+${r.reward} ball</b> ol. Bugun yana ${r.left} marta mumkin.</p>
+  <button class="adbig" onclick="closeSheet();watchAd()"><i>📺</i><span><b>Ko‘rish</b><small>15–30 soniya</small></span><em>+${r.reward}</em></button>
+  <button class="btn ghostb" onclick="closeSheet()">Keyinroq</button></div>`)}}
+setTimeout(adEntry,2600);
 // ---------- lobby
 let LB0=Date.now();
 async function lobbyFill(r){const nm=(r.card&&r.card.name)||r.name||'Futbolchi';$('lAv').textContent=(nm[0]||'?').toUpperCase();$('lName').textContent=nm;

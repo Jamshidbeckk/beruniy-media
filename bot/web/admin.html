@@ -106,6 +106,11 @@ textarea{min-height:90px;resize:vertical}
 
 <div class="pane" data-t="📈 Analitika">
   <div class="box"><h2>Bugun va hafta</h2><div class="grid" id="anK"></div></div>
+  <div class="box"><h2>📺 Reklama (AdsGram)</h2><div style="font:600 12px/1.5 Mont;color:var(--mut);margin-bottom:8px">Mukofotli blok: <b id="adRw"></b>. Ilovaga kirganda to‘liq ekran reklama chiqishi uchun AdsGram'da <b>Interstitial</b> turidagi blok yarating va ID'sini shu yerga kiriting. Bo‘sh qolsa, kirishda «+10 ball» oynasi chiqadi.</div>
+    <small class="lbl">Interstitial block ID</small><input id="adI" placeholder="masalan int-12345">
+    <small class="lbl">Bitta reklama uchun ball</small><input id="adW" type="number" value="500">
+    <small class="lbl">Kirishdagi reklama oralig‘i (daqiqa)</small><input id="adG" type="number" value="30">
+    <button class="btn" onclick="adSave()">Saqlash</button><div class="msg" id="adM"></div></div>
   <div class="box"><h2>⭐ Stars to‘lovlari</h2><div id="pays"></div><div class="msg" id="paym"></div></div>
   <div class="box"><h2>Eng boylar</h2><div id="rich"></div></div>
   <div class="box"><h2>⚠️ Shubhali taklif qiluvchilar</h2><div style="font:600 12px Mont;color:var(--mut);margin-bottom:6px">3+ do‘st chaqirgan, lekin ularning 60%+ hech narsa qilmagan (soxta akkaunt bo‘lishi mumkin)</div><div id="sus"></div></div>
@@ -172,12 +177,14 @@ async function give(){if(!GU)return;const amt=+v('ga');if(!amt){say('gmsg',{erro
 
 // ---------- analytics
 const SKU={pts300:'300 ball',pts1500:'1500 ball',pk_gold:'Oltin paket',pk_dia:'Brilliant paket',spin10:'10 aylantirish',pass:'Premium yo‘l'};
-async function an2(){const s=await act('stats2');const K=[['users','Jami foydalanuvchi'],['new_today','Bugun yangi'],['new_week','7 kunda yangi'],['dau','Bugun faol'],['wau','7 kunda faol'],['duels_today','Bugungi duellar'],['packs_today','Bugungi paketlar'],['trades_week','Haftalik savdolar'],['points','Muomaladagi ball'],['stars_total','⭐ Jami Stars'],['ads_today','📺 Bugun reklama']];
+async function an2(){adLoad();const s=await act('stats2');const K=[['users','Jami foydalanuvchi'],['new_today','Bugun yangi'],['new_week','7 kunda yangi'],['dau','Bugun faol'],['wau','7 kunda faol'],['duels_today','Bugungi duellar'],['packs_today','Bugungi paketlar'],['trades_week','Haftalik savdolar'],['points','Muomaladagi ball'],['stars_total','⭐ Jami Stars'],['ads_today','📺 Bugun reklama']];
  $('anK').innerHTML=K.map(([k,t])=>`<div class="kpi"><b>${s[k]??0}</b><span>${t}</span></div>`).join('');
  $('pays').innerHTML=s.payments.length?s.payments.map(p=>`<div class="item"><div>${esc(p.name)} · ${SKU[p.sku]||p.sku}<small>${p.at} · ID ${p.uid}</small></div><div class="row" style="flex:none;gap:6px"><b style="color:var(--gold)">⭐ ${p.stars}</b><button class="btn sm sec" onclick="refund('${p.cid}')">Qaytarish</button></div></div>`).join(''):'<div class="item">Hali to‘lov yo‘q</div>';
  $('rich').innerHTML=s.rich.map((r,i)=>`<div class="item"><span>${i+1}. ${esc(r.name)}</span><b style="color:var(--gold)">${r.score}</b></div>`).join('');
  $('sus').innerHTML=s.suspicious.length?s.suspicious.map(u=>`<div class="item"><div>${esc(u.name)}<small>ID ${u.uid}</small></div><span>${u.dead}/${u.refs} nofaol</span></div>`).join(''):'<div class="item">Shubhali holat yo‘q ✅</div>'}
 async function refund(cid){if(!await ask('Stars foydalanuvchiga qaytarilsinmi? Berilgan narsa qaytib olinmaydi.'))return;const r=await act('refund',{cid});say('paym',r,'Qaytarildi ✅')}
+async function adLoad(){const r=await act('ad_cfg');$('adRw').textContent=r.reward_block;$('adI').value=r.int;$('adG').value=r.gap;$('adW').value=r.rw}
+async function adSave(){const r=await act('ad_cfg',{int:v('adI'),gap:+v('adG'),rw:+v('adW')});say('adM',r,'Saqlandi ✅')}
 // ---------- fixtures
 async function fx(){const r=await act('fx');$('fxl').value=r.src.leagues.join(', ');$('fxt').value=r.src.teams.join(', ');$('fxm').className='msg';$('fxm').textContent=r.last?`Oxirgi yangilash: ${r.last.at} · qo‘shildi ${r.last.added}, hisoblandi ${r.last.settled}`:'Hali yangilanmagan'}
 async function fxSave(){const r=await act('fx_set',{leagues:v('fxl'),teams:v('fxt')});say('fxm',r,'Saqlandi ✅')}

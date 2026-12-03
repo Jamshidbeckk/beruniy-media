@@ -680,6 +680,13 @@ def redeem_code(chat, uid, code):
 def admin_action(uid, a, b):
     if a == 'stats2':
         return admin_stats()
+    if a == 'ad_cfg':
+        if 'int' in b:
+            v = re.sub(r'[^A-Za-z0-9_-]', '', str(b.get('int') or ''))[:30]
+            store.kv_set('ad_int', v)
+            store.kv_set('ad_gap', max(5, min(720, int(b.get('gap') or 30))))
+            store.kv_set('ad_rw', max(1, min(100000, int(b.get('rw') or AD_REWARD))))
+        return {'int': store.kv_get('ad_int') or '', 'gap': store.kv_get('ad_gap') or 30, 'reward_block': AD_BLOCK, 'rw': ad_reward_amt()}
     if a == 'fx':
         return {'src': fx_sources(), 'last': store.kv_get('fx_last')}
     if a == 'fx_set':
@@ -2838,12 +2845,17 @@ def admin_stats():
 
 
 # ================================================================ rewarded ads (AdsGram)
-AD_BLOCK, AD_LIMIT, AD_REWARD, AD_MIN_SEC = '63285', 10, 10, 8
+AD_BLOCK, AD_LIMIT, AD_REWARD, AD_MIN_SEC = '63285', 10, 500, 8
+
+
+def ad_reward_amt():
+    return int(store.kv_get('ad_rw') or AD_REWARD)
 
 
 def ad_state(uid):
     n = store.kv_get(f'ad:{uid}:{today().isoformat()}') or 0
-    return {'n': n, 'limit': AD_LIMIT, 'left': max(0, AD_LIMIT - n), 'reward': AD_REWARD, 'block': AD_BLOCK}
+    return {'n': n, 'limit': AD_LIMIT, 'left': max(0, AD_LIMIT - n), 'reward': ad_reward_amt(), 'block': AD_BLOCK,
+            'int': store.kv_get('ad_int') or '', 'gap': store.kv_get('ad_gap') or 30}
 
 
 def ad_start(uid):
@@ -2869,8 +2881,9 @@ def ad_reward(uid, tok):
         store.kv_set(k, n + 1)
         g = f'ads:{today().isoformat()}'
         store.kv_set(g, (store.kv_get(g) or 0) + 1)
-        store.add_points(uid, quiz=AD_REWARD)
-    return dict(ad_state(uid), ok=True, balance=balance(uid))
+        amt = ad_reward_amt()
+        store.add_points(uid, quiz=amt)
+    return dict(ad_state(uid), ok=True, got=amt, balance=balance(uid))
 
 
 def app_action(user, a, b):
