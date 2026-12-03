@@ -570,7 +570,7 @@ def show_coll(chat, uid):
 
 
 # ---------------------------------------------------------------- duels
-DUEL_LIMIT = 5
+DUEL_LIMIT = 15
 
 
 def duel_menu(chat, uid):
@@ -1101,6 +1101,9 @@ def scheduler():
                 weekly_tournament()
             if n.hour >= T_HOUR:
                 run_tournament(n.date().isoformat())
+            if n.weekday() == 0 and n.hour >= 10:
+                club_weekly()
+            lotto_tick()
         except Exception:
             traceback.print_exc()
         time.sleep(300)
@@ -1888,8 +1891,454 @@ def advent_open(uid):
     return out
 
 
+# ---------------------------------------------------------------- duel 2.0: 3 collection cards, ELO rating, leagues
+LEAGUES = [(0, 'Bronza', '🥉'), (1100, 'Kumush', '🥈'), (1250, 'Oltin', '🥇'), (1400, 'Platina', '💠'), (1600, 'Olmos', '💎')]
+ELO0, ELO_K = 1000, 32
+
+
+def elo(uid):
+    return int(store.kv_get(f'elo:{uid}') or ELO0)
+
+
+def league(r):
+    n, e = next((n, e) for t, n, e in reversed(LEAGUES) if r >= t)
+    return {'name': n, 'e': e}
+
+
+def duels_today(uid):
+    return store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, today().isoformat()), True)[0][0]
+
+
+def coll_cards(uid):
+    out = []
+    for key, rar, cnt in store.q('SELECT item, rarity, cnt FROM coll WHERE uid=?', (uid,), True):
+        i = item_info(key)
+        if i:
+            out.append(dict(i, cnt=cnt))
+    return out
+
+
+def lineup(uid):
+    """3 cards for duels: the saved picks that are still owned, topped up with the strongest cards."""
+    cards = {c['key']: c for c in coll_cards(uid)}
+    keys = [k for k in (store.kv_get(f'lineup:{uid}') or []) if k in cards][:3]
+    for c in sorted(cards.values(), key=lambda c: -c['ovr']):
+        if len(keys) >= 3:
+            break
+        if c['key'] not in keys:
+            keys.append(c['key'])
+    out = [cards[k] for k in keys]
+    if len(out) < 3 and card_info(uid):
+        m = my_card(uid)
+        st = m.get('stats') or [75] * 6
+        own = {'key': 'own', 'name': m['name'], 'pos': m['pos'], 'num': m.get('num'), 'rarity': 'own',
+               'ovr': round(sum(st) / 6), 'stats': st, 'star': False}
+        out += [own] * (3 - len(out))
+    while out and len(out) < 3:
+        out.append(out[-1])
+    return out
+
+
+def pick_opponent(uid):
+    ids = {r[0] for r in store.q('SELECT DISTINCT uid FROM coll', (), True)}
+    ids |= {int(k.split(':')[1]) for (k,) in store.q("SELECT k FROM kv WHERE k LIKE 'card:%'", (), True)}
+    ids.discard(uid)
+    if not ids:
+        return None
+    ratings = {int(k.split(':')[1]): int(json.loads(v)) for k, v in store.q("SELECT k, v FROM kv WHERE k LIKE 'elo:%'", (), True)}
+    me = elo(uid)
+    near = sorted(ids, key=lambda i: abs(ratings.get(i, ELO0) - me) + random.random() * 60)[:8]
+    return random.choice(near)
+
+
+def pub(c):
+    return {k: c.get(k) for k in ('key', 'name', 'pos', 'rarity', 'ovr', 'star')}
+
+
+def duel2(uid, code=None):
+    if duels_today(uid) >= DUEL_LIMIT:
+        return {'error': f'Bugungi {DUEL_LIMIT} ta duel tugadi. Ertaga yana!'}
+    A = lineup(uid)
+    if not A:
+        return {'error': 'Duel uchun karta kerak: kartangni yarat yoki paket och'}
+    if code:
+        opp = int(re.sub(r'\D', '', str(code)) or 0)
+        if opp == uid or not store.q('SELECT 1 FROM users WHERE id=?', (opp,), True):
+            return {'error': 'Bu kod bo‘yicha o‘yinchi topilmadi'}
+    else:
+        opp = pick_opponent(uid)
+        if not opp:
+            return {'error': 'Hozircha raqib yo‘q — do‘stlaringni taklif qil!'}
+    B = lineup(opp)
+    if not B:
+        return {'error': 'Raqibda hali karta yo‘q'}
+    rnd = random.SystemRandom()
+    rounds, wa = [], 0
+    for a, b_ in zip(A, B):
+        i = rnd.randrange(6)
+        va, vb = a['stats'][i] + rnd.randint(-5, 5), b_['stats'][i] + rnd.randint(-5, 5)
+        if va == vb:
+            va += rnd.choice([-1, 1])
+        rounds.append({'a': pub(a), 'b': pub(b_), 'lab': card.labels_for(a['pos'])[i], 'lab_b': card.labels_for(b_['pos'])[i], 'va': va, 'vb': vb})
+        wa += va > vb
+    win = wa >= 2
+    with MKT_LOCK:
+        ra, rb = elo(uid), elo(opp)
+        ea = 1 / (1 + 10 ** ((rb - ra) / 400))
+        dlt = round(ELO_K * ((1 if win else 0) - ea))
+        if win and dlt < 1:
+            dlt = 1
+        if not win and dlt > -1:
+            dlt = -1
+        store.kv_set(f'elo:{uid}', max(100, ra + dlt))
+        store.kv_set(f'elo:{opp}', max(100, rb - dlt))
+        store.q('INSERT INTO duels (id, a, b, winner, day, at) VALUES (?, ?, ?, ?, ?, ?)',
+                (os.urandom(5).hex(), uid, opp, uid if win else opp, today().isoformat(), iso()))
+        store.add_points(uid if win else opp, quiz=5)
+    me_name, op_name = t_name(uid), t_name(opp)
+    threading.Thread(target=send, args=(opp, f'⚔️ <b>{esc(me_name)}</b> tarkibingizni duelga chaqirdi — '
+                                         f'{"u yutdi 😤 Reytingingiz " + str(-dlt) + " ga tushdi" if win else "siz yutdingiz! 🏆 +5 ball, reyting +" + str(dlt)}'),
+                     kwargs={'reply_markup': app_btn('⚔️ Qasos olish', 'duel')}, daemon=True).start()
+    r = elo(uid)
+    return {'win': win, 'opp': op_name, 'opp_elo': elo(opp), 'rounds': rounds, 'elo': r, 'delta': dlt, 'league': league(r),
+            'left': max(0, DUEL_LIMIT - duels_today(uid)), 'balance': balance(uid)}
+
+
+def duel_view(uid):
+    r = elo(uid)
+    rows = sorted(((int(k.split(':')[1]), int(json.loads(v))) for k, v in store.q("SELECT k, v FROM kv WHERE k LIKE 'elo:%'", (), True)),
+                  key=lambda x: -x[1])
+    rank = next((i + 1 for i, (u, _) in enumerate(rows) if u == uid), None)
+    nxt = next(((t, n) for t, n, _ in LEAGUES if t > r), None)
+    return {'elo': r, 'league': league(r), 'next': {'at': nxt[0], 'name': nxt[1]} if nxt else None, 'rank': rank,
+            'left': max(0, DUEL_LIMIT - duels_today(uid)), 'limit': DUEL_LIMIT,
+            'lineup': [pub(c) for c in lineup(uid)], 'saved': store.kv_get(f'lineup:{uid}') or [],
+            'top': [{'name': t_name(u), 'elo': e, 'league': league(e), 'me': u == uid} for u, e in rows[:15]]}
+
+
+def set_lineup(uid, keys):
+    have = {c['key'] for c in coll_cards(uid)}
+    keys = [k for k in (keys or []) if k in have]
+    if len(set(keys)) != len(keys):
+        return {'error': 'Bitta kartani ikki marta qo‘yib bo‘lmaydi'}
+    store.kv_set(f'lineup:{uid}', keys[:3])
+    return dict(duel_view(uid), ok=True)
+
+
+# ---------------------------------------------------------------- penalty shoot-out vs the bot
+PEN_STAKES, PEN_DAY, PEN_ROUNDS, PEN_SD = (0, 10, 25, 50), 10, 5, 3
+SAVE_P, MISS_P = 0.8, 0.07  # keeper guessed right -> saves 80%; any shot misses the frame 7%
+
+
+def pen_played(uid):
+    return store.q('SELECT COUNT(*) FROM pens WHERE uid=? AND day=?', (uid, today().isoformat()), True)[0][0]
+
+
+def pen_view(uid, s=None):
+    s = s if s is not None else store.kv_get(f'pen:{uid}')
+    return {'game': s, 'played': pen_played(uid), 'max': PEN_DAY, 'stakes': PEN_STAKES, 'balance': balance(uid)}
+
+
+def pen_decided(s):
+    me, bot_ = sum(s['me']), sum(s['bot'])
+    n_me, n_bot = len(s['me']), len(s['bot'])
+    if n_me <= PEN_ROUNDS and n_bot <= PEN_ROUNDS and max(n_me, n_bot) <= PEN_ROUNDS:
+        if me + (PEN_ROUNDS - n_me) < bot_ or bot_ + (PEN_ROUNDS - n_bot) < me:
+            return True
+        return n_me == n_bot == PEN_ROUNDS and me != bot_
+    # sudden death: decided after each full pair
+    return n_me == n_bot and me != bot_ or n_me == n_bot == PEN_ROUNDS + PEN_SD
+
+
+def pen_finish(uid, s):
+    me, bot_ = sum(s['me']), sum(s['bot'])
+    res = 'win' if me > bot_ else 'lose' if me < bot_ else 'draw'
+    pay = 2 * s['stake'] + 5 if res == 'win' else s['stake'] if res == 'draw' else 0
+    if pay:
+        store.add_points(uid, quiz=pay)
+    s.update(done=True, res=res, pay=pay)
+    store.q('INSERT INTO pens (id, uid, day, win, stake) VALUES (?, ?, ?, ?, ?)',
+            (os.urandom(5).hex(), uid, today().isoformat(), int(res == 'win'), s['stake']))
+
+
+def pen_action(uid, a, b):
+    k = f'pen:{uid}'
+    with MKT_LOCK:
+        s = store.kv_get(k)
+        if a == 'pen':
+            return pen_view(uid, s)
+        if a == 'pen_start':
+            if s and not s.get('done'):
+                return pen_view(uid, s)
+            try:
+                stake = int(b.get('stake') or 0)
+            except (TypeError, ValueError):
+                stake = -1
+            if stake not in PEN_STAKES:
+                return dict(pen_view(uid, s), error='Tikish miqdorini tanlang')
+            if pen_played(uid) >= PEN_DAY:
+                return dict(pen_view(uid, s), error=f'Bugungi {PEN_DAY} ta o‘yin tugadi. Ertaga yana!')
+            if stake and balance(uid) < stake:
+                return dict(pen_view(uid, s), error=f'Ball yetmaydi: {stake} kerak')
+            if stake:
+                store.add_points(uid, pred=-stake)
+            s = {'stake': stake, 'me': [], 'bot': [], 'turn': 'shoot', 'last': None, 'done': False}
+        elif a in ('pen_shoot', 'pen_keep') and s and not s.get('done'):
+            try:
+                d = int(b.get('dir'))
+            except (TypeError, ValueError):
+                d = -1
+            if d not in (0, 1, 2):
+                return dict(pen_view(uid, s), error='Tomonni tanlang')
+            rnd = random.SystemRandom()
+            if a == 'pen_shoot' and s['turn'] == 'shoot':
+                dive = rnd.randrange(3)
+                miss = rnd.random() < MISS_P
+                goal = not miss and (dive != d or rnd.random() > SAVE_P)
+                s['me'].append(int(goal))
+                s['last'] = {'who': 'me', 'shot': d, 'dive': dive, 'goal': goal, 'miss': miss}
+                s['turn'] = 'keep'
+            elif a == 'pen_keep' and s['turn'] == 'keep':
+                shot = rnd.choices([0, 1, 2], [40, 20, 40])[0]
+                miss = rnd.random() < MISS_P
+                goal = not miss and (shot != d or rnd.random() > SAVE_P)
+                s['bot'].append(int(goal))
+                s['last'] = {'who': 'bot', 'shot': shot, 'dive': d, 'goal': goal, 'miss': miss}
+                s['turn'] = 'shoot'
+            else:
+                return pen_view(uid, s)
+            if pen_decided(s):
+                pen_finish(uid, s)
+        else:
+            return pen_view(uid, s)
+        store.kv_set(k, s)
+    return pen_view(uid, s)
+
+
+# ---------------------------------------------------------------- clubs: weekly team competition
+CLUB_COST, CLUB_MAX = 100, 20
+CLUB_PRIZES = (50, 25, 10)
+CLUB_EMOJI = ['⚽', '🦁', '🐺', '🦅', '🔥', '⚡', '👑', '🐉', '🌙', '⭐', '🛡', '🚀']
+
+
+def week_bounds(d=None):
+    d = d or today()
+    mon = d - dt.timedelta(days=d.weekday())
+    return mon.isoformat(), (mon + dt.timedelta(days=6)).isoformat()
+
+
+def activity_scores(a, z):
+    """Weekly activity points per user: duel win 3, quiz 5, penalty win 2, daily pack 2."""
+    sc = {}
+    for sql, w in (('SELECT winner, COUNT(*) FROM duels WHERE day BETWEEN ? AND ? GROUP BY winner', 3),
+                   ('SELECT uid, COUNT(*) FROM quiz WHERE ok=1 AND day BETWEEN ? AND ? GROUP BY uid', 5),
+                   ('SELECT uid, COUNT(*) FROM pens WHERE win=1 AND day BETWEEN ? AND ? GROUP BY uid', 2),
+                   ('SELECT uid, COUNT(*) FROM packs WHERE day BETWEEN ? AND ? GROUP BY uid', 2)):
+        for u, n in store.q(sql, (a, z), True):
+            sc[u] = sc.get(u, 0) + w * n
+    return sc
+
+
+def club_table(a=None, z=None):
+    if a is None:
+        a, z = week_bounds()
+    sc = activity_scores(a, z)
+    clubs = {c: {'id': c, 'name': n, 'emoji': e, 'owner': o, 'members': [], 'score': 0}
+             for c, n, e, o in store.q('SELECT id, name, emoji, owner FROM clubs', (), True)}
+    for u, c in store.q('SELECT uid, club FROM clubm', (), True):
+        if c in clubs:
+            clubs[c]['members'].append({'uid': u, 'name': t_name(u), 'score': sc.get(u, 0)})
+            clubs[c]['score'] += sc.get(u, 0)
+    out = sorted(clubs.values(), key=lambda c: (-c['score'], c['name']))
+    for i, c in enumerate(out):
+        c['rank'] = i + 1
+        c['members'].sort(key=lambda m: -m['score'])
+    return out
+
+
+def my_club_id(uid):
+    r = store.q('SELECT club FROM clubm WHERE uid=?', (uid,), True)
+    return r[0][0] if r else None
+
+
+def club_view(uid):
+    t = club_table()
+    mine = my_club_id(uid)
+    a, z = week_bounds()
+    end = dt.datetime.fromisoformat(z).replace(hour=23, minute=59, tzinfo=TZ)
+    return {'clubs': [{k: c[k] for k in ('id', 'name', 'emoji', 'score', 'rank')} | {'n': len(c['members'])} for c in t],
+            'mine': next((dict(c, me=uid, owner_me=c['owner'] == uid) for c in t if c['id'] == mine), None),
+            'cost': CLUB_COST, 'max': CLUB_MAX, 'prizes': CLUB_PRIZES, 'emoji': CLUB_EMOJI, 'balance': balance(uid),
+            'left': max(0, int((end - now()).total_seconds())), 'last': store.kv_get('club_last')}
+
+
+def club_action(uid, a, b):
+    with MKT_LOCK:
+        mine = my_club_id(uid)
+        if a == 'club_new':
+            name = re.sub(r'\s+', ' ', str(b.get('name') or '')).strip()[:20]
+            emo = b.get('emoji') if b.get('emoji') in CLUB_EMOJI else '⚽'
+            if mine:
+                return {'error': 'Siz allaqachon klubdasiz'}
+            if len(name) < 3:
+                return {'error': 'Klub nomi kamida 3 harf'}
+            if any(n.lower() == name.lower() for (n,) in store.q('SELECT name FROM clubs', (), True)):
+                return {'error': 'Bu nom band'}
+            if balance(uid) < CLUB_COST:
+                return {'error': f'Klub ochish uchun {CLUB_COST} ball kerak'}
+            store.add_points(uid, pred=-CLUB_COST)
+            cid = os.urandom(4).hex()
+            store.q('INSERT INTO clubs (id, name, emoji, owner, created) VALUES (?, ?, ?, ?, ?)', (cid, name, emo, uid, iso()))
+            store.q('INSERT INTO clubm (uid, club, joined) VALUES (?, ?, ?)', (uid, cid, iso()))
+        elif a == 'club_join':
+            cid = str(b.get('id') or '')
+            if mine:
+                return {'error': 'Avval hozirgi klubingizdan chiqing'}
+            if not store.q('SELECT 1 FROM clubs WHERE id=?', (cid,), True):
+                return {'error': 'Klub topilmadi'}
+            if store.q('SELECT COUNT(*) FROM clubm WHERE club=?', (cid,), True)[0][0] >= CLUB_MAX:
+                return {'error': f'Klub to‘la ({CLUB_MAX} kishi)'}
+            store.q('INSERT INTO clubm (uid, club, joined) VALUES (?, ?, ?)', (uid, cid, iso()))
+            own = store.q('SELECT owner, name FROM clubs WHERE id=?', (cid,), True)[0]
+            threading.Thread(target=send, args=(own[0], f'🛡 <b>{esc(t_name(uid))}</b> «{esc(own[1])}» klubiga qo‘shildi!'), daemon=True).start()
+        elif a == 'club_leave':
+            if not mine:
+                return {'error': 'Siz klubda emassiz'}
+            store.q('DELETE FROM clubm WHERE uid=?', (uid,))
+            rest = store.q('SELECT uid FROM clubm WHERE club=? ORDER BY joined', (mine,), True)
+            if not rest:
+                store.q('DELETE FROM clubs WHERE id=?', (mine,))
+            elif store.q('SELECT owner FROM clubs WHERE id=?', (mine,), True)[0][0] == uid:
+                store.q('UPDATE clubs SET owner=? WHERE id=?', (rest[0][0], mine))
+    return dict(club_view(uid), ok=True)
+
+
+def club_weekly():
+    """Monday: pay last week's top 3 clubs (every member) and announce."""
+    a, z = week_bounds(today() - dt.timedelta(days=7))
+    if store.kv_get('club_paid') == a:
+        return
+    store.kv_set('club_paid', a)
+    top = [c for c in club_table(a, z) if c['score'] > 0][:3]
+    if not top:
+        return
+    store.kv_set('club_last', {'week': a, 'top': [{'name': c['name'], 'emoji': c['emoji'], 'score': c['score'], 'prize': p}
+                                                  for c, p in zip(top, CLUB_PRIZES)]})
+    for c, p in zip(top, CLUB_PRIZES):
+        for m in c['members']:
+            store.add_points(m['uid'], quiz=p)
+            send(m['uid'], f'🛡 Klubingiz <b>{esc(c["emoji"])} {esc(c["name"])}</b> o‘tgan haftada {c["rank"]}-o‘rinni oldi! Sizga +{p} ball 🎉',
+                 reply_markup=app_btn('🛡 Klubni ochish', 'games'))
+            time.sleep(0.05)
+
+
+# ---------------------------------------------------------------- weekly lottery (draw Sunday 20:00 Tashkent)
+TICKET, MAX_TICKETS, LOTTO_BONUS, L_HOUR = 10, 50, 50, 20
+
+
+def lotto_week():
+    n = now().astimezone(TZ)
+    d = n.date() + dt.timedelta(days=1 if n.weekday() == 6 and n.hour >= L_HOUR else 0)
+    return week_id(d)
+
+
+def lotto_draw_at(wk):
+    y, w = wk.split('-W')
+    sun = dt.date.fromisocalendar(int(y), int(w), 7)
+    return dt.datetime(sun.year, sun.month, sun.day, L_HOUR, tzinfo=TZ)
+
+
+def lotto_view(uid):
+    wk = lotto_week()
+    rows = store.q('SELECT uid, n FROM lotto WHERE week=?', (wk,), True)
+    tickets = sum(n for _, n in rows)
+    last = store.kv_get('llast')
+    return {'week': wk, 'tickets': tickets, 'players': len(rows), 'mine': next((n for u, n in rows if u == uid), 0),
+            'pot': tickets * TICKET + LOTTO_BONUS if rows else LOTTO_BONUS, 'price': TICKET, 'max': MAX_TICKETS,
+            'left': max(0, int((lotto_draw_at(wk) - now()).total_seconds())), 'balance': balance(uid),
+            'last': store.kv_get(f'lres:{last}') if last else None}
+
+
+def lotto_buy(uid, n):
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return {'error': 'Chiptalar sonini yozing'}
+    if not 1 <= n <= MAX_TICKETS:
+        return {'error': f'1 dan {MAX_TICKETS} tagacha'}
+    wk = lotto_week()
+    with MKT_LOCK:
+        r = store.q('SELECT n FROM lotto WHERE week=? AND uid=?', (wk, uid), True)
+        have = r[0][0] if r else 0
+        if have + n > MAX_TICKETS:
+            return {'error': f'Haftasiga ko‘pi bilan {MAX_TICKETS} ta chipta. Sizda {have} ta bor'}
+        cost = n * TICKET
+        if balance(uid) < cost:
+            return {'error': f'Ball yetmaydi: {cost} kerak'}
+        store.add_points(uid, pred=-cost)
+        store.upsert('lotto', ['week', 'uid'], {'week': wk, 'uid': uid, 'n': have + n})
+    return dict(lotto_view(uid), ok=True)
+
+
+def lotto_draw(wk):
+    if store.kv_get(f'lres:{wk}') or now() < lotto_draw_at(wk):
+        return
+    rows = store.q('SELECT uid, n FROM lotto WHERE week=?', (wk,), True)
+    if not rows:
+        store.kv_set(f'lres:{wk}', {'week': wk, 'empty': True})
+        return
+    tickets = sum(n for _, n in rows)
+    if len(rows) < 2:
+        u, n = rows[0]
+        store.add_points(u, pred=n * TICKET)
+        store.kv_set(f'lres:{wk}', {'week': wk, 'cancel': True})
+        send(u, f'🎟 Lotereyada boshqa ishtirokchi bo‘lmadi — {n * TICKET} ball qaytarildi.')
+        return
+    pot = tickets * TICKET + LOTTO_BONUS
+    rnd = random.SystemRandom()
+    w1 = rnd.choices([u for u, _ in rows], [n for _, n in rows])[0]
+    rest = [(u, n) for u, n in rows if u != w1]
+    w2 = rnd.choices([u for u, _ in rest], [n for _, n in rest])[0]
+    p1 = int(pot * 0.8)
+    p2 = pot - p1
+    res = {'week': wk, 'pot': pot, 'players': len(rows), 'tickets': tickets, 'w1': t_name(w1), 'p1': p1, 'w2': t_name(w2), 'p2': p2}
+    store.kv_set(f'lres:{wk}', res)
+    store.kv_set('llast', wk)
+    store.add_points(w1, quiz=p1)
+    store.add_points(w2, quiz=p2)
+    for u, n in rows:
+        t = (f'🎰 <b>JEKPOT!</b> Siz haftalik lotereyada yutdingiz: <b>+{p1} ball</b> 🎉' if u == w1 else
+             f'🎟 Lotereyada 2-o‘rin! <b>+{p2} ball</b>' if u == w2 else
+             f'🎟 Lotereya o‘ynaldi. Jekpot ({p1} ball) — {esc(res["w1"])}. Keyingi hafta omad sizga kulib boqsin!')
+        send(u, t, reply_markup=app_btn('🎟 Lotereya', 'games'))
+        time.sleep(0.05)
+    players = {u for u, _ in rows}
+    for (u,) in store.q('SELECT id FROM users', (), True):
+        if u not in players and not store.kv_get(f'mute:{u}'):
+            send(u, f'🎰 Haftalik lotereya jekpoti <b>{p1} ball</b> — g‘olib {esc(res["w1"])}! Yangi hafta chiptalari sotuvda.',
+                 reply_markup=app_btn('🎟 Chipta olish', 'games'))
+            time.sleep(0.05)
+
+
+def lotto_tick():
+    for back in (7, 0):
+        lotto_draw(week_id(today() - dt.timedelta(days=back)))
+
+
 def app_action(user, a, b):
     uid = int(user['id'])
+    if a in ('duel_view', 'lineup_set'):
+        return duel_view(uid) if a == 'duel_view' else set_lineup(uid, b.get('keys'))
+    if a in ('pen', 'pen_start', 'pen_shoot', 'pen_keep'):
+        return pen_action(uid, a, b)
+    if a == 'clubs':
+        return club_view(uid)
+    if a in ('club_new', 'club_join', 'club_leave'):
+        return club_action(uid, a, b)
+    if a == 'lotto':
+        return lotto_view(uid)
+    if a == 'lotto_buy':
+        return lotto_buy(uid, b.get('n'))
     if a == 'shop':
         return shop_view(uid)
     if a == 'shop_buy':
@@ -1991,37 +2440,7 @@ def app_action(user, a, b):
         return {'items': items, 'max': len(POOL) * 3, 'have': sum(1 for x in items if x['rarity'] != 'snow'),
                 'worth': sum(x['value'] * x['cnt'] for x in items)}
     if a == 'duel':
-        if not card_info(uid):
-            return {'error': 'Avval kartangizni yasang'}
-        if store.q('SELECT COUNT(*) FROM duels WHERE a=? AND day=?', (uid, today().isoformat()), True)[0][0] >= DUEL_LIMIT:
-            return {'error': f'Bugungi {DUEL_LIMIT} ta duel tugadi'}
-        if b.get('code'):
-            opp = int(re.sub(r'\D', '', str(b['code'])) or 0)
-            if opp == uid or not card_info(opp):
-                return {'error': 'Bu kod bo‘yicha karta topilmadi'}
-        else:
-            rows = store.q("SELECT k FROM kv WHERE k LIKE 'card:%' AND k <> ?", (f'card:{uid}',), True)
-            if not rows:
-                return {'error': 'Hozircha raqib yo‘q — do‘stlaringni taklif qil!'}
-            opp = int(random.choice(rows)[0].split(':')[1])
-        me, op = my_card(uid), my_card(opp)
-        sa, sb = me.get('stats') or [75] * 6, op.get('stats') or [75] * 6
-        labs = card.labels_for(me['pos'])
-        rnd = random.Random()
-        res, wa = [], 0
-        for i in rnd.sample(range(6), 3):
-            va, vb = sa[i] + rnd.randint(-6, 6), sb[i] + rnd.randint(-6, 6)
-            if va == vb:
-                va += 1
-            res.append((labs[i], va, vb))
-            wa += va > vb
-        win = wa >= 2
-        d = today().isoformat()
-        store.q('INSERT INTO duels (id, a, b, winner, day, at) VALUES (?, ?, ?, ?, ?, ?)',
-                (hashlib.md5(f'{uid}{opp}{iso()}{rnd.random()}'.encode()).hexdigest()[:10], uid, opp, uid if win else opp, d, iso()))
-        store.add_points(uid if win else opp, quiz=5)
-        send(opp, f'⚔️ <b>{esc(me["name"])}</b> sizning kartangizni duelga chaqirdi — {"u yutdi 😤 Qasos oling!" if win else "siz yutdingiz! 🏆 +5 ball"}')
-        return {'win': win, 'opp': op['name'], 'rounds': res, 'img': b64img(duel_image(me, op, res, win))}
+        return duel2(uid, b.get('code'))
     if a == 'team_img':
         if not card_info(uid):
             return {'error': 'Avval kartangizni yasang'}
