@@ -19,7 +19,7 @@ h2{font:900 14px Mont;letter-spacing:1px;color:var(--mut);margin:0 0 10px;text-t
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .kpi{background:#0d1015;border:1px solid var(--line);border-radius:14px;padding:12px}
 .kpi b{display:block;font:400 32px Anton;color:var(--gold)}.kpi span{font:700 12px Mont;color:var(--mut)}
-input,textarea{width:100%;background:#0d1015;border:1px solid var(--line);border-radius:12px;color:#fff;font:600 16px Mont;padding:11px 12px;margin-bottom:8px;outline:none}
+input,textarea,select{width:100%;background:#0d1015;border:1px solid var(--line);border-radius:12px;color:#fff;font:600 16px Mont;padding:11px 12px;margin-bottom:8px;outline:none}
 textarea{min-height:90px;resize:vertical}
 .btn{width:100%;border:0;border-radius:12px;padding:13px;font:900 15px Mont;background:linear-gradient(#ff4458,#d20f2b);color:#0b0d10;margin-top:2px}
 .btn.sec{background:#0d1015;color:var(--txt);border:1px solid var(--line)}
@@ -125,6 +125,45 @@ textarea{min-height:90px;resize:vertical}
     <div class="row"><button class="btn" onclick="fxSave()">Saqlash</button><button class="btn sec" onclick="fxSync()">Hozir yangilash</button></div><div class="msg" id="fxm"></div></div>
 </div>
 
+<div class="pane" data-t="🎟 Promo · Homiy">
+  <div class="box"><h2>Yangi promo-kod</h2>
+    <input id="pcC" placeholder="KOD (masalan BFC500)" style="text-transform:uppercase">
+    <div class="row"><div><small class="lbl">Ball</small><input id="pcP" type="number" value="100"></div><div><small class="lbl">Necha kishi</small><input id="pcM" type="number" value="100"></div></div>
+    <small class="lbl">Karta (ixtiyoriy)</small><select id="pcK" style="width:100%;margin-bottom:8px"><option value="">— yo‘q —</option><option value="silver">Oddiy</option><option value="gold">Oltin</option><option value="diamond">Brilliant</option><option value="legend">Afsonaviy</option></select>
+    <small class="lbl">Amal qilish muddati (ixtiyoriy)</small><input id="pcU" type="date">
+    <button class="btn" onclick="pcNew()">Yaratish</button><div class="msg" id="pcm"></div></div>
+  <div class="box"><h2>Promo-kodlar</h2><div id="pcl"></div></div>
+  <div class="box"><h2>📣 Homiy banneri (lobbida)</h2>
+    <label style="display:flex;gap:8px;align-items:center;font:700 14px Mont;margin-bottom:8px"><input type="checkbox" id="spOn" style="width:auto;margin:0"> Ko‘rsatish</label>
+    <input id="spT" placeholder="Sarlavha (masalan: Sport Market — 20% chegirma)"><input id="spS" placeholder="Qo‘shimcha matn"><input id="spI" placeholder="Rasm havolasi (https://…, ixtiyoriy)"><input id="spU" placeholder="Bosilganda ochiladigan havola">
+    <button class="btn" onclick="spSave()">Saqlash</button><div class="msg" id="spm"></div></div>
+</div>
+
+<div class="pane" data-t="🔴 Jonli · ⭐ Jamoa">
+  <div class="box"><h2>🔴 Jonli savol (o‘yin paytida)</h2><div id="lvNow"></div>
+    <input id="lvQ" placeholder="Savol: Keyingi golni kim uradi?"><textarea id="lvO" rows="3" placeholder="Variantlar, har biri yangi qatorda"></textarea>
+    <div class="row"><div><small class="lbl">Daqiqa</small><input id="lvM" type="number" value="10"></div><div><small class="lbl">Mukofot (ball)</small><input id="lvR" type="number" value="20"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;font:700 14px Mont;margin:4px 0 10px"><input type="checkbox" id="lvN" style="width:auto;margin:0" checked> Hammaga xabar yuborish</label>
+    <button class="btn" onclick="lvNew()">Savolni ochish</button><div class="msg" id="lvm"></div></div>
+  <div class="box"><h2>⭐ Haftaning jamoasi</h2><div id="twNow"></div>
+    <input id="twT" placeholder="Sarlavha (masalan: Superliga 12-tur jamoasi)">
+    <textarea id="twC" rows="10" placeholder="Har qatorda: POZ: Ism&#10;GK: Nazarov&#10;DEF: Ashurmatov&#10;MID: Fayzullayev&#10;FWD: Shomurodov&#10;(GK≥1, DEF≥4, MID≥3, FWD≥3)"></textarea>
+    <button class="btn" onclick="twNew()">Ovoz berishni boshlash</button>
+    <div class="row"><button class="btn sec" onclick="twClose(false)">Yopish</button><button class="btn sec" onclick="twClose(true)">Yopish + kanalga rasm</button></div><div class="msg" id="twm"></div><div id="twImg"></div></div>
+</div>
+
+<div class="pane" data-t="📣 Xabar · Tadbir">
+  <div class="box"><h2>Rasm va tugmali xabar (hammaga)</h2>
+    <textarea id="b2T" rows="4" placeholder="Xabar matni"></textarea><input id="b2I" placeholder="Rasm havolasi (https://…, ixtiyoriy)">
+    <div class="row"><input id="b2B" placeholder="Tugma matni (ixtiyoriy)"><input id="b2U" placeholder="Havola (bo‘sh bo‘lsa — ilova)"></div>
+    <button class="btn" onclick="b2Send()">Yuborish</button><div class="msg" id="b2m"></div></div>
+  <div class="box"><h2>🏆 Haftaning kartasi — kanalga avto-post</h2><div style="font:600 12px/1.5 Mont;color:var(--mut);margin-bottom:8px">Har yakshanba 18:00 da galereyada eng ko‘p 🔥 olgan karta (bo‘lmasa duel yetakchisi) kanalga chiqadi va egasi +50 ball oladi.</div>
+    <label style="display:flex;gap:8px;align-items:center;font:700 14px Mont;margin-bottom:8px"><input type="checkbox" id="apOn" style="width:auto;margin:0" onchange="apSet()"> Yoqilgan</label><button class="btn sec" onclick="apNow()">Hozir joylash</button><div class="msg" id="apm"></div></div>
+  <div class="box"><h2>🎉 Bayram tadbirlari</h2><div style="font:600 12px/1.5 Mont;color:var(--mut);margin-bottom:8px">Navro‘z va Mustaqillik kuni avtomatik. Qo‘shimcha (masalan, Ramazon hayiti) qo‘shing — bayram kunlari lobbida banner va kunlik sovg‘a chiqadi.</div><div id="hdl"></div>
+    <input id="hdN" placeholder="Nomi (Ramazon hayiti)"><div class="row"><input id="hdE" placeholder="🌙" style="flex:.4"><input id="hdS" type="date"><input id="hdZ" type="date"></div><div class="row"><div><small class="lbl">Kunlik sovg‘a</small><input id="hdG" type="number" value="100"></div><button class="btn" style="width:auto;margin-top:18px" onclick="hdAdd()">Qo‘shish</button></div><div class="msg" id="hdm"></div></div>
+  <div class="box"><h2>📊 Mavsum va taklif tanlovi</h2><div id="ssn"></div></div>
+</div>
+
 <script>
 const tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#07080b');tg.setBackgroundColor('#07080b')}catch(e){}}
 const $=id=>document.getElementById(id),v=id=>$(id).value,esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -134,7 +173,7 @@ function say(id,r,ok){const m=$(id);m.className='msg'+(r.error?' err':'');m.text
 function confirmSend(){return !tg||!tg.showConfirm?confirm('Hammaga yuborilsinmi?'):(tg.showConfirm('Hammaga yuborilsinmi?',ok=>{if(ok)act('broadcast',{text:v('bt')}).then(r=>say('bmsg',r,'Yuborilmoqda ✅'))}),false)}
 // tabs
 const secs=[...document.querySelectorAll('.pane')];secs.forEach((s,i)=>{const b=document.createElement('button');b.className='tab';b.textContent=s.dataset.t;b.onclick=()=>show(i);$('tabs').appendChild(b)});
-function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps,aucs,gpts,an2,fx][i]()}
+function show(i){secs.forEach((s,j)=>s.classList.toggle('on',i===j));[...$('tabs').children].forEach((b,j)=>b.classList.toggle('on',i===j));[load,load,matches,cards,casting,eps,aucs,gpts,an2,fx,pcLoad,lvLoad,b2Load][i]()}
 async function load(){const s=await act('stats');
  $('kpis').innerHTML=[['users','👥 Foydalanuvchi'],['cards','🃏 Karta'],['refs','🎁 Taklif orqali'],['casting','🎬 Kasting'],['quiz_today','🧠 Bugun viktorina']].map(([k,l])=>`<div class="kpi"><b>${s[k]}</b><span>${l}</span></div>`).join('');
  $('top').innerHTML=s.top.length?s.top.map((t,i)=>`<div class="item"><span>${i+1}. ${esc(t.name)}</span><b>${t.score}</b></div>`).join(''):'<div class="item">Hali yo‘q</div>';
@@ -190,4 +229,27 @@ async function adSave(){const r=await act('ad_cfg',{int:v('adI'),gap:+v('adG'),r
 async function fx(){const r=await act('fx');$('fxl').value=r.src.leagues.join(', ');$('fxt').value=r.src.teams.join(', ');$('fxm').className='msg';$('fxm').textContent=r.last?`Oxirgi yangilash: ${r.last.at} · qo‘shildi ${r.last.added}, hisoblandi ${r.last.settled}`:'Hali yangilanmagan'}
 async function fxSave(){const r=await act('fx_set',{leagues:v('fxl'),teams:v('fxt')});say('fxm',r,'Saqlandi ✅')}
 async function fxSync(){$('fxm').textContent='Yangilanmoqda…';const r=await act('fx_sync');say('fxm',r,`Tayyor: ${r.added} ta o‘yin qo‘shildi, ${r.settled} ta hisoblandi`)}
+
+// ---------- promo + sponsor
+async function pcLoad(){const r=await act('promo_list');$('pcl').innerHTML=r.promos.length?r.promos.map(p=>`<div class="item"><div><b>${esc(p.code)}</b> · ${p.pts?'+'+p.pts+' ball':''}${p.card?' + '+p.card:''}<small>${p.used}/${p.max} ishlatildi${p.until?' · '+p.until+' gacha':''}</small></div><button class="btn sm sec" onclick="pcDel('${p.code}')">O‘chirish</button></div>`).join(''):'<div class="item">Hali yo‘q</div>';
+ const s=await act('sponsor');const S=s.sponsor||{};$('spOn').checked=!!S.on;$('spT').value=S.text||'';$('spS').value=S.sub||'';$('spI').value=S.img||'';$('spU').value=S.url||'';$('spm').className='msg';$('spm').textContent=`Bosishlar: ${s.clicks}`}
+async function pcNew(){const r=await act('promo_new',{code:v('pcC'),pts:+v('pcP'),max:+v('pcM'),card:v('pcK'),until:v('pcU')});say('pcm',r,'Yaratildi ✅');pcLoad()}
+async function pcDel(c){if(!await ask(`${c} kodi o‘chirilsinmi?`))return;await act('promo_del',{code:c});pcLoad()}
+async function spSave(){const r=await act('sponsor',{on:$('spOn').checked,text:v('spT'),sub:v('spS'),img:v('spI'),url:v('spU')});say('spm',r,'Saqlandi ✅')}
+// ---------- live + totw
+async function lvLoad(){const r=await act('live_get');const L=r.live;$('lvNow').innerHTML=L?`<div class="item" style="flex-wrap:wrap"><div><b>${esc(L.q)}</b><small>${L.status==='done'?'Yakunlangan':'Ochiq'} · ${r.n} javob</small></div></div>${L.opts.map((o,i)=>`<div class="item"><span>${esc(o)} — ${r.dist[i]||0}</span>${L.status!=='done'?`<button class="btn sm" onclick="lvRes(${i})">✓ To‘g‘ri</button>`:(L.correct===i?'✅':'')}</div>`).join('')}<button class="btn sec" onclick="lvClear()">Tozalash</button>`:'<div class="item">Hozir jonli savol yo‘q</div>';
+ const t=await act('totw_get');const T=t.totw;$('twNow').innerHTML=T&&T.result?`<div class="item"><div><b>${esc(T.title||'')}</b><small>${T.open?'Ochiq':'Yopiq'} · ${T.n} ovoz</small></div></div>`+Object.entries(T.result).map(([p,l])=>`<div class="item"><span>${p}</span><span>${l.map(x=>esc(x.name)+' ('+x.votes+')').join(', ')}</span></div>`).join(''):''}
+async function lvNew(){const r=await act('live_new',{q:v('lvQ'),opts:v('lvO').split('\n'),mins:+v('lvM'),reward:+v('lvR'),notify:$('lvN').checked});say('lvm',r,'Ochildi ✅');lvLoad()}
+async function lvRes(i){if(!await ask('Shu javob to‘g‘ri deb belgilansinmi? Topganlarga ball beriladi.'))return;const r=await act('live_resolve',{correct:i});say('lvm',r,`Yakunlandi ✅ ${r.winners} kishi topdi`);lvLoad()}
+async function lvClear(){await act('live_clear');lvLoad()}
+async function twNew(){const r=await act('totw_set',{title:v('twT'),text:v('twC')});say('twm',r,'Ovoz berish boshlandi ✅');lvLoad()}
+async function twClose(post){if(!await ask(post?'Yopilib, natija rasmi kanalga joylansinmi?':'Ovoz berish yopilsinmi?'))return;const r=await act('totw_close',{post});say('twm',r,'Yopildi ✅');if(r.img)$('twImg').innerHTML=`<img src="${r.img}" style="width:100%;border-radius:10px;margin-top:8px">`;lvLoad()}
+// ---------- broadcast2 + autopost + holidays + season
+async function b2Load(){const a=await act('autopost');$('apOn').checked=!!a.on;$('apm').className='msg';$('apm').textContent=a.last?`Oxirgi: ${a.last}`:'';
+ const h=await act('holidays');$('hdl').innerHTML=h.all.map(x=>`<div class="item"><span>${x.emoji} ${esc(x.name)}</span><small>${x.start} — ${x.end} · +${x.gift}</small></div>`).join('');window.HD=h.custom;
+ const s=await act('season_info');$('ssn').innerHTML=`<div class="item"><span>Bu hafta</span><span>${s.theme.emoji} ${esc(s.theme.name)}</span></div><div style="font:800 13px Mont;margin:8px 0 4px">Taklif tanlovi (shu oy)</div>${(s.refc||[]).map((t,i)=>`<div class="item"><span>${i+1}. ${esc(t.name)}</span><b>${t.n}</b></div>`).join('')||'<div class="item">Hali yo‘q</div>'}${s.last?`<div style="font:800 13px Mont;margin:8px 0 4px">O‘tgan mavsum (${s.last.month}) top-10 — afsonaviy karta oldi</div>${s.last.top.map((t,i)=>`<div class="item"><span>${i+1}. ${esc(t.name)}</span><b>${t.elo}</b></div>`).join('')}`:''}`}
+async function b2Send(){if(!await ask('Xabar barcha foydalanuvchilarga yuborilsinmi?'))return;const r=await act('broadcast2',{text:v('b2T'),img:v('b2I'),btn:v('b2B'),url:v('b2U')});say('b2m',r,`Yuborilmoqda: ${r.queued} kishiga ✅`)}
+async function apSet(){await act('autopost',{on:$('apOn').checked})}
+async function apNow(){if(!await ask('Haftaning kartasi hozir kanalga joylansinmi?'))return;const r=await act('autopost',{now:1});say('apm',r,'Joylandi ✅')}
+async function hdAdd(){const L=(window.HD||[]).concat([{name:v('hdN'),emoji:v('hdE')||'🎉',start:v('hdS'),end:v('hdZ'),gift:+v('hdG')}]);const r=await act('holidays',{list:L});say('hdm',r,'Qo‘shildi ✅');b2Load()}
 </script></body></html>

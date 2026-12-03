@@ -101,6 +101,7 @@ TIERS = {
     'gold': dict(acc=(246, 196, 67), frame=(231, 185, 70), ray=(255, 210, 120), inner=((40, 52, 104), (12, 16, 38)), bg=((16, 32, 78), (4, 6, 18)), label='OLTIN', logo='logo_red.png'),
     'champion': dict(acc=(255, 214, 70), frame=(255, 90, 60), ray=(255, 140, 60), inner=((70, 20, 20), (20, 6, 6)), bg=((60, 10, 10), (8, 2, 2)), label='CHEMPION', logo='logo_red.png'),
     'diamond': dict(acc=(140, 236, 255), frame=(196, 244, 255), ray=(150, 230, 255), inner=((30, 62, 110), (8, 18, 40)), bg=((10, 40, 80), (2, 6, 18)), label='BRILLIANT', logo='logo_red.png'),
+    'legend': dict(acc=(214, 150, 255), frame=(170, 90, 255), ray=(200, 140, 255), inner=((60, 20, 96), (16, 4, 30)), bg=((44, 8, 80), (6, 0, 14)), label='AFSONAVIY', logo='logo_red.png'),
     'snow': dict(acc=(255, 255, 255), frame=(214, 40, 56), ray=(200, 235, 255), inner=((22, 70, 64), (6, 24, 26)), bg=((120, 14, 28), (18, 2, 6)), label='YANGI YIL', logo='logo_red.png', snow=True),
 }
 
@@ -124,7 +125,62 @@ def snowflakes(im, seed, n=46):
     im.alpha_composite(lay)
 
 
-def render(name, pos, num=None, photo=None, stats=None, tier='neon'):
+SKINS = {'fire': 'Olov', 'bolt': 'Chaqmoq', 'frost': 'Qor', 'gold': 'Oltin ramka'}
+
+
+def apply_skin(im, skin, seed='x'):
+    """Cosmetic overlays for a player's own card."""
+    import math
+    import random as _r
+    if not skin:
+        return
+    rnd = _r.Random(f'{skin}|{seed}')
+    lay = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lay)
+    w, h = im.size
+    if skin == 'fire':
+        for i in range(70):
+            x = rnd.randint(0, w)
+            hh = rnd.randint(120, 420)
+            ww = rnd.randint(40, 110)
+            col = rnd.choice([(255, 90, 20), (255, 140, 30), (255, 200, 60), (255, 60, 30)])
+            ld.ellipse((x - ww / 2, h - hh, x + ww / 2, h + 40), fill=col + (rnd.randint(70, 140),))
+        for i in range(60):
+            x, y = rnd.randint(0, w), rnd.randint(int(h * .35), h)
+            r = rnd.randint(2, 6)
+            ld.ellipse((x - r, y - r, x + r, y + r), fill=(255, rnd.randint(150, 230), 80, 220))
+        lay = lay.filter(ImageFilter.GaussianBlur(3))
+    elif skin == 'bolt':
+        for k in range(4):
+            x, y = rnd.randint(60, w - 60), 0
+            pts = [(x, y)]
+            while y < h:
+                x += rnd.randint(-70, 70)
+                y += rnd.randint(50, 120)
+                pts.append((x, y))
+            for wd, a in ((22, 50), (10, 120), (4, 255)):
+                ld.line(pts, fill=(140, 220, 255, a), width=wd, joint='curve')
+    elif skin == 'frost':
+        ld.rectangle((0, 0, w, h), fill=(180, 230, 255, 26))
+        for _ in range(60):
+            x, y = rnd.randint(0, w), rnd.randint(0, h)
+            r = rnd.choice([8, 12, 16, 22])
+            for k in range(3):
+                t = math.pi / 3 * k
+                dx, dy = math.cos(t) * r, math.sin(t) * r
+                ld.line((x - dx, y - dy, x + dx, y + dy), fill=(230, 248, 255, 200), width=3)
+    elif skin == 'gold':
+        for i, a in enumerate((60, 110, 255)):
+            m = 6 + i * 6
+            ld.rounded_rectangle((m, m, w - m, h - m), 44, outline=(255, 205, 80, a), width=10 - i * 3)
+        for _ in range(40):
+            x, y = rnd.choice([rnd.randint(0, 60), rnd.randint(w - 60, w)]), rnd.randint(0, h)
+            r = rnd.randint(2, 5)
+            ld.ellipse((x - r, y - r, x + r, y + r), fill=(255, 230, 140, 230))
+    im.alpha_composite(lay)
+
+
+def render(name, pos, num=None, photo=None, stats=None, tier='neon', skin=None):
     P = TIERS.get(tier, TIERS['neon'])
     GOLD = P['acc']
     if stats:
@@ -240,6 +296,7 @@ def render(name, pos, num=None, photo=None, stats=None, tier='neon'):
         tw = d.textlength(P['label'], font=fl)
         d.rounded_rectangle((W / 2 - tw / 2 - 26, 92, W / 2 + tw / 2 + 26, 140), 24, fill=GOLD)
         d.text((W / 2 - tw / 2, 98), P['label'], font=fl, fill=(10, 12, 16))
+    apply_skin(im, skin, name)
     out = io.BytesIO()
     im.convert('RGB').save(out, 'JPEG', quality=92)
     return out.getvalue()
