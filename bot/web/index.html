@@ -274,6 +274,39 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 .pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.pick .chip.on{background:var(--red);color:#fff;border-color:var(--red)}
 .gal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gc{border:0;border-radius:12px;background:#1d1d22;color:#fff;padding:12px;text-align:left;font:800 14px Mont}
 .gc b{display:block;font:italic 400 30px Anton;color:var(--red)}.gc small{color:var(--mut);font:700 11px Mont;display:block}.gc .lk{float:right;font:800 13px Mont;color:#ff8a8a}
+/* ===== football agent ===== */
+.agh .agt{display:flex;align-items:center;gap:12px}.agh .agt>span{font-size:40px}.agh .agt div{flex:1}.agh .agt small{color:var(--mut);font:800 12px Mont}
+.agh .agt>b{font:italic 400 30px Anton;color:var(--gold);text-align:center;line-height:1}.agh .agt>b small{display:block;font:800 10px Mont;color:var(--mut)}
+.agbar{height:8px;border-radius:8px;background:rgba(244,247,236,.1);margin-top:12px;overflow:hidden}.agbar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#ff2d46,#ffd34d)}
+.agtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px}.agtabs button{border:1px solid var(--line);background:#141418;color:var(--mut);border-radius:12px;padding:10px 4px;font:800 12px Mont}
+.agtabs button.on{background:var(--lime);color:#fff;border-color:var(--lime);box-shadow:0 6px 20px rgba(255,45,70,.3)}
+.agc{border-radius:18px;background:linear-gradient(160deg,#1d1d22,#121215);border:1px solid var(--line);padding:12px;margin-bottom:10px}
+.agc.inj{border-color:rgba(255,77,61,.5)}.agc.sc{padding:10px 12px}
+.agp{display:flex;align-items:center;gap:12px}
+.ago{width:58px;height:66px;flex:none;border-radius:14px;background:linear-gradient(160deg,#ffd34d,#c7851a);color:#2a1600;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(255,190,60,.25)}
+.ago b{font:italic 400 32px Anton;line-height:1}.ago small{font:900 11px Mont}
+.agn{font:800 16px Mont;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ags{color:var(--gold);font-size:13px;letter-spacing:1px;margin:2px 0}.ags i{font-style:normal;color:rgba(244,247,236,.15)}.ags span{color:var(--mut);font:700 12px Mont;letter-spacing:0}.ags em{font-style:normal;color:#7dff9a}
+.agi{margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(255,77,61,.12);color:#ff8a7a;font:800 12px Mont}
+.agbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.agbtn button{border:0;border-radius:12px;padding:10px 6px;background:#2a2a31;color:#fff;font:900 13px Mont}
+.agbtn button small{display:block;font:700 10px Mont;color:var(--mut);margin-top:2px}.agbtn button.hard{background:linear-gradient(150deg,#5a1020,#2a2a31)}.agbtn button:disabled{grid-column:1/-1;opacity:.55}
+.agof{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:11px 12px;border:1px solid rgba(255,211,77,.35);border-radius:12px;background:rgba(255,211,77,.07);color:#fff;font:800 13px Mont;text-align:left}
+.agof span{flex:1}.agof b{font:italic 400 24px Anton;color:var(--gold)}.agof em{font-style:normal;font:900 11px Mont;background:var(--lime);border-radius:8px;padding:5px 8px;animation:agp 1.6s infinite}
+@keyframes agp{50%{box-shadow:0 0 0 5px rgba(255,45,70,.18)}}
+.agrel{border:0;background:none;color:rgba(244,247,236,.3);font:700 11px Mont;margin-top:8px;padding:2px}
+.agsign{border:0;border-radius:12px;background:linear-gradient(#ffcf4a,#f0a500);color:#2a1a00;font:900 13px Mont;padding:10px 10px;flex:none}.agsign small{display:block;font:800 10px Mont;opacity:.75}
+.agneg{text-align:center}.agclub{font-size:44px;line-height:1}.agclub b{display:block;font:italic 400 30px Anton;margin-top:6px}.agclub small{display:block;color:var(--mut);font:700 12px Mont;margin-top:2px}
+.agbub{position:relative;margin:14px auto 12px;max-width:320px;padding:12px 16px;border-radius:18px;background:#1d1d22;font:700 14px/1.45 Mont;min-height:20px}
+.agbub.cnt{background:rgba(255,211,77,.12);border:1px solid rgba(255,211,77,.4)}
+.agbub.think i{display:inline-block;width:8px;height:8px;margin:0 3px;border-radius:50%;background:var(--mut);animation:agd 1s infinite}.agbub.think i:nth-child(2){animation-delay:.15s}.agbub.think i:nth-child(3){animation-delay:.3s}
+@keyframes agd{50%{transform:translateY(-6px);background:#fff}}
+.agamt{border-radius:18px;background:linear-gradient(160deg,#2a1d06,#141418);border:1px solid rgba(255,211,77,.35);padding:14px;margin-bottom:8px}
+.agamt small{display:block;color:var(--mut);font:800 12px Mont}.agamt b{display:block;font:italic 400 58px Anton;color:var(--gold);line-height:1.1}
+.agamt span{display:block;font:700 13px Mont;color:var(--chalk)}.agamt em{font-style:normal;color:#7dff9a;font-weight:900}.agamt .up{color:#7dff9a;font-size:12px;margin-top:4px}
+.agpct{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}.agpct button{border:1px solid rgba(255,45,70,.45);border-radius:12px;background:rgba(255,45,70,.1);color:#fff;font:900 15px Mont;padding:10px 2px}
+.agpct button small{display:block;font:700 11px Mont;color:var(--mut)}.agneg button:disabled{opacity:.4}
+.agneg.done .ic{font-size:72px;line-height:1;margin-top:4px}.agneg.done h2{font:italic 400 42px Anton;margin:6px 0}.agneg.done p{color:var(--mut);font:600 14px Mont;margin:0 0 12px}
+.agtoast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:55;background:#1d1d22;border:1px solid rgba(255,211,77,.4);color:#fff;font:800 13px Mont;padding:11px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.6);max-width:86vw;text-align:center;animation:up .3s}
 </style></head>
 <body>
 <div class="pitch"></div>
@@ -305,6 +338,7 @@ body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
  <button class="adbig" id="adBtn" onclick="watchAd()"><i>📺</i><span><b>Reklama ko‘r</b><small>har biri uchun +<span class="adR">500</span> ball · <span id="adN"></span></small></span><em>+<span class="adR">500</span></em></button>
  <div id="xBan"></div>
  <button class="adbig" style="background:linear-gradient(100deg,#2a2a31,#1d1d22);color:#fff;box-shadow:0 6px 0 #0b0b0d" onclick="go('p-fun')"><i>✨</i><span><b>Ko‘proq o‘yinlar</b><small style="color:var(--mut)">jonglyor, darvozabon, viktorina, murabbiy…</small></span><em style="background:var(--red);color:#fff">15+</em></button>
+ <button class="adbig" style="background:linear-gradient(100deg,#2a1d06,#1d1d22);color:#fff;border:1px solid rgba(255,211,77,.45);box-shadow:0 6px 0 #0b0b0d,0 0 24px rgba(255,211,77,.15)" onclick="go('p-fun');fun('agent')"><i>💼</i><span><b style="color:#ffd34d">Futbol agenti</b><small style="color:var(--mut)">iqtidor top, mashq qildir, klubga sot</small></span><em style="background:#ffd34d;color:#2a1600">YANGI</em></button>
  <button class="lquest" id="lQuest" onclick="document.getElementById('missions').scrollIntoView({behavior:'smooth',block:'center'})" style="display:none"></button>
  <div id="evBanner"></div>
  <div id="aucBanner"></div>
@@ -838,15 +872,15 @@ async function adEntry(){if(!ID)return;const r=await api('ad');if(r.error)return
 setTimeout(adEntry,2600);
 
 // ================= x25 =================
-const FUN=[['jg','🤹','Jonglyor','to‘pni tushirma'],['gk','🧤','Darvozabon','to‘pni ushla'],['fk','🎯','Erkin zarba','burchakka ur'],['qz','⏱','60 soniya','tez viktorina'],
+const FUN=[['agent','💼','Futbol agenti','yangi o‘yin'],['jg','🤹','Jonglyor','to‘pni tushirma'],['gk','🧤','Darvozabon','to‘pni ushla'],['fk','🎯','Erkin zarba','burchakka ur'],['qz','⏱','60 soniya','tez viktorina'],
  ['coach','📋','Murabbiy','5 kishilik o‘yin'],['fuse','🧪','Birlashtirish','2 → 1 karta'],['skins','🎨','Bezaklar','kartangga effekt'],['gal','🖼','Galereya','🔥 ovoz ber'],
  ['fr','👥','Do‘stlar','reyting'],['gift','🎁','Sovg‘a','do‘stga yubor'],['promo','🎟','Promo-kod','kodni kirit'],['refc','🏆','Taklif tanlovi','oylik sovrin'],
  ['totw','⭐','Haftaning jamoasi','ovoz ber'],['live','🔴','Jonli savol','o‘yin paytida'],['ev','🎉','Tadbirlar','bayram, o‘yin kuni'],['lang','🌐','Til / Язык','O‘zbek · Русский']];
-$('fgrid').innerHTML=FUN.map(f=>`<button class="ft" onclick="fun('${f[0]}')"><i>${f[1]}</i>${f[2]}<small>${f[3]}</small></button>`).join('');
+$('fgrid').innerHTML=FUN.map(f=>`<button class="ft" onclick="fun('${f[0]}')">${f[0]==='agent'?'<span class="new">YANGI</span>':''}<i>${f[1]}</i>${f[2]}<small>${f[3]}</small></button>`).join('');
 const FB=()=>$('funBox');
 function funBack(){$('funBox').style.display='none';$('funHome').style.display='block';MGSTOP=true}
 async function fun(k){MGSTOP=true;$('funHome').style.display='none';FB().style.display='block';FB().innerHTML='<div class="dot" style="margin:30px auto"></div>';window.scrollTo(0,0);
- const back='<button class="back" onclick="funBack()">← Orqaga</button>';const F={jg:mgView,gk:mgView,fk:mgView,qz:qzView,coach:coachView,fuse:fuseView,skins:skinView,gal:galView,fr:frView,gift:giftView,promo:promoView,refc:refcView,totw:totwView,live:liveView,ev:evView,lang:langView}[k];
+ const back='<button class="back" onclick="funBack()">← Orqaga</button>';const F={agent:agentView,jg:mgView,gk:mgView,fk:mgView,qz:qzView,coach:coachView,fuse:fuseView,skins:skinView,gal:galView,fr:frView,gift:giftView,promo:promoView,refc:refcView,totw:totwView,live:liveView,ev:evView,lang:langView}[k];
  FB().innerHTML=back+'<div id="fx"></div>';await F(k)}
 const fx=h=>$('fx').innerHTML=h;
 function lb(top){return top.length?top.map((t,i)=>`<div class="rt${t.me?' me':''}"><b>${i+1}</b><span>${esc(t.name)}</span><b style="width:auto;color:var(--lime)">${t.score??t.likes??t.n}</b></div>`).join(''):'<div class="bal">Hali natija yo‘q — birinchi bo‘l!</div>'}
@@ -977,8 +1011,60 @@ function xBanners(r){let h='';if(r.live_on)h+=`<button class="xban live" onclick
  const s=r.sponsor;if(s)h+=`<button class="xban sp" onclick="spGo()">${s.img?`<img src="${esc(s.img)}" alt="">`:'<i>📣</i>'}<span><b>${esc(s.text)}</b>${esc(s.sub||'')}</span><small class="bal">homiy</small></button>`;
  $('xBan').innerHTML=h;if(r.comeback){flash('rgba(255,215,94,.6)');alertMsg(`🎁 Qaytganingdan xursandmiz! +${r.comeback} ball sovg‘a`)}}
 async function spGo(){await api('sp_click');const s=ME&&ME.sponsor;if(s&&s.url){try{s.url.includes('t.me/')?tg.openTelegramLink(s.url):tg.openLink(s.url)}catch(e){location.href=s.url}}}
+// ---- football agent
+let AG=null,AGT='car',AGN=null;
+async function agentView(){const r=await api('ag');if(r.error){fx(`<div class="msg err">${esc(r.error)}</div>`);return}AG=r;agDraw()}
+function agStars(n){return '★'.repeat(n)+'<i>'+'★'.repeat(5-n)+'</i>'}
+function agToast(t){const e=document.createElement('div');e.className='agtoast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
+function agDraw(){const r=AG;if(!$('fx'))return;const pr=r.hi?Math.round((r.xp-r.lo)/(r.hi-r.lo)*100):100;
+ fx(`<div class="panel agh"><div class="agt"><span>💼</span><div><div style="font:italic 400 30px Anton;line-height:1">FUTBOL AGENTI</div><small>${r.lv}-daraja · ${esc(r.title)}</small></div><b>${r.week}<small>bu hafta</small></b></div>
+ <div class="agbar"><i style="width:${pr}%"></i></div><div class="bal" style="margin-top:6px">Obro‘: ${r.xp}${r.hi?' / '+r.hi:''} · ${r.deals} ta bitim · jami ${r.earned} ball</div></div>
+ <div class="agtabs">${[['car','📋 Karyera'],['qk','⚡ Tezkor bitim'],['top','🏆 Reyting']].map(t=>`<button class="${AGT===t[0]?'on':''}" onclick="AGT='${t[0]}';agDraw()">${t[1]}</button>`).join('')}</div><div id="agb"></div>`);
+ ({car:agCar,qk:agQk,top:agTop})[AGT]()}
+function agCar(){const r=AG;let h=`<div class="sec" style="font-size:18px">Mijozlarim <span class="bal">${r.clients.length}/${r.slots}</span></div>`;
+ if(!r.clients.length)h+=`<div class="panel bal" style="line-height:1.5">Hali mijozing yo‘q. Pastdagi skaut hisobotidan yosh iqtidorni tanla va shartnoma imzola. Har kuni mashq qildir — reytingi oshgan sari klublar ko‘proq pul taklif qiladi. Sotganingda transfer summasining <b style="color:#fff">${r.comm}%</b> sening komissiyang!</div>`;
+ for(const c of r.clients){h+=`<div class="agc${c.inj?' inj':''}"><div class="agp"><div class="ago"><b>${c.ovr}</b><small>${c.pos}</small></div><div style="flex:1;min-width:0"><div class="agn">${esc(c.name)}</div><div class="ags">${agStars(c.stars)} <span>${c.age} yosh${c.grow?` · <em>+${c.grow} o‘sdi</em>`:''}</span></div><div class="bal">Qiymati ≈ <b style="color:#fff">${c.value}</b> · imzo ${c.paid} ball</div></div></div>
+ ${c.inj?`<div class="agi">🤕 Jarohat: yana ${c.inj} kun dam oladi</div>`:''}
+ <div class="agbtn">${c.trained||c.inj?`<button disabled>${c.inj?'Dam olmoqda':'✔ Bugun mashq qildi'}</button>`:`<button onclick="agTrain('${c.id}',0)">🏋️ Mashq<small>bepul</small></button><button class="hard" onclick="agTrain('${c.id}',1)">💪 Intensiv<small>${r.hard_fee} ball · jarohat xavfi</small></button>`}</div>
+ ${c.offers.length?c.offers.map(o=>`<button class="agof" onclick="agOpen('${c.id}','${o.id}')"><span>${o.flag} ${esc(o.club)}</span><b>${o.amt}</b><em>Muzokara →</em></button>`).join(''):`<div class="bal" style="padding:6px 2px">Bugun taklif yo‘q. Ertaga yangi takliflar keladi.</div>`}
+ <button class="agrel" onclick="agRel('${c.id}')">Shartnomani bekor qilish</button></div>`}
+ h+=`<div class="sec" style="font-size:18px">🔎 Skaut hisoboti</div>`;
+ h+=r.scout.map(p=>`<div class="agc sc"><div class="agp"><div class="ago"><b>${p.ovr}</b><small>${p.pos}</small></div><div style="flex:1;min-width:0"><div class="agn">${esc(p.name)}</div><div class="ags">${agStars(p.stars)} <span>${p.age} yosh</span></div><div class="bal">Salohiyat: ${['','past','o‘rtacha','yaxshi','yuqori','yulduz!'][p.stars]}</div></div><button class="agsign" onclick="agSign('${p.id}')">Imzolash<small>${p.cost} ball</small></button></div></div>`).join('')||'<div class="panel bal">Bugungi ro‘yxat tugadi.</div>';
+ h+=`<button class="btn ghostb" onclick="agScout()" ${r.scout_left>0?'':'disabled'}>🔄 Yangi skaut safari · ${r.scout_fee} ball (${r.scout_left} ta qoldi)</button>`;
+ if(r.hist.length)h+=`<div class="sec" style="font-size:18px">Oxirgi bitimlar</div><div class="panel">${r.hist.map(x=>`<div class="rt"><span>${x.flag} <span style="color:#fff">${esc(x.name)}</span> → ${esc(x.club)}${x.quick?' ⚡':''}</span><b style="width:auto;color:#7dff9a">+${x.pts}</b></div>`).join('')}</div>`;
+ $('agb').innerHTML=h}
+async function agDo(a,b){const r=await api(a,b);if(r.error){alertMsg(r.error);return null}AG=r;if(r.balance!=null)$('ptsChip').textContent=r.balance+' ball';return r}
+async function agSign(id){const r=await agDo('ag_sign',{id});if(r){hap('success');flash('rgba(255,215,94,.5)');agToast(r.msg);agDraw()}}
+async function agScout(){const r=await agDo('ag_scout');if(r){tap();agToast(r.msg);agDraw()}}
+async function agTrain(cid,hard){const r=await agDo('ag_train',{cid,hard:hard?1:0});if(r){r.inj?hap('error'):hap('success');if(r.gain)flash('rgba(125,255,154,.45)');agToast(r.msg);agDraw()}}
+function agRel(cid){const go=async()=>{const r=await agDo('ag_release',{cid});if(r){agToast(r.msg);agDraw()}};const t='Shartnomani bekor qilasizmi? Imzo uchun to‘langan ball qaytmaydi.';try{tg.showConfirm(t,ok=>{if(ok)go()})}catch(e){if(confirm(t))go()}}
+function agOpen(cid,oid){const c=AG.clients.find(x=>x.id===cid);const o=c&&c.offers.find(x=>x.id===oid);if(!o)return;AGN={cid,oid,quick:0,c,o};agNeg()}
+function agNeg(say,kind){const {c,o,quick}=AGN;const rate=quick?AG.qcomm:AG.comm;
+ sheet(`<div class="agneg"><div class="agclub">${o.flag}<b>${esc(o.club)}</b><small>${esc(c.name)} · ${c.pos} · ${c.ovr}</small></div>
+ <div class="agbub ${kind||''}" id="agbub">${esc(say||'Salom, agent! Bu futbolchi bizga yoqdi. Taklifimiz:')}</div>
+ <div class="agamt"><small>Transfer summasi</small><b>${o.amt}</b><span>Komissiyang (${rate}%): <em>+${Math.max(1,Math.round(o.amt*rate/100))} ball</em></span>${o.amt>o.start?`<span class="up">Boshlang‘ich taklifdan +${Math.round((o.amt/o.start-1)*100)}%</span>`:''}</div>
+ <div class="bal" style="text-align:center;margin:4px 0 8px">Ko‘proq so‘ra — lekin klub ketib qolishi mumkin!${o.round?` · ${o.round}/3 raund`:''}</div>
+ <div class="agpct">${AG.pct.map(p=>`<button onclick="agAct('counter',${p})">+${p}%<small>${Math.round(o.amt*(1+p/100))}</small></button>`).join('')}</div>
+ <button class="btn" onclick="agAct('accept')">✅ Qabul qilish · ${o.amt}</button><button class="btn ghostb" onclick="agAct('reject')">❌ Rad etish</button></div>`)}
+async function agAct(act,pct){const b={act,pct,quick:AGN.quick?1:0,cid:AGN.cid,oid:AGN.oid};tap();
+ const bub=$('agbub');bub.className='agbub think';bub.innerHTML='<i></i><i></i><i></i>';document.querySelectorAll('.agneg button').forEach(x=>x.disabled=true);
+ const [r]=await Promise.all([api('ag_neg',b),new Promise(z=>setTimeout(z,act==='reject'?200:900+Math.random()*700))]);
+ if(r.error){closeSheet();alertMsg(r.error);return}AG=r;if(r.balance!=null)$('ptsChip').textContent=r.balance+' ball';
+ if(r.result==='counter'){hap('warning');AGN.o=r.offer;agNeg(r.say,'cnt');return}
+ if(r.result==='deal'){hap('success');flash('rgba(125,255,154,.55)');sheet(`<div class="agneg done"><div class="ic">🤝</div><h2>BITIM!</h2><p>${esc(r.say)}</p>
+  <div class="agamt"><small>${esc(AGN.c.name)} → ${esc(AGN.o.club)}</small><b>${r.fee}</b><span>Komissiyang: <em>+${r.pts} ball</em> · obro‘ +${r.xp}</span>${r.up>0?`<span class="up">Muzokarada +${r.up}% ko‘proq olding!</span>`:''}</div>
+  ${r.lvup?`<div class="msg ok" style="font:italic 400 24px Anton;color:var(--gold)">⬆️ YANGI DARAJA: ${esc(r.title).toUpperCase()}</div>`:''}<button class="btn" onclick="closeSheet()">Zo‘r!</button></div>`);agDraw();return}
+ if(r.result==='walk'){hap('error');sheet(`<div class="agneg done"><div class="ic">🚪</div><h2>KLUB KETDI</h2><p>${esc(r.say)}</p><button class="btn ghostb" onclick="closeSheet()">Yopish</button></div>`);agDraw();return}
+ closeSheet();agDraw()}
+function agQk(){const q=AG.quick;let h=`<div class="panel"><div style="font:italic 400 26px Anton">TEZKOR BITIM</div><p class="lead" style="margin:4px 0 8px">Har kuni ${q.max} ta transfer. Klub taklif beradi — sen narxni ko‘tarishga urinasan. Bitim summasining ${AG.qcomm}% sening ballingga qo‘shiladi.</p><div class="bal">Bugun: ${q.max-q.left}/${q.max} · muvaffaqiyatli: ${q.won}</div></div>`;
+ if(q.deal){const p=q.deal.player,o=q.deal.offer;h+=`<div class="agc"><div class="agp"><div class="ago"><b>${p.ovr}</b><small>${p.pos}</small></div><div style="flex:1;min-width:0"><div class="agn">${esc(p.name)}</div><div class="bal">${p.age} yosh · transfer bozorida</div></div></div><button class="agof" onclick="agQOpen()"><span>${o.flag} ${esc(o.club)}</span><b>${o.amt}</b><em>Muzokara →</em></button></div>`}
+ else h+=q.left>0?`<button class="btn red" onclick="agQNew()">⚡ Keyingi bitim (${q.left} ta qoldi)</button>`:`<div class="panel bal">Bugungi bitimlar tugadi. Ertaga yana! Karyera rejimida mijozlaringni mashq qildir.</div>`;
+ $('agb').innerHTML=h}
+async function agQNew(){const r=await agDo('ag_quick');if(r){agDraw();agQOpen()}}
+function agQOpen(){const d=AG.quick.deal;if(!d)return;AGN={quick:1,c:d.player,o:d.offer};agNeg()}
+function agTop(){$('agb').innerHTML=`<div class="panel"><p class="lead" style="margin:0 0 8px">Haftalik reyting — shu haftada olingan komissiya bo‘yicha. Dushanba kuni TOP-3: +${AG.prizes.join(' / +')} ball.</p>${lb(AG.top)}</div>`}
 // ---- Russian UI (dictionary translation)
-const RU={'Lobbi':'Лобби','Karta':'Карта','Bozor':'Рынок','Duel':'Дуэль','O‘yinlar':'Игры','O‘YNASH':'ИГРАТЬ','Reklama ko‘r':'Смотри рекламу','Ko‘proq o‘yinlar':'Больше игр','Ko‘proq':'Больше','Turnir':'Турнир','Auksion':'Аукцион','Birja':'Биржа','Mavsum':'Сезон','Paket':'Пак','G‘ildirak':'Колесо','Savol':'Вопрос','Sovg‘a':'Подарок',
+const RU={'Futbol agenti':'Футбольный агент','FUTBOL AGENTI':'ФУТБОЛЬНЫЙ АГЕНТ','Karyera':'Карьера','Tezkor bitim':'Быстрая сделка','Mijozlarim':'Мои клиенты','Skaut hisoboti':'Отчёт скаута','Imzolash':'Подписать','Intensiv':'Интенсив','Muzokara →':'Переговоры →','Qabul qilish':'Принять','Rad etish':'Отклонить','BITIM!':'СДЕЛКА!','KLUB KETDI':'КЛУБ УШЁЛ','Lobbi':'Лобби','Karta':'Карта','Bozor':'Рынок','Duel':'Дуэль','O‘yinlar':'Игры','O‘YNASH':'ИГРАТЬ','Reklama ko‘r':'Смотри рекламу','Ko‘proq o‘yinlar':'Больше игр','Ko‘proq':'Больше','Turnir':'Турнир','Auksion':'Аукцион','Birja':'Биржа','Mavsum':'Сезон','Paket':'Пак','G‘ildirak':'Колесо','Savol':'Вопрос','Sovg‘a':'Подарок',
  'Kunlik paket':'Ежедневный пак','Paketni ochish':'Открыть пак','Kolleksiyam':'Моя коллекция','Kartangni yarat':'Создай карту','Kartani olish':'Получить карту','Ism':'Имя','Raqam':'Номер','Pozitsiya':'Позиция','Ko‘rsatkichlar':'Характеристики','Rasm':'Фото','Rasm tanlash':'Выбрать фото','Umumiy reyting':'Общий рейтинг',
  'Raqib topish':'Найти соперника','⚔️ Raqib topish':'⚔️ Найти соперника','Chaqirish':'Вызвать','Tarkibing':'Твой состав','Duel reytingi':'Рейтинг дуэлей','Do‘st kodi':'Код друга','Sotuvda':'В продаже','Sotish':'Продать','So‘nggi savdolar':'Последние сделки','Transfer bozori':'Трансферный рынок',
  'Darajang':'Твой уровень','Yutuqlar':'Достижения','Vazifalar':'Задания','Jamoang':'Твоя команда','Qo‘shish':'Добавить','Ertalabki eslatma':'Утреннее напоминание','Orqaga':'Назад','← Orqaga':'← Назад','Boshlash':'Начать','Yana o‘ynash':'Сыграть ещё','Haftalik reyting':'Недельный рейтинг',
