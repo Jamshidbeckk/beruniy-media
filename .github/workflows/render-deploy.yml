@@ -1,0 +1,20 @@
+name: render-deploy
+# Render'ning avtomatik yangilanishi ishlamay qolgani uchun: main'ga push bo'lganda
+# Render "Deploy Hook" havolasini chaqiradi. Havola GitHub secret RENDER_DEPLOY_HOOK da turadi
+# (Render → beruniy-fc-bot → Settings → Deploy Hook).
+on:
+  push:
+    branches: [main]
+    paths: ['bot/**']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Render deploy hook
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "RENDER_DEPLOY_HOOK secret qo'shilmagan — o'tkazib yuborildi"; exit 0; fi
+          curl -fsS -X POST "$HOOK"
