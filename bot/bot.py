@@ -1072,6 +1072,10 @@ def handle(u):
             ref = int(arg[4:]) if arg.startswith('ref_') and arg[4:].isdigit() else None
             register(m['from'], ref)
             STATE.pop(uid, None)
+            if re.fullmatch(r'ag_[0-9a-f]{12}', arg):       # «Futbol Agenti» iPhone app → link to this Telegram user
+                store.kv_set('agl:' + arg[3:], uid)
+                return send(chat, '✅ <b>Futbol Agenti</b> ilovasi Telegram hisobingizga ulandi!\nIlovaga qayting — boyligingiz endi agentlar reytingida ko‘rinadi.',
+                            reply_markup=app_btn())
             send(chat, '⚽', reply_markup=kb())
             return send(chat, START_TEXT.format(name=esc(m['from'].get('first_name', ''))), reply_markup=app_btn())
         if text.startswith('/id'):
@@ -3830,6 +3834,12 @@ def ag_week(wk=None):
     return store.kv_get(f'agw:{wk or week_id()}') or {}
 
 
+def pwa_top(n=20):
+    rows = [(int(k.split(':')[1]), json.loads(v)) for k, v in store.q("SELECT k, v FROM kv WHERE k LIKE 'agpwa:%'", (), True)]
+    rows.sort(key=lambda x: -x[1].get('w', 0))
+    return [{'name': t_name(u), 'worth': d.get('w', 0), 'uid': u} for u, d in rows[:n]]
+
+
 def ag_top():
     rows = [(int(k.split(':')[1]), json.loads(v)) for k, v in store.q("SELECT k, v FROM kv WHERE k LIKE 'ag2w:%'", (), True)]
     rows.sort(key=lambda x: -x[1])
@@ -3898,6 +3908,7 @@ def ag_action(uid, a, b):
     top = ag_top()[:10]
     out.update(res, rewards=pts, week=wk.get(str(uid), 0), balance=balance(uid), prizes=AG_WEEK_PRIZES,
                top=[{'name': t_name(u), 'score': agency.money(v), 'me': u == uid} for u, v in top],
+               ptop=[{'name': x['name'], 'score': agency.money(x['worth']), 'me': x['uid'] == uid} for x in pwa_top(10)],
                wtop=[{'name': t_name(int(u)), 'score': agency.money(v), 'me': int(u) == uid}
                      for u, v in sorted(wk.items(), key=lambda x: -x[1])[:10]])
     return out
@@ -4224,6 +4235,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         raw = self.path.split('?')[0]
+        if raw == '/agent/api/top':
+            return self._send(200, {'top': [{'name': x['name'], 'worth': x['worth']} for x in pwa_top(20)]})
         if raw == '/agent':                      # standalone «Futbol Agenti» PWA (iPhone: Add to Home Screen)
             self.send_response(301)
             self.send_header('Location', '/agent/')
@@ -4262,6 +4275,19 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         n = int(self.headers.get('Content-Length', 0))
+        if self.path == '/agent/api/score':
+            try:
+                b = json.loads(self.rfile.read(min(n, 4096)) or b'{}')
+                code = str(b.get('code') or '')
+                uid = store.kv_get('agl:' + code) if re.fullmatch(r'[0-9a-f]{12}', code) else None
+                if not uid:
+                    return self._send(200, {'linked': False})
+                w = max(0, min(int(float(b.get('worth') or 0)), 10_000_000_000))
+                store.kv_set(f'agpwa:{uid}', {'w': w, 's': int(b.get('season') or 1), 'at': iso()})
+                return self._send(200, {'linked': True, 'name': t_name(int(uid))})
+            except Exception:
+                traceback.print_exc()
+                return self._send(400, {'error': 'bad'})
         if self.path == '/tg':
             if self.headers.get('X-Telegram-Bot-Api-Secret-Token') != SECRET:
                 return self._send(403, b'no')

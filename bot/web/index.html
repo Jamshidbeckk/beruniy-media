@@ -1134,6 +1134,7 @@ async function agBuy(id){const r=await agDo('ag_buy',{id});if(r){hap('success');
 function agRetire(){const go=async()=>{const r=await agDo('ag_retire');if(r){flash('rgba(255,215,94,.8)');alertMsg(r.msg);AGT='ofis';agDraw()}};const t='Nafaqaga chiqasizmi? Agentlik yangidan boshlanadi.';try{tg.showConfirm(t,ok=>{if(ok)go()})}catch(e){if(confirm(t))go()}}
 // ---- Reyting
 function agTop(){$('agb').innerHTML=`<div class="sec" style="font-size:18px">💎 Eng boy agentlar</div><div class="panel">${lb(AG.top)}</div>
+ <div class="sec" style="font-size:18px">📱 iPhone ilovasi agentlari</div><div class="panel"><p class="lead" style="margin:0 0 8px">«Futbol Agenti» ilovasini o‘ynab, Sozlamalar → Telegram orqali ulanganlar. <a href="/agent/" onclick="try{tg.openLink(location.origin+'/agent/')}catch(e){};return false">Ilovani ochish</a></p>${lb(AG.ptop||[])}</div>
  <div class="sec" style="font-size:18px">📅 Haftalik daromad</div><div class="panel"><p class="lead" style="margin:0 0 8px">Shu hafta agentlik topgan daromad. Dushanba kuni TOP-3: +${AG.prizes.join(' / +')} bot ball.</p>${lb(AG.wtop)}</div>
  <div class="panel bal" style="line-height:1.5">Bot ballari yana: boylik ${fm(250000)}, ${fm(1e6)}, ${fm(5e6)}, ${fm(2e7)} va ${fm(AG.retire_at)} ga yetganda, hamda har mavsum oxirida beriladi.</div>`}
 // ---- Russian UI (dictionary translation)
