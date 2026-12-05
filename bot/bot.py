@@ -3820,327 +3820,87 @@ def on_inline(q):
     tg('answerInlineQuery', inline_query_id=q['id'], results=res, cache_time=60, is_personal=True)
 
 
-# ---- 26. football agent game: career (scout -> sign -> train -> negotiate -> sell) + daily quick deals
-AG_FIRST = ['Aziz', 'Bobur', 'Doniyor', 'Elyor', 'Farhod', 'G‘ayrat', 'Husan', 'Ilhom', 'Jahongir', 'Kamron', 'Lochin', 'Mirjalol',
-            'Nodir', 'Ravshan', 'Sherzod', 'Temur', 'Umid', 'Xurshid', 'Yusuf', 'Zafar', 'Javlon', 'Behruz', 'Sanjar', 'Asilbek',
-            'Diyorbek', 'Islom', 'Muhammadali', 'Sardorbek', 'Abdulaziz', 'Ulug‘bek']
-AG_LAST = ['Karimov', 'Toshev', 'Rahimov', 'Qodirov', 'Ergashev', 'Yo‘ldoshev', 'Nazarov', 'Sobirov', 'Ismoilov', 'Xolmatov',
-           'Mamatqulov', 'Rustamov', 'Jo‘rayev', 'Saidov', 'Abdullayev', 'Normatov', 'Haydarov', 'To‘xtayev', 'Ortiqov', 'Valiyev']
-AG_POS = ['GK', 'CB', 'LB', 'RB', 'CDM', 'CM', 'CAM', 'LW', 'RW', 'ST']
-# fictional clubs only: (name, flag, tier) — tier 0 local, 1 strong local, 2 abroad
-AG_CLUBS = [('Oltin Burgut', '🇺🇿', 0), ('Chorvoq FC', '🇺🇿', 0), ('Cho‘l Bo‘rilari', '🇺🇿', 0), ('Kumush Ot', '🇺🇿', 0),
-            ('Ipak Yo‘li FC', '🇺🇿', 0), ('Orol To‘lqini', '🇺🇿', 0), ('Registon Arslonlari', '🇺🇿', 1), ('Amudaryo Sherlari', '🇺🇿', 1),
-            ('Sharq Yulduzi', '🇺🇿', 1), ('Tog‘ Qoplonlari', '🇺🇿', 1), ('Bosfor Yulduzlari', '🇹🇷', 2), ('Sahro Lochinlari', '🇦🇪', 2),
-            ('Dengiz Ritsarlari', '🇵🇹', 2), ('Qizil Qal’a FC', '🇪🇸', 2), ('Alp Burgutlari', '🇩🇪', 2), ('Shimol Bo‘roni', '🇳🇱', 2)]
-AG_LV = [0, 50, 150, 300, 550, 900, 1400, 2100, 3000, 4200]
-AG_TITLES = ['Yangi agent', 'Mahalliy agent', 'Shahar agenti', 'Viloyat agenti', 'Milliy agent', 'Mashhur agent',
-             'Xalqaro agent', 'Top agent', 'Super agent', 'Afsonaviy agent']
-AG_COMM, AG_QCOMM = 0.6, 0.08         # career commission, quick-deal commission
-AG_QDAY, AG_SCOUT_FEE, AG_SCOUT_MAX, AG_HARD = 5, 10, 3, 15
-AG_PCT = (10, 20, 35, 50)
+# ---- 26. Futbol agenti 2.0 (agency management game, logic in agency.py)
+import agency
+agency.kv_get, agency.kv_set = store.kv_get, store.kv_set
 AG_WEEK_PRIZES = (100, 60, 40)
-
-
-def ag_value(ovr, age):
-    f = 1.25 if age <= 19 else 1.1 if age <= 21 else 1.0 if age <= 24 else 0.8
-    return max(10, round(2.2 * max(0, ovr - 48) ** 1.5 * f))
-
-
-def ag_level(xp):
-    lv = 0
-    while lv + 1 < len(AG_LV) and xp >= AG_LV[lv + 1]:
-        lv += 1
-    return lv
-
-
-def ag_slots(lv):
-    return min(5, 2 + lv // 2)
-
-
-def ag_name(rnd):
-    return f'{rnd.choice(AG_FIRST)} {rnd.choice(AG_LAST)}'
-
-
-def ag_club(rnd, value, lv=0):
-    tier = 2 if value >= 260 else 1 if value >= 120 else 0
-    if lv >= 6 and rnd.random() < 0.3:
-        tier = 2
-    opts = [c for c in AG_CLUBS if c[2] == tier]
-    return rnd.choice(opts)
-
-
-def ag_offer(rnd, value, lv, quick=False):
-    name, flag, _t = ag_club(rnd, value, lv)
-    amt = max(5, round(value * rnd.uniform(0.72, 1.08) * (1 + 0.02 * lv)))
-    return {'id': os.urandom(3).hex(), 'club': name, 'flag': flag, 'amt': amt, 'start': amt,
-            'max': max(amt + 2, round(amt * rnd.uniform(1.06, 1.38) * (1 + 0.01 * lv))), 'round': 0}
-
-
-def ag_prospect(rnd, lv):
-    age = rnd.randint(16, 20)
-    ovr = rnd.randint(50, 62 + min(lv, 6))
-    pot = min(94, ovr + rnd.randint(5, 18 + lv))
-    v = ag_value(ovr, age)
-    return {'id': os.urandom(3).hex(), 'name': ag_name(rnd), 'pos': rnd.choice(AG_POS), 'age': age, 'ovr': ovr, 'pot': pot,
-            'cost': round(v * 0.35) + 10}
-
-
-def ag_stars(pot):
-    return max(1, min(5, round((pot - 58) / 7)))
-
-
-def ag_load(uid):
-    s = store.kv_get(f'ag:{uid}') or {'xp': 0, 'earned': 0, 'deals': 0, 'clients': [], 'scout': [], 'hist': [], 'day': ''}
-    d = today().isoformat()
-    if s.get('day') != d:
-        rnd = random.SystemRandom()
-        lv = ag_level(s['xp'])
-        s['day'] = d
-        s['scout'] = [ag_prospect(rnd, lv) for _ in range(3)]
-        s['scouts'] = 0
-        for c in s['clients']:
-            c['trained'] = False
-            if c.get('inj', 0) > 0:
-                c['inj'] -= 1
-            v = ag_value(c['ovr'], c['age'])
-            k = rnd.choices([0, 1, 2], [max(10, 35 - lv * 3), 45, 20 + lv * 3])[0]
-            if c.get('inj'):
-                k = min(k, 1)
-            c['offers'] = [ag_offer(rnd, v * (0.75 if c.get('inj') else 1), lv) for _ in range(k)]
-            c['days'] = c.get('days', 0) + 1
-            if c['days'] % 20 == 0:
-                c['age'] += 1
-        store.kv_set(f'ag:{uid}', s)
-    return s
-
-
-def ag_pub_offer(o):
-    return {k: o[k] for k in ('id', 'club', 'flag', 'amt', 'start', 'round')}
 
 
 def ag_week(wk=None):
     return store.kv_get(f'agw:{wk or week_id()}') or {}
 
 
-def ag_quick(uid):
-    return store.kv_get(f'agq:{uid}:{today().isoformat()}') or {'n': 0, 'deal': None, 'won': 0}
+def ag_top():
+    rows = [(int(k.split(':')[1]), json.loads(v)) for k, v in store.q("SELECT k, v FROM kv WHERE k LIKE 'ag2w:%'", (), True)]
+    rows.sort(key=lambda x: -x[1])
+    return rows
 
 
-def ag_view(uid):
-    s = ag_load(uid)
-    lv = ag_level(s['xp'])
-    q = ag_quick(uid)
-    wk = ag_week()
-    top = sorted(wk.items(), key=lambda x: -x[1])[:10]
-    clients = []
-    for c in s['clients']:
-        clients.append({'id': c['id'], 'name': c['name'], 'pos': c['pos'], 'age': c['age'], 'ovr': c['ovr'], 'stars': ag_stars(c['pot']),
-                        'value': ag_value(c['ovr'], c['age']), 'trained': c.get('trained'), 'inj': c.get('inj', 0), 'paid': c.get('paid', 0),
-                        'grow': c['ovr'] - c.get('ovr0', c['ovr']), 'offers': [ag_pub_offer(o) for o in c.get('offers', [])]})
-    deal = q.get('deal')
-    return {'lv': lv + 1, 'title': AG_TITLES[lv], 'xp': s['xp'], 'lo': AG_LV[lv], 'hi': AG_LV[lv + 1] if lv + 1 < len(AG_LV) else None,
-            'slots': ag_slots(lv), 'clients': clients, 'earned': s['earned'], 'deals': s['deals'], 'week': wk.get(str(uid), 0),
-            'scout': [dict({k: p[k] for k in ('id', 'name', 'pos', 'age', 'ovr', 'cost')}, stars=ag_stars(p['pot'])) for p in s['scout']],
-            'scout_left': AG_SCOUT_MAX - s.get('scouts', 0), 'scout_fee': AG_SCOUT_FEE, 'hard_fee': AG_HARD, 'comm': int(AG_COMM * 100),
-            'qcomm': int(AG_QCOMM * 100), 'hist': s['hist'][:6], 'pct': AG_PCT, 'prizes': AG_WEEK_PRIZES,
-            'quick': {'left': AG_QDAY - q['n'], 'max': AG_QDAY, 'won': q['won'],
-                      'deal': (dict(deal, offer=ag_pub_offer(deal['offer'])) if deal else None)},
-            'top': [{'name': t_name(int(u)), 'score': v, 'me': int(u) == uid} for u, v in top], 'balance': balance(uid)}
-
-
-def ag_gain(uid, s, pts, xp):
-    s['xp'] += xp
-    s['earned'] += pts
-    if pts:
-        store.add_points(uid, quiz=pts)
-        wk = ag_week()
-        wk[str(uid)] = wk.get(str(uid), 0) + pts
-        store.kv_set(f'agw:{week_id()}', wk)
-
-
-def ag_sign(uid, pid):
+def ag_action(uid, a, b):
     with MKT_LOCK:
-        s = ag_load(uid)
-        p = next((x for x in s['scout'] if x['id'] == pid), None)
-        if not p:
-            return {'error': 'Bu futbolchi endi ro‘yxatda yo‘q'}
-        if len(s['clients']) >= ag_slots(ag_level(s['xp'])):
-            return {'error': 'Mijozlar uchun joy yo‘q. Avval kimnidir soting yoki darajangni oshiring'}
-        if balance(uid) < p['cost']:
-            return {'error': f'Ball yetmaydi: kerak {p["cost"]}, sizda {balance(uid)}'}
-        store.add_points(uid, pred=-p['cost'])
-        c = dict(p, ovr0=p['ovr'], paid=p['cost'], trained=False, inj=0, days=0, offers=[])
-        del c['cost']
-        s['clients'].append(c)
-        s['scout'] = [x for x in s['scout'] if x['id'] != pid]
-        store.kv_set(f'ag:{uid}', s)
-    return dict(ag_view(uid), ok=True, msg=f'✍️ {p["name"]} bilan shartnoma imzolandi!')
-
-
-def ag_rescout(uid):
-    with MKT_LOCK:
-        s = ag_load(uid)
-        if s.get('scouts', 0) >= AG_SCOUT_MAX:
-            return {'error': 'Bugungi skaut safarlari tugadi. Ertaga yangi ro‘yxat!'}
-        if balance(uid) < AG_SCOUT_FEE:
-            return {'error': f'Ball yetmaydi: {AG_SCOUT_FEE} kerak'}
-        store.add_points(uid, pred=-AG_SCOUT_FEE)
-        rnd = random.SystemRandom()
-        s['scouts'] = s.get('scouts', 0) + 1
-        s['scout'] = [ag_prospect(rnd, ag_level(s['xp'])) for _ in range(3)]
-        store.kv_set(f'ag:{uid}', s)
-    return dict(ag_view(uid), ok=True, msg='🔎 Skautlar yangi iqtidorlarni topdi!')
-
-
-def ag_train(uid, cid, hard):
-    rnd = random.SystemRandom()
-    with MKT_LOCK:
-        s = ag_load(uid)
-        c = next((x for x in s['clients'] if x['id'] == cid), None)
-        if not c:
-            return {'error': 'Futbolchi topilmadi'}
-        if c.get('trained'):
-            return {'error': 'Bugun mashq qildi. Ertaga yana!'}
-        if c.get('inj'):
-            return {'error': f'Jarohatlangan: yana {c["inj"]} kun dam olishi kerak'}
-        if hard and balance(uid) < AG_HARD:
-            return {'error': f'Ball yetmaydi: {AG_HARD} kerak'}
-        gap = c['pot'] - c['ovr']
-        pool = [1, 1, 2, 2, 3] if gap > 10 else [0, 1, 1, 2] if gap > 4 else [0, 0, 1] if gap > 0 else [0]
-        g = rnd.choice(pool)
-        inj = False
-        if hard:
-            store.add_points(uid, pred=-AG_HARD)
-            g += rnd.choice([1, 1, 2]) if gap > 0 else 0
-            if rnd.random() < 0.12:
-                inj, g = True, 0
-                c['inj'] = 2
-                c['offers'] = c.get('offers', [])[:1]
-        g = min(g, max(0, gap))
-        c['ovr'] += g
-        c['trained'] = True
-        s['xp'] += 1
-        store.kv_set(f'ag:{uid}', s)
-    if inj:
-        msg = f'🤕 {c["name"]} intensiv mashqda jarohat oldi — 2 kun dam oladi'
-    elif g:
-        msg = f'📈 {c["name"]}: reyting +{g} → {c["ovr"]}'
-    elif gap <= 0:
-        msg = f'{c["name"]} o‘z cho‘qqisiga yetdi — sotish vaqti!'
-    else:
-        msg = f'{c["name"]} bugun o‘smadi. Ertaga omad!'
-    return dict(ag_view(uid), ok=True, msg=msg, gain=g, inj=inj)
-
-
-def ag_release(uid, cid):
-    with MKT_LOCK:
-        s = ag_load(uid)
-        if not any(x['id'] == cid for x in s['clients']):
-            return {'error': 'Futbolchi topilmadi'}
-        s['clients'] = [x for x in s['clients'] if x['id'] != cid]
-        store.kv_set(f'ag:{uid}', s)
-    return dict(ag_view(uid), ok=True, msg='Shartnoma bekor qilindi')
-
-
-AG_SAY = {
-    'yes': ['Kelishdik! Qo‘l berib ko‘rishamiz 🤝', 'Mayli, shartlaringizga roziman!', 'Bu futbolchi bizga juda kerak — imzolaymiz!'],
-    'counter': ['Qimmat… Lekin mana bizning yangi taklif:', 'Hmm. Biroz ko‘taramiz, ammo oxirgi marta:', 'Direktor bilan gaplashdim. Taklifimiz:'],
-    'walk': ['Yo‘q, bu juda qimmat. Biz boshqa futbolchi qidiramiz.', 'Muzokara tugadi. Xayr!', 'Bu narxga butun jamoani sotib olsa bo‘ladi 😤'],
-}
-
-
-def ag_neg(uid, b):
-    rnd = random.SystemRandom()
-    quick = bool(b.get('quick'))
-    act = b.get('act')
-    if act not in ('accept', 'counter', 'reject'):
-        return {'error': 'Noma’lum harakat'}
-    with MKT_LOCK:
-        s = ag_load(uid)
-        lv = ag_level(s['xp'])
-        if quick:
-            qk = f'agq:{uid}:{today().isoformat()}'
-            q = ag_quick(uid)
-            deal = q.get('deal')
-            if not deal:
-                return {'error': 'Faol bitim yo‘q'}
-            o, c = deal['offer'], deal['player']
-        else:
-            c = next((x for x in s['clients'] if x['id'] == b.get('cid')), None)
-            o = c and next((x for x in c.get('offers', []) if x['id'] == b.get('oid')), None)
-            if not o:
-                return {'error': 'Bu taklif endi amal qilmaydi'}
-        rate = AG_QCOMM if quick else AG_COMM
-        res = {'ok': True}
-        done = gone = False
-        if act == 'reject':
-            gone = True
-            res.update(result='reject', say='Siz taklifni rad etdingiz.')
-        elif act == 'accept':
-            done = True
-        else:
+        s = agency.load(uid, today().isoformat())
+        if not store.kv_get(f'ag2r:{uid}'):          # refund points spent in the first (v1) agent game
+            store.kv_set(f'ag2r:{uid}', 1)
+            old = store.kv_get(f'ag:{uid}') or {}
+            back = sum(int(c.get('paid', 0)) for c in old.get('clients', []))
+            if back:
+                store.add_points(uid, quiz=back)
+                agency.note(s, '🎁', f'Eski agent o‘yinidagi mijozlar uchun to‘lagan {back} ballingiz qaytarildi')
+        e0 = s['earned']
+        res = {}
+        if a == 'ag':
+            pass
+        elif a == 'ag_next':
+            res = agency.act_next(s)
+        elif a == 'ag_sign':
+            res = agency.act_sign(s, b.get('id'))
+        elif a == 'ag_scout':
+            res = agency.act_rescout(s)
+        elif a == 'ag_pitch':
+            res = agency.act_pitch(s, b.get('cid'), b.get('club'))
+        elif a == 'ag_release':
+            res = agency.act_release(s, b.get('cid'))
+        elif a == 'ag_offer':
             try:
-                pct = int(b.get('pct'))
+                pct = int(b.get('pct') or 0)
             except (TypeError, ValueError):
-                return {'error': 'Foizni tanlang'}
-            if pct not in AG_PCT:
-                return {'error': 'Foizni tanlang'}
-            ask = round(o['amt'] * (1 + pct / 100))
-            if ask <= o['max']:
-                o['amt'] = ask
-                done = True
-            else:
-                walk = 0.3 + 0.2 * o['round'] + (ask / o['max'] - 1) * 1.2
-                if o['round'] >= 2 or rnd.random() < walk:
-                    gone = True
-                    res.update(result='walk', say=rnd.choice(AG_SAY['walk']))
-                else:
-                    o['round'] += 1
-                    o['amt'] = max(o['amt'] + 1, round(o['amt'] + (o['max'] - o['amt']) * rnd.uniform(0.35, 0.85)))
-                    res.update(result='counter', say=rnd.choice(AG_SAY['counter']), offer=ag_pub_offer(o), ask=ask)
-        if done:
-            fee = o['amt']
-            pts = max(1, round(fee * rate))
-            xp = (3 if quick else 10) + pts // (5 if quick else 10)
-            ag_gain(uid, s, pts, xp)
-            s['deals'] += 1
-            up = round((o['amt'] / o['start'] - 1) * 100)
-            s['hist'].insert(0, {'name': c['name'], 'club': o['club'], 'flag': o['flag'], 'fee': fee, 'pts': pts, 'quick': quick,
-                                 'profit': (pts - c.get('paid', 0)) if not quick else pts})
-            s['hist'] = s['hist'][:20]
-            if not quick:
-                s['clients'] = [x for x in s['clients'] if x['id'] != c['id']]
-            res.update(result='deal', say=rnd.choice(AG_SAY['yes']), fee=fee, pts=pts, xp=xp, up=up,
-                       lvup=ag_level(s['xp']) > lv, title=AG_TITLES[ag_level(s['xp'])])
-        if gone and not quick:
-            c['offers'] = [x for x in c['offers'] if x['id'] != o['id']]
-        if quick:
-            if done or gone:
-                q['deal'] = None
-                q['won'] += 1 if done else 0
-            store.kv_set(qk, q)
-        store.kv_set(f'ag:{uid}', s)
-    return dict(ag_view(uid), **res)
-
-
-def ag_quick_new(uid):
-    rnd = random.SystemRandom()
-    with MKT_LOCK:
-        s = ag_load(uid)
-        q = ag_quick(uid)
-        if q.get('deal'):
-            return ag_view(uid)
-        if q['n'] >= AG_QDAY:
-            return {'error': f'Bugungi {AG_QDAY} ta bitim tugadi. Ertaga yana!'}
-        it = rnd.choice([x for x in POOL if x['id'] != 'murabbiy'])
-        age = rnd.randint(18, 31)
-        ovr = rnd.randint(60, 86)
-        lv = ag_level(s['xp'])
-        p = {'id': 'q', 'name': it['name'], 'pos': it['pos'], 'age': age, 'ovr': ovr}
-        q['deal'] = {'player': p, 'offer': ag_offer(rnd, ag_value(ovr, age), lv, True)}
-        q['n'] += 1
-        store.kv_set(f'agq:{uid}:{today().isoformat()}', q)
-    return ag_view(uid)
+                pct = 0
+            res = agency.act_offer(s, b.get('oid'), b.get('act'), pct)
+        elif a == 'ag_sponsor':
+            res = agency.act_sponsor(s, b.get('oid'), bool(b.get('yes')))
+        elif a == 'ag_raise':
+            res = agency.act_raise(s, b.get('cid'))
+        elif a == 'ag_up':
+            res = agency.act_upgrade(s, b.get('k'))
+        elif a == 'ag_buy':
+            res = agency.act_buy(s, b.get('id'))
+        elif a == 'ag_retire':
+            res = agency.act_retire(s)
+            if res.get('new'):
+                s = res.pop('new')
+        else:
+            return {'error': 'Noma’lum amal'}
+        if res.get('error'):
+            return res
+        pts = []
+        for p, why in agency.rewards(s):
+            store.add_points(uid, quiz=p)
+            pts.append({'pts': p, 'why': why})
+        got = s['earned'] - e0
+        if got > 0:
+            wk = ag_week()
+            wk[str(uid)] = wk.get(str(uid), 0) + got
+            store.kv_set(f'agw:{week_id()}', wk)
+        agency.save(uid, s)
+        store.kv_set(f'ag2w:{uid}', agency.worth(s))
+    out = agency.view(s)
+    wk = ag_week()
+    top = ag_top()[:10]
+    out.update(res, rewards=pts, week=wk.get(str(uid), 0), balance=balance(uid), prizes=AG_WEEK_PRIZES,
+               top=[{'name': t_name(u), 'score': agency.money(v), 'me': u == uid} for u, v in top],
+               wtop=[{'name': t_name(int(u)), 'score': agency.money(v), 'me': int(u) == uid}
+                     for u, v in sorted(wk.items(), key=lambda x: -x[1])[:10]])
+    return out
 
 
 def ag_weekly():
@@ -4155,25 +3915,7 @@ def ag_weekly():
     for i, (u, v) in enumerate(top):
         pr = AG_WEEK_PRIZES[i]
         store.add_points(int(u), quiz=pr)
-        send(int(u), f'💼 Agentlar reytingi: o‘tgan haftada {i + 1}-o‘rin ({v} ball komissiya)! Mukofot: +{pr} ball', reply_markup=app_btn())
-
-
-def ag_action(uid, a, b):
-    if a == 'ag':
-        return ag_view(uid)
-    if a == 'ag_sign':
-        return ag_sign(uid, b.get('id'))
-    if a == 'ag_scout':
-        return ag_rescout(uid)
-    if a == 'ag_train':
-        return ag_train(uid, b.get('cid'), bool(b.get('hard')))
-    if a == 'ag_release':
-        return ag_release(uid, b.get('cid'))
-    if a == 'ag_neg':
-        return ag_neg(uid, b)
-    if a == 'ag_quick':
-        return ag_quick_new(uid)
-    return {'error': 'Noma’lum amal'}
+        send(int(u), f'💼 Agentlar reytingi: o‘tgan haftada {i + 1}-o‘rin (daromad {agency.money(v)})! Mukofot: +{pr} ball', reply_markup=app_btn())
 
 
 def x25_tick():
