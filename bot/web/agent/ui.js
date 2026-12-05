@@ -1,105 +1,162 @@
-// ---- Futbol agenti 2.0 (agentlik boshqaruvi)
-let AG=null,AGT='ofis',AGN=null;
-const fm=n=>{n=Math.round(n||0);const a=Math.abs(n),s=a>=1e6?(a/1e6).toFixed(1).replace('.0','')+'M':a>=1e4?Math.round(a/1e3)+'K':a>=1e3?(a/1e3).toFixed(1).replace('.0','')+'K':a;return (n<0?'-':'')+'$'+s};
-const agMood=h=>h>=65?'😃':h>=45?'🙂':h>=30?'😐':'😠';
-function agStars(n){return '★'.repeat(n)+'<i>'+'★'.repeat(5-n)+'</i>'}
-function agToast(t){const e=document.createElement('div');e.className='agtoast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2800)}
-async function agentView(){const r=await api('ag');agSet(r);agDraw()}
-function agSet(r){AG=r;if(r.ach&&r.ach.length){hap('success');flash('rgba(255,215,94,.6)');r.ach.forEach((x,i)=>setTimeout(()=>agToast(x),i*1600))}}
-async function agDo(a,b){const r=await api(a,b||{});if(r.error){alertMsg(r.error);return null}agSet(r);return r}
-function agDraw(){const r=AG;if(!$('fx'))return;const nx=r.access<10?r.leagues[r.access].need:100,pv=r.access<10?r.leagues[r.access-1].need:0,pr=Math.min(100,Math.round((r.rep-pv)/Math.max(1,nx-pv)*100));
- const nin=r.inbox.length,nw=r.clients.filter(c=>c.want).length;
- fx(`<div class="panel agh"><div class="agt"><span>💼</span><div><div style="font:italic 400 28px Anton;line-height:1">AGENTLIGIM</div><small>${esc(r.title)} · ${r.season}-mavsum, ${r.wk}/${r.weeks}-hafta</small></div><b>${fm(r.cash)}<small>hisobda</small></b></div>
- <div class="agbar"><i style="width:${pr}%"></i></div><div class="bal" style="margin-top:6px">Obro‘ ${r.rep}/100 · ${r.leagues.filter(l=>l.open).map(l=>l.flag).join('')} ligalar ochiq${r.access<10?` · keyingisi: ${r.leagues[r.access].flag} (${nx})`:''}</div>
- <div class="agflow"><span>📥 ${fm(r.income)}<small>haftalik daromad</small></span><span>📤 ${fm(r.cost)}<small>ofis xarajati</small></span><span>💎 ${fm(r.worth)}<small>boylik</small></span></div>
- <button class="agnext" onclick="agNext()"><b>▶ KEYINGI HAFTA</b><small>${r.season}-mavsum · ${r.wk}/${r.weeks}-hafta</small></button></div>
- <div class="agtabs t5">${[['ofis','🏢','Ofis',nin],['mij','👥','Mijozlar',nw],['sk','🔎','Skaut',0],['biz','💎','Biznes',0],['top','📊','Statistika',0]].map(t=>`<button class="${AGT===t[0]?'on':''}" onclick="AGT='${t[0]}';agDraw()">${t[1]}<br>${t[2]}${t[3]?`<em>${t[3]}</em>`:''}</button>`).join('')}</div><div id="agb"></div>`);
- ({ofis:agOfis,mij:agMij,sk:agSk,biz:agBiz,top:agTop})[AGT]()}
-async function agNext(){const b=document.querySelector('.agnext');if(b)b.disabled=true;tap();const r=await agDo('ag_next');if(!r){agDraw();return}
- const ev=(r.events||[]).filter(e=>!e.startsWith('🔎'));if(ev.length){sheet(`<div class="agneg"><div style="font:italic 400 30px Anton">${r.wk===1?`${r.season-1}-MAVSUM YAKUNI`:'HAFTA NATIJALARI'}</div><div class="bal" style="margin:2px 0 10px">Daromad ${fm(r.last&&r.last.inc)} · xarajat ${fm(r.last&&r.last.cost)}</div>
-  <div class="aglog" style="text-align:left">${ev.map(e=>`<div><i>${esc(e.split(' ')[0])}</i><span>${esc(e.slice(e.indexOf(' ')+1))}</span></div>`).join('')}</div><button class="btn" onclick="closeSheet()">Davom etish</button></div>`)}
- else agToast(`▶ ${r.wk}-hafta · +${fm(r.last&&r.last.inc)}`);agDraw()}
-// ---- Ofis: inbox + log
-function agOfis(){const r=AG;let h='';const want=r.clients.filter(c=>c.want);
- if(want.length)h+=want.map(c=>`<button class="agalert" onclick="AGT='mij';agDraw()">😠 <b>${esc(c.name)}</b> ${c.want==='money'?'ko‘proq maosh':'kattaroq klub'} xohlaydi — ${c.want_left} hafta qoldi</button>`).join('');
- h+=`<div class="sec" style="font-size:18px">📬 Xabarlar <span class="bal">${r.inbox.length}</span></div>`;
- if(!r.inbox.length)h+=`<div class="panel bal" style="line-height:1.5">Hozircha takliflar yo‘q. «Keyingi hafta»ni bosing yoki «Mijozlar» bo‘limida klublarga o‘zingiz qo‘ng‘iroq qiling.</div>`;
- for(const o of r.inbox){if(o.type==='offer'){const c=o.clubd;h+=`<div class="agc agoff"><div class="agrow"><span class="agfl">${c.flag}</span><div style="flex:1;min-width:0"><div class="agn">${esc(c.name)}${o.renew?' <small class="tag">uzaytirish</small>':''}</div><div class="bal">${esc(o.player.name)} (${o.player.ovr}) uchun · ${o.left<=0?'oxirgi hafta':o.left+' hafta amal qiladi'}</div></div><b class="agbig">${fm(o.sal)}<small>/hafta</small></b></div>
-  <div class="agchips"><span>${o.yrs} yil</span>${o.fee?`<span>transfer ${fm(o.fee)}</span>`:''}<span>sizga ${fm(o.afee)} + ${fm(o.sal*.1)}/hafta</span><span>${agMood(o.mood)} futbolchi</span>${o.bribe?'<span class="bad">🤫 yashirin taklif</span>':''}</div>
-  <button class="agof" onclick="agOpen('${o.id}')"><span>Muzokara qilish</span><em>→</em></button></div>`}
- else if(o.type==='sponsor')h+=`<div class="agc agsp"><div class="agrow"><span class="agfl">🤝</span><div style="flex:1;min-width:0"><div class="agn">«${esc(o.brand)}»</div><div class="bal">${esc(o.player.name)}ga homiylik · ${o.weeks} hafta</div></div><b class="agbig">${fm(o.weekly)}<small>/hafta</small></b></div>
-  <div class="bal" style="margin:6px 0">Sizning ulushingiz: <b style="color:#7dff9a">+${fm(o.weekly*.1)}/hafta</b> · futbolchi xursand bo‘ladi</div><div class="agbtn"><button onclick="agSp('${o.id}',1)">✅ Qabul</button><button class="hard" onclick="agSp('${o.id}',0)">Rad etish</button></div></div>`}
- h+=`<div class="sec" style="font-size:18px">📰 Yangiliklar</div><div class="panel aglog">${r.log.map(l=>`<div><i>${esc(l.i)}</i><span>${esc(l.t)}<small>${esc(l.w)}</small></span></div>`).join('')}</div>`;
- $('agb').innerHTML=h}
-async function agSp(oid,yes){const r=await agDo('ag_sponsor',{oid,yes:yes?1:0});if(r){if(yes){hap('success');flash('rgba(125,255,154,.45)')}agToast(r.msg);agDraw()}}
-// ---- Mijozlar
-function agPCard(c,act,extra,below){const cl=c.club;return `<div class="agc${c.want?' inj':''}"><div class="agp"><div class="ago"><b>${c.ovr}</b><small>${c.pos}</small></div><div style="flex:1;min-width:0"><div class="agn">${esc(c.name)}</div><div class="ags">${agStars(c.stars)} <span>${c.age} yosh</span></div>
- <div class="bal">${cl?`${cl.flag} ${esc(cl.name)}`:'🆓 Erkin agent (klubsiz)'}</div>${extra||''}</div>${act||''}</div>${below||''}</div>`}
-function agMij(){const r=AG;let h=`<div class="sec" style="font-size:18px">Mijozlarim <span class="bal">${r.clients.length}/${r.slots}</span></div>`;
- if(!r.clients.length)h+=`<div class="panel bal">Mijoz yo‘q. «Skaut» bo‘limidan iqtidor toping.</div>`;
- for(const c of r.clients){h+=agPCard(c,'','',`
-  <div class="agstat"><span>${c.club?fm(c.sal)+'<small>maosh/hafta</small>':'—<small>maosh yo‘q</small>'}</span><span>${c.club?Math.ceil(c.left/20*10)/10+' yil<small>'+c.left+' hafta</small>':'—<small>shartnoma</small>'}</span><span>${c.form?c.form.toFixed(1):'—'}<small>forma</small></span><span>${agMood(c.happy)} ${c.happy}<small>kayfiyat</small></span></div>
-  <div class="bal" style="margin:2px 0 4px">⚽ ${c.goals} gol, ${c.apps} o‘yin · qiymati ${fm(c.value)} · bozor maoshi ${fm(c.fair)}${c.sp?` · 🤝 ${esc(c.sp.brand)} ${fm(c.sp.weekly)}/hafta`:''}</div>
-  ${c.want?`<div class="agi">😠 ${c.want==='money'?'Ko‘proq maosh xohlaydi':'Kattaroq klubga o‘tmoqchi'} — ${c.want_left} hafta qoldi, aks holda raqib agentlikka ketadi!</div>`:''}
-  <div class="agbtn"><button onclick="agPitchSheet('${c.id}')">📞 Klubga taklif<small>bu hafta ${r.pitches} ta qo‘ng‘iroq</small></button><button class="hard" onclick="agRaise('${c.id}')" ${c.club?'':'disabled style="opacity:.4;grid-column:auto"'}>💰 Maoshni oshirish<small>klub bilan gaplash</small></button></div>
-  <button class="agrel" onclick="agRel('${c.id}')">Hamkorlikni tugatish</button>`)}
- $('agb').innerHTML=h}
-function agPitchSheet(cid){const c=AG.clients.find(x=>x.id===cid);if(!c)return;
- sheet(`<div class="agneg"><div style="font:italic 400 28px Anton">KLUBGA QO‘NG‘IROQ</div><div class="bal" style="margin:4px 0 10px">${esc(c.name)} · ${c.pos} · reyting ${c.ovr}. Klub darajasi futbolchidan ancha yuqori bo‘lsa, rad etishi mumkin. Bu hafta ${AG.pitches} ta qo‘ng‘iroq qoldi.</div>
- ${AG.leagues.map(l=>`<div class="aglg${l.open?'':' lock'}"><div class="aglgh">${l.flag} ${esc(l.name)}${l.open?'':` <small>🔒 obro‘ ${l.need}</small>`}</div>${l.open?`<div class="agcl">${l.clubs.map(k=>`<button onclick="agPitch('${cid}','${k.id}')" class="${k.lvl>c.ovr+6?'hi':k.lvl<c.ovr-8?'lo':''}${c.club&&c.club.id===k.id?' cur':''}" ${c.club&&c.club.id===k.id?'disabled':''}><b>${k.lvl}</b>${esc(k.name)}</button>`).join('')}</div>`:''}</div>`).join('')}
- <button class="btn ghostb" style="margin-top:10px" onclick="closeSheet()">Yopish</button></div>`)}
-async function agPitch(cid,club){const r=await agDo('ag_pitch',{cid,club});if(!r)return;if(r.pitched){hap('success');closeSheet();agDraw();agOpen(r.oid)}else{hap('error');agToast(r.msg);agPitchSheet(cid)}}
-async function agRaise(cid){const r=await agDo('ag_raise',{cid});if(r){agToast(r.msg);agDraw()}}
-function agRel(cid){const go=async()=>{const r=await agDo('ag_release',{cid});if(r){agToast(r.msg);agDraw()}};const t='Bu futbolchi bilan hamkorlikni tugatasizmi? Uning maoshidan ulush olmay qolasiz.';try{tg.showConfirm(t,ok=>{if(ok)go()})}catch(e){if(confirm(t))go()}}
-// ---- negotiation
-function agOpen(oid){const o=AG.inbox.find(x=>x.id===oid);if(!o)return;AGN={o};agNeg()}
-function agNeg(say,kind){const o=AGN.o,c=o.clubd;
- sheet(`<div class="agneg"><div class="agclub">${c.flag}<b>${esc(c.name)}</b><small>${esc(c.league)} · klub darajasi ${c.lvl} · ${esc(o.player.name)} (${o.player.ovr})</small></div>
- <div class="agbub ${kind||''}" id="agbub">${esc(say||(o.renew?'Shartnomani uzaytirmoqchimiz. Shartlarimiz:':'Salom, agent! Futbolchingiz bizga yoqdi. Shartlarimiz:'))}</div>
- <div class="agamt"><small>Futbolchi maoshi</small><b>${fm(o.sal)}<i>/hafta</i></b><span>${o.yrs} yillik shartnoma${o.fee?` · transfer ${fm(o.fee)}`:''}</span>
- <span>Sizga: <em>${fm(o.afee)}</em> bir martalik + <em>${fm(o.sal*.1)}/hafta</em></span>${o.sal>o.start?`<span class="up">Boshlang‘ich taklifdan +${Math.round((o.sal/o.start-1)*100)}%</span>`:''}</div>
- <div class="agmood">${agMood(o.mood)} <b>${esc(o.player.name)}</b>: ${o.mood>=60?'«Zo‘r taklif, roziman!»':o.mood>=40?'«Yomon emas…»':o.mood>=30?'«Unchalik yoqmayapti.»':'«Bunga rozi bo‘lmayman!»'}${o.player.sal?` <small>hozir ${fm(o.player.sal)}</small>`:''}</div>
- <div class="bal" style="text-align:center;margin:4px 0 8px">Ko‘proq so‘ra — lekin klub ketib qolishi mumkin!${o.round?` · ${o.round}/3 raund`:''}</div>
- <div class="agpct">${AG.pct.map(p=>`<button onclick="agAct('counter',${p})">+${p}%<small>${fm(o.sal*(1+p/100))}</small></button>`).join('')}</div>
- <button class="btn" onclick="agAct('accept')">✅ Qabul qilish</button>
- ${o.bribe?`<div class="agbribe">🤫 Klub direktori yashirincha <b>${fm(o.bribe)}</b> «sovg‘a» taklif qilyapti — agar maoshni 10% kamroq qilib hoziroq imzolasangiz. Futbolchi norozi bo‘ladi, gazetalar bilib qolsa — obro‘ va jarima!<button onclick="agAct('bribe')">Pulni olish</button></div>`:''}
- <button class="btn ghostb" onclick="agAct('reject')">❌ Rad etish</button></div>`)}
-async function agAct(act,pct){const o=AGN.o;tap();const bub=$('agbub');bub.className='agbub think';bub.innerHTML='<i></i><i></i><i></i>';document.querySelectorAll('.agneg button').forEach(x=>x.disabled=true);
- const [r]=await Promise.all([api('ag_offer',{oid:o.id,act,pct}),new Promise(z=>setTimeout(z,act==='reject'?200:900+Math.random()*700))]);
- if(r.error){closeSheet();alertMsg(r.error);return}agSet(r);
- if(r.result==='counter'){hap('warning');AGN.o=r.inbox.find(x=>x.id===o.id)||o;agNeg(r.say,'cnt');return}
- if(r.result==='player_no'){hap('error');AGN.o=r.inbox.find(x=>x.id===o.id)||o;agNeg(r.say+' Maoshni ko‘taring yoki rad eting.','cnt');return}
- if(r.result==='deal'){hap('success');flash('rgba(125,255,154,.55)');sheet(`<div class="agneg done"><div class="ic">${r.bribe?'🤫':'🤝'}</div><h2>BITIM!</h2><p>${esc(r.say)}</p>
-  <div class="agamt"><small>${esc(o.player.name)} → ${esc(o.clubd.name)}</small><b>${fm(r.afee)}</b><span>bir martalik agent haqi${r.bribe?` + ${fm(r.bribe)} yashirin`:''}</span><span>va har hafta <em>+${fm(r.weekly)}</em></span>${r.up>0?`<span class="up">Muzokarada +${r.up}% ko‘proq olding!</span>`:''}</div>
-  <button class="btn" onclick="closeSheet()">Zo‘r!</button></div>`);agDraw();return}
- if(r.result==='walk'){hap('error');sheet(`<div class="agneg done"><div class="ic">🚪</div><h2>KLUB KETDI</h2><p>${esc(r.say)}</p><button class="btn ghostb" onclick="closeSheet()">Yopish</button></div>`);agDraw();return}
- closeSheet();agDraw()}
-// ---- Skaut
-function agSk(){const r=AG;let h=`<div class="sec" style="font-size:18px">🔎 Yosh iqtidorlar</div><div class="bal" style="margin:-4px 0 8px">Skaut hisoboti har 4 haftada yangilanadi. Salohiyat (★) qancha yuqori bo‘lsa, shuncha o‘sadi.</div>`;
- const sign=p=>`<button class="agsign" onclick="agSign('${p.id}')" ${r.rep<p.req?'disabled':''}>${r.rep<p.req?'🔒 obro‘ '+p.req:'Imzolash'}<small>${p.cost?fm(p.cost):'bepul'}</small></button>`;
- h+=r.scout.map(p=>agPCard(p,sign(p),p.acad?'<div class="bal" style="color:#ffd34d">🎓 akademiya</div>':'')).join('')||'<div class="panel bal">Ro‘yxat bo‘sh.</div>';
- h+=`<button class="btn ghostb" onclick="agScout()">🔄 Hoziroq yangi hisobot · ${fm(r.rescout)}</button>`;
- if(r.rivals.length)h+=`<div class="sec" style="font-size:18px">🦊 Raqiblarning norozi mijozlari</div><div class="bal" style="margin:-4px 0 8px">Boshqa agentliklardan ketmoqchi bo‘lgan tajribali futbolchilar.</div>`+r.rivals.map(p=>agPCard(p,sign(p),`<div class="bal">«${esc(p.rival)}» mijozi · ${fm(p.sal)}/hafta</div>`)).join('');
- $('agb').innerHTML=h}
-async function agSign(id){const r=await agDo('ag_sign',{id});if(r){hap('success');flash('rgba(255,215,94,.5)');agToast(r.msg);agDraw()}}
-async function agScout(){const r=await agDo('ag_scout');if(r){tap();agToast(r.msg);agDraw()}}
-// ---- Biznes
-function agBiz(){const r=AG;let h=`<div class="sec" style="font-size:18px">🏢 Agentlik xodimlari</div>`;
- h+=r.staff.map(s=>`<div class="sitem"><i>${s.icon}</i><div>${esc(s.name)} <span style="color:var(--gold)">${s.lv?s.lv+'-daraja':'yo‘q'}</span><small>${esc(s.what)}${s.k==='office'?` · ${r.slots} ta joy`:''}</small></div>${s.price?`<button onclick="agUp('${s.k}')">${fm(s.price)}</button>`:'<span class="bal">MAX</span>'}</div>`).join('');
- h+=`<div class="bal" style="margin:2px 0 10px">Haftalik xarajat: ${fm(r.cost)} (ijara va maoshlar)</div><div class="sec" style="font-size:18px">💎 Hashamat</div>`;
- h+=r.lux.map(l=>`<div class="sitem"><i>${l.icon}</i><div>${esc(l.name)}<small>${l.own?'sizniki ✔':'boylik va obro‘ uchun'}</small></div>${l.own?'<span class="bal">✔</span>':`<button onclick="agBuy('${l.id}')">${fm(l.price)}</button>`}</div>`).join('');
- const p=Math.min(100,Math.round(r.worth/r.retire_at*100));
- h+=`<div class="panel" style="margin-top:12px"><div style="font:italic 400 24px Anton">🏖 NAFAQAGA CHIQISH</div><p class="lead" style="margin:4px 0 8px">Boyligingiz ${fm(r.retire_at)} ga yetganda nafaqaga chiqib, yangi karyerani kattaroq boshlang‘ich pul bilan boshlaysiz.${r.retired?` Siz ${r.retired} marta nafaqaga chiqqansiz.`:''}</p>
- <div class="agbar"><i style="width:${p}%"></i></div><div class="bal" style="margin:6px 0 10px">${fm(r.worth)} / ${fm(r.retire_at)}</div><button class="btn" ${p<100?'disabled':''} onclick="agRetire()">Nafaqaga chiqish</button></div>`;
- $('agb').innerHTML=h}
-async function agUp(k){const r=await agDo('ag_up',{k});if(r){hap('success');agToast(r.msg);agDraw()}}
-async function agBuy(id){const r=await agDo('ag_buy',{id});if(r){hap('success');flash('rgba(255,215,94,.6)');agToast(r.msg);agDraw()}}
-function agRetire(){const go=async()=>{const r=await agDo('ag_retire');if(r){flash('rgba(255,215,94,.8)');alertMsg(r.msg);AGT='ofis';agDraw()}};const t='Nafaqaga chiqasizmi? Agentlik yangidan boshlanadi.';try{tg.showConfirm(t,ok=>{if(ok)go()})}catch(e){if(confirm(t))go()}}
-// ---- Statistika
-function agTop(){const r=AG,st=r.stats;$('agb').innerHTML=`<div class="sec" style="font-size:18px">📊 Karyeram</div><div class="panel"><div class="agstat" style="grid-template-columns:repeat(2,1fr)">
- <span>${fm(st.best)}<small>eng katta boylik</small></span><span>${fm(st.earned)}<small>jami daromad</small></span><span>${r.deals}<small>bitimlar</small></span><span>${st.sold}<small>transferlar</small></span>
- <span>${st.weeks}<small>o‘ynalgan hafta</small></span><span>${st.goals}<small>mijozlar goli</small></span></div></div>
- <div class="sec" style="font-size:18px">🏛 Shon-shuhrat zali</div><div class="panel">${st.hof.length?st.hof.map(h=>`<div class="rt"><b>${h.n}</b><span>${fm(h.worth)} · ${h.seasons} mavsum · ${h.deals} bitim</span></div>`).join(''):'<div class="bal">Hali nafaqaga chiqmagansiz. Boylik '+fm(r.retire_at)+' ga yetganda bu yerda nomingiz paydo bo‘ladi.</div>'}</div>
- <div class="panel bal" style="line-height:1.5">💾 O‘yin shu telefonda avtomatik saqlanadi. Internet shart emas.</div>
- <button class="btn ghostb" onclick="agReset()">🔄 O‘yinni boshidan boshlash</button>`}
-function agReset(){if(confirm('Barcha progress o‘chadi. Boshidan boshlaysizmi?')){agSet(gameApi('ag_reset'));AGT='ofis';agDraw()}}
+// Futbol Agenti — professional menejer interfeysi (jadvallar, sarlavha paneli, pastki tugmalar)
+'use strict';
+let V=null;const NAV=[];let SORT={k:'ovr',d:-1},PAPER=0,NEG=null;
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fm=n=>{n=Math.round(n||0);const a=Math.abs(n),s=a>=1e9?(a/1e9).toFixed(2).replace(/\.?0+$/,'')+' mlrd':a>=1e6?(a/1e6).toFixed(a>=1e7?1:2).replace(/\.?0+$/,'')+' mln':a>=1e4?Math.round(a/1e3)+' ming':a.toLocaleString('en-US');return (n<0?'−':'')+'$'+s};
+const full=n=>'$'+Math.round(n||0).toLocaleString('en-US');
+const vib=t=>{try{navigator.vibrate&&navigator.vibrate(t)}catch(e){}};
+function call(a,b){const r=gameApi(a,b||{});if(r.error){toast(r.error,'err');vib([30,40,30]);return null}const ach=r.ach||[];V=r;ach.forEach((x,i)=>setTimeout(()=>toast(x,'gold'),i*1700));return r}
+function toast(t,k){const e=document.createElement('div');e.className='toast '+(k||'');e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.classList.add('out'),2600);setTimeout(()=>e.remove(),3000)}
+function modal(h){$('mbox').innerHTML=h;$('modal').classList.add('on')}
+function closeModal(){$('modal').classList.remove('on')}
+function ask(t,yes){modal(`<p class="mq">${esc(t)}</p><div class="mbtns"><button class="b2" onclick="closeModal()">Yo‘q</button><button class="b1" id="mYes">Ha</button></div>`);$('mYes').onclick=()=>{closeModal();yes()}}
+
+// ---------- SVG: yuzlar va belgilar
+function hash(t){let h=2166136261;for(const ch of String(t)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function face(id,cls){const h=hash(id),sk=['#f3cfae','#e6b48c','#cf9a6c','#a8714b','#73492d'][h%5],hr=['#1c1411','#3a2416','#6b4527','#b98a4c','#2a2a2a'][(h>>3)%5],hs=(h>>6)%4,bd=(h>>9)%4,sh=['#c8102e','#c8102e','#1f3f8a','#0f6a35'][(h>>12)%4];
+ const hair=[`<path d="M10.6 17 Q10 5.5 20 5.5 Q30 5.5 29.4 17 Q28 10.5 20 10.2 Q12 10.5 10.6 17Z" fill="${hr}"/>`,
+  `<path d="M11.3 15.5 Q11.5 7.5 20 7.3 Q28.5 7.5 28.7 15.5 Q26.5 11 20 10.8 Q13.5 11 11.3 15.5Z" fill="${hr}" opacity=".85"/>`,
+  `<g fill="${hr}"><circle cx="13" cy="11" r="3.6"/><circle cx="17.5" cy="8" r="3.8"/><circle cx="22.5" cy="8" r="3.8"/><circle cx="27" cy="11" r="3.6"/><circle cx="11.3" cy="15" r="2.6"/><circle cx="28.7" cy="15" r="2.6"/></g>`,
+  `<path d="M10.5 18 Q9.5 5 21 5.5 Q31 6.5 29.5 17 Q27 9.5 18 11.5 Q14 12.5 10.5 18Z" fill="${hr}"/>`][hs];
+ const beard=['',`<path d="M12.5 21 Q13 29.5 20 29.8 Q27 29.5 27.5 21 Q26 26.5 20 26.8 Q14 26.5 12.5 21Z" fill="${hr}" opacity=".28"/>`,
+  `<path d="M12 20 Q12 30.5 20 30.6 Q28 30.5 28 20 Q27 26 23.5 25.2 Q20 24.4 16.5 25.2 Q13 26 12 20Z" fill="${hr}"/>`,`<path d="M15.8 24.3 Q20 22.4 24.2 24.3 Q20 23.6 15.8 24.3Z" fill="${hr}" stroke="${hr}" stroke-width="1.3" stroke-linejoin="round"/>`][bd];
+ return `<svg class="${cls||'av'}" viewBox="0 0 40 44" aria-hidden="true"><path d="M1 44 Q3 32.5 20 31.5 Q37 32.5 39 44Z" fill="${sh}"/><path d="M15 31.8 L20 36 L25 31.8" fill="none" stroke="#fff" stroke-width="1.4"/><rect x="16.6" y="25" width="6.8" height="7.6" rx="2" fill="${sk}"/><circle cx="10.6" cy="19" r="2.3" fill="${sk}"/><circle cx="29.4" cy="19" r="2.3" fill="${sk}"/><ellipse cx="20" cy="18.5" rx="9.3" ry="10.6" fill="${sk}"/>${hair}${beard}<path d="M14.6 15.6 h3.6 M21.8 15.6 h3.6" stroke="${hr}" stroke-width="1.2" stroke-linecap="round"/><circle cx="16.4" cy="18.4" r="1.15" fill="#1b1b1b"/><circle cx="23.6" cy="18.4" r="1.15" fill="#1b1b1b"/><path d="M20 19.5 v3 h-1.2" fill="none" stroke="#00000044" stroke-width=".9"/><path d="M17.6 25 Q20 26.4 22.4 25" fill="none" stroke="#7a3b2a" stroke-width="1" stroke-linecap="round"/></svg>`}
+const IC={
+ help:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.2 9a3 3 0 0 1 5.6 1c0 2-3 2.6-3 4.4"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg>',
+ back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+ next:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l11 8-11 8z"/><rect x="18" y="4" width="2.6" height="16" rx="1"/></svg>',
+ users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14.3c2.6 0 4.2 1.5 4.6 4.2"/></svg>',
+ mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg>',
+ news:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="15" height="16" rx="1.5"/><path d="M18 8h3v10a2 2 0 0 1-2 2"/><path d="M6.5 8h8M6.5 12h8M6.5 16h5"/></svg>',
+ scout:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg>',
+ phone:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/></svg>',
+ office:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2M10.5 21v-3h3v3"/></svg>',
+ gem:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3l3 18 3-18"/></svg>',
+ chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+ smile:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1f9d48"/><circle cx="8.6" cy="9.6" r="1.4" fill="#fff"/><circle cx="15.4" cy="9.6" r="1.4" fill="#fff"/><path d="M7.5 14a5 5 0 0 0 9 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ meh:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#c99a1a"/><circle cx="8.6" cy="9.6" r="1.4" fill="#fff"/><circle cx="15.4" cy="9.6" r="1.4" fill="#fff"/><path d="M8 15h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ angry:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#c8102e"/><path d="M6.8 8l3.4 1.6M17.2 8l-3.4 1.6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M8 16.4a5 5 0 0 1 8 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ target:'<svg viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.6" fill="#141414"/><path d="M12 1.5v4.5M12 18v4.5M1.5 12h4.5M18 12h4.5"/></svg>',
+ free:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3" fill="#1f3f8a"/><text x="12" y="15.6" font-size="8.5" font-weight="800" text-anchor="middle" fill="#fff" font-family="Montserrat,sans-serif">FA</text></svg>',
+ lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+};
+function status(c){if(c.want)return IC.angry;if(c.offers)return IC.target;if(!c.club)return IC.free;return c.happy>=62?IC.smile:c.happy>=40?IC.meh:IC.angry}
+function moodWord(h){return h>=65?'Juda mamnun':h>=50?'Mamnun':h>=35?'Unchalik emas':'Norozi'}
+
+// ---------- karkas
+function go(scr,arg){NAV.push({scr,arg});draw();$('scr').scrollTop=0}
+function back(){if(NAV.length>1)NAV.pop();draw()}
+function home(){NAV.length=1;draw()}
+const T={home:'AGENTLIK',clients:'MIJOZLAR',player:'',inbox:'XABARLAR',offer:'',sponsor:'HOMIYLIK',scout:'SKAUT HISOBOTI',pitch:'KLUBGA TAKLIF',staff:'XODIMLAR',lux:'HASHAMAT',news:'YANGILIKLAR',stats:'STATISTIKA',week:'HAFTA YAKUNI'};
+function draw(){const top=NAV[NAV.length-1],r=V;
+ $('sCash').textContent=full(r.cash);$('sWk').textContent=`${r.year}: ${r.wk}-hafta`;$('sRep').textContent=`Obro‘: ${r.rep}`;
+ $('hl').innerHTML=NAV.length>1?IC.back:IC.help;$('hl').setAttribute('aria-label',NAV.length>1?'Orqaga':'Yordam');$('hl').onclick=NAV.length>1?back:help;
+ const S=SCR[top.scr];const o=S(top.arg)||{};$('ht').textContent=o.title||T[top.scr];$('scr').innerHTML=o.html;
+ $('bar').innerHTML=(o.bar||[]).map((b,i)=>`<button class="${b[2]||''}" data-i="${i}">${b[0]}</button>`).join('');
+ [...$('bar').children].forEach((el,i)=>el.onclick=o.bar[i][1]);if(o.after)o.after()}
+function help(){modal(`<h3>Qanday o‘ynaladi?</h3><div class="hlp"><p><b>Siz futbol agentisiz.</b> Har bir mijozingizning haftalik maoshidan 10% va homiylik shartnomalaridan 10% sizniki. Transfer bo‘lganda bir martalik agent haqi ham olasiz.</p>
+ <p><b>Keyingi hafta</b> — vaqtni oldinga suradi. Mavsum 20 hafta.</p><p><b>Klubga taklif</b> — futbolchingizni klubga o‘zingiz taklif qiling (haftasiga 3 ta qo‘ng‘iroq). Klub darajasi futbolchi reytingiga yaqin bo‘lsa, imkoniyat yuqori.</p>
+ <p><b>Muzokara</b> — maoshni ko‘tarishni so‘rang, lekin klub ketib qolishi mumkin. Futbolchi ham rozi bo‘lishi kerak.</p><p><b>Talablar</b> — norozi futbolchi 5 hafta ichida talabi bajarilmasa, raqib agentlikka ketadi.</p>
+ <p><b>Obro‘</b> — yangi ligalarni ochadi: O‘zbekistondan Angliyagacha. Boylik ${fm(V.retire_at)} bo‘lganda nafaqaga chiqib, yangi karyerani boshlaysiz.</p></div><div class="mbtns"><button class="b1" onclick="closeModal()">Tushunarli</button></div>`)}
+function nextWeek(){const r=call('ag_next');if(!r)return;vib(15);
+ if(r.fresh){PAPER=0;go('news',{fresh:true,ev:r.events})}else{toast(`${r.wk}-hafta · daromad ${fm(r.last&&r.last.inc)}`);if(r.events&&r.events.length)go('week',r.events);else draw()}}
+const NEXT=['<span class="bi">'+IC.next+'</span> Keyingi hafta',nextWeek,'gold'];
+
+// ---------- ekranlar
+const SCR={};
+SCR.home=()=>{const r=V,nin=r.inbox.length,nw=r.clients.filter(c=>c.want).length,acc=r.leagues.filter(l=>l.open),nx=r.leagues.find(l=>!l.open);
+ const tile=(k,ic,t,sub,badge)=>`<button class="tile" onclick="go('${k}')"><span class="ti">${ic}</span><b>${t}</b><small>${sub}</small>${badge?`<em>${badge}</em>`:''}</button>`;
+ return {html:`<div class="panel"><table class="kv"><tbody>
+  <tr><th>Agent</th><td><b>${esc(r.title)}</b>${r.retired?` · ${r.retired}× nafaqa`:''}</td></tr>
+  <tr><th>Haftalik daromad</th><td class="pos">+${full(r.income)}</td></tr><tr><th>Ofis xarajati</th><td class="neg">−${full(r.cost)}</td></tr>
+  <tr><th>Boylik</th><td><b>${full(r.worth)}</b></td></tr><tr><th>Mavsum</th><td>${r.season}-mavsum · ${r.wk}/${r.weeks}-hafta</td></tr>
+  <tr><th>Ligalar</th><td>${acc.map(l=>l.flag).join(' ')}${nx?` <span class="mut">· keyingisi ${nx.flag} obro‘ ${nx.need}</span>`:''}</td></tr></tbody></table></div>
+  <div class="tiles">${tile('clients',IC.users,'Mijozlar',`${r.clients.length} / ${r.slots}`,nw?'!':'')}${tile('inbox',IC.mail,'Xabarlar',nin?nin+' ta taklif':'yangi xabar yo‘q',nin||'')}
+  ${tile('news',IC.news,'Yangiliklar',r.papers.length?'gazeta':'hali yo‘q','')}${tile('scout',IC.scout,'Skaut',`${r.scout.length+r.rivals.length} ta futbolchi`,'')}
+  ${tile('staff',IC.office,'Xodimlar','ofis va jamoa','')}${tile('lux',IC.gem,'Hashamat','va nafaqa','')}${tile('stats',IC.chart,'Statistika','karyerangiz','')}
+  <button class="tile" onclick="help()"><span class="ti">${IC.help}</span><b>Qo‘llanma</b><small>o‘yin qoidalari</small></button></div>`,bar:[NEXT]}};
+SCR.clients=()=>{const r=V,k=SORT.k,d=SORT.d;const val=c=>({name:c.name,ovr:c.ovr,avg:c.avg||0,age:c.age,sal:c.sal,end:c.end||0,st:(c.want?0:c.offers?1:2)})[k];
+ const list=[...r.clients].sort((a,b)=>(val(a)>val(b)?1:val(a)<val(b)?-1:0)*d);
+ const th=(key,t,cls)=>`<th class="${cls||''}${k===key?' on':''}" onclick="SORT={k:'${key}',d:SORT.k==='${key}'?-SORT.d:-1};draw()">${t}${k===key?(d>0?' ▲':' ▼'):''}</th>`;
+ const rows=list.map(c=>`<tr onclick="go('player','${c.id}')"><td class="nm">${face(c.id)}<span><b>${esc(c.name)}</b><small>${c.club?esc(c.club.name):'Erkin agent'}</small></span></td>
+  <td class="ov">${c.ovr}</td><td class="ag">${c.avg?c.avg.toFixed(1):'–'}</td><td class="st">${status(c)}</td><td>${c.age}</td><td class="mo">${c.club?fm(c.sal):'–'}</td><td class="${c.end&&c.end<=r.year?'hl':''}">${c.end||'–'}</td></tr>`).join('');
+ return {title:`MIJOZLAR ${r.clients.length}/${r.slots}`,html:r.clients.length?`<div class="tw"><table class="tb"><thead><tr>${th('name','Ism / Klub','l')}${th('ovr','Rey')}${th('avg','O‘rt')}${th('st','Hol')}${th('age','Yosh')}${th('sal','Maosh')}${th('end','Ktr')}</tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="legend"><span>${IC.target} taklif bor</span><span>${IC.smile} mamnun</span><span>${IC.angry} norozi</span><span>${IC.free} erkin agent</span></p>`
+  :`<div class="panel empty">Mijozlaringiz yo‘q. «Skaut» bo‘limidan yosh iqtidorlarni toping.</div>`,bar:[['Orqaga',back,''],['Skaut',()=>go('scout'),''],NEXT]}};
+SCR.player=id=>{const c=V.clients.find(x=>x.id===id);if(!c){NAV.pop();return SCR[NAV[NAV.length-1].scr](NAV[NAV.length-1].arg)}
+ const hist=[...c.hist].reverse().map(h=>`<tr${h.now?' class="now"':''}><td>${h.y}</td><td class="l">${esc(h.club)}</td><td>${h.fee?fm(h.fee):''}</td><td>${h.apps}</td><td class="ag">${h.avg!=null?h.avg.toFixed(1):'–'}</td></tr>`).join('');
+ const st=c.want?`<b class="neg">${c.want==='money'?'Ko‘proq maosh talab qilmoqda':'Kattaroq klubga o‘tmoqchi'}</b><br>Muhlat: ${c.want_left} hafta`:`${moodWord(c.happy)} (${c.happy}/100)${c.form?`<br>Forma: ${c.form.toFixed(1)}`:''}`;
+ return {title:c.name.toUpperCase(),html:`<div class="phead panel">${face(c.id,'avL')}<div class="boxes"><span class="ov">${c.ovr}</span><span class="ag">${c.avg?c.avg.toFixed(1):'–'}</span><span class="ps">${c.pos}</span></div>
+  <div class="pinfo">${c.age} yosh · ${esc(c.posn)}<br>Qiymati: <b>${fm(c.value)}</b><br>${c.club?`${c.club.flag} ${esc(c.club.name)} (${esc(c.club.league)})<br>${fm(c.sal)} haftasiga (${c.end}-yilgacha)`:'Erkin agent — klubsiz'}<br><span class="gold">${'★'.repeat(c.stars)}<span class="dim">${'★'.repeat(5-c.stars)}</span></span> salohiyat</div></div>
+  <div class="two"><div class="panel sm"><h4>Qiziqayotganlar</h4>${(c.interested||[]).map(x=>`<div>${x.flag} ${esc(x.name)}${x.offer?' <span class="tag">taklif</span>':''}</div>`).join('')||'<div class="mut">Hozircha yo‘q</div>'}</div>
+  <div class="panel sm"><h4>Holati</h4><div>${st}</div><h4 style="margin-top:8px">Homiy</h4><div>${c.sp?`${esc(c.sp.brand)}<br>${fm(c.sp.weekly)}/hafta (${c.sp.left} hafta)`:'<span class="mut">Yo‘q</span>'}</div></div></div>
+  ${c.report?`<div class="panel sm ctr"><h4>Skautning dastlabki hisoboti (${c.report.y})</h4><div>${esc(c.report.t)}</div></div>`:''}
+  <div class="tw"><table class="tb"><thead><tr><th>Yil</th><th class="l">Klub</th><th>Summa</th><th>O‘yin</th><th>O‘rt</th></tr></thead><tbody>${hist||'<tr><td colspan="5" class="mut">Hali o‘yin yo‘q</td></tr>'}</tbody></table></div>
+  <button class="link" onclick="ask('${esc(c.name)} bilan hamkorlikni tugatasizmi? Uning maoshidan ulush olmay qolasiz.',()=>{if(call('ag_release',{cid:'${c.id}'}))back()})">Hamkorlikni tugatish</button>`,
+  bar:[['Orqaga',back,''],['<span class="bi">'+IC.phone+'</span> Klubga taklif',()=>go('pitch',c.id),'gold'],['Maoshni oshirish',()=>{const r=call('ag_raise',{cid:c.id});if(r){toast(r.msg);draw()}},'']]}};
+SCR.inbox=()=>{const r=V;const rows=r.inbox.map(o=>o.type==='offer'?`<tr onclick="NEG=null;go('offer','${o.id}')"><td class="nm">${face(o.cid)}<span><b>${esc(o.clubd.name)}</b><small>${esc(o.player.name)} · ${o.renew?'uzaytirish':o.clubd.league}</small></span></td><td class="mo">${fm(o.sal)}</td><td>${o.yrs} yil</td><td>${o.fee?fm(o.fee):'–'}</td><td class="${o.left<=0?'hl':''}">${Math.max(0,o.left)}</td></tr>`
+  :`<tr onclick="go('sponsor','${o.id}')"><td class="nm">${face(o.cid)}<span><b>«${esc(o.brand)}»</b><small>${esc(o.player.name)} · homiylik</small></span></td><td class="mo">${fm(o.weekly)}</td><td>${o.weeks} h</td><td>–</td><td>${Math.max(0,o.left)}</td></tr>`).join('');
+ return {title:`XABARLAR ${r.inbox.length?'('+r.inbox.length+')':''}`,html:r.inbox.length?`<div class="tw"><table class="tb"><thead><tr><th class="l">Klub / Futbolchi</th><th>Maosh</th><th>Muddat</th><th>Transfer</th><th>Hafta</th></tr></thead><tbody>${rows}</tbody></table></div><p class="legend">«Hafta» — taklif necha hafta amal qilishi.</p>`
+  :`<div class="panel empty">Yangi takliflar yo‘q. «Keyingi hafta»ni bosing yoki mijozingizni klubga o‘zingiz taklif qiling.</div>`,bar:[['Orqaga',back,''],NEXT]}};
+SCR.offer=id=>{const o=V.inbox.find(x=>x.id===id&&x.type==='offer');if(!o){NAV.pop();return SCR[NAV[NAV.length-1].scr](NAV[NAV.length-1].arg)}
+ const m=o.mood,mi=m>=60?IC.smile:m>=40?IC.meh:IC.angry,q=m>=60?'«Zo‘r taklif, roziman!»':m>=40?'«Yomon emas…»':m>=30?'«Unchalik yoqmayapti.»':'«Bunga rozi bo‘lmayman!»';
+ const say=NEG&&NEG.id===id?NEG.say:(o.renew?'Shartnomani uzaytirmoqchimiz. Shartlarimiz quyidagicha.':'Salom, agent! Futbolchingiz bizga yoqdi. Shartlarimiz quyidagicha.');
+ return {title:o.clubd.name.toUpperCase(),html:`<div class="bub${NEG&&NEG.id===id&&NEG.kind?' '+NEG.kind:''}">${esc(say)}</div>
+  <div class="panel"><table class="kv"><tbody><tr><th>Futbolchi</th><td><b>${esc(o.player.name)}</b> · ${o.player.pos} · ${o.player.ovr}</td></tr>
+  <tr><th>Klub</th><td>${o.clubd.flag} ${esc(o.clubd.name)} · ${esc(o.clubd.league)} · daraja ${o.clubd.lvl}</td></tr>
+  ${o.fee?`<tr><th>Transfer summasi</th><td>${full(o.fee)}</td></tr>`:''}<tr><th>Shartnoma</th><td>${o.yrs} yil</td></tr>
+  <tr class="big"><th>Maosh / hafta</th><td>${full(o.sal)}${o.sal>o.start?` <span class="pos">+${Math.round((o.sal/o.start-1)*100)}%</span>`:''}</td></tr>
+  <tr><th>Agent haqi</th><td class="pos">+${full(o.afee)}</td></tr><tr><th>Haftalik ulush (10%)</th><td class="pos">+${full(o.sal*.1)}</td></tr>
+  <tr><th>Hozirgi maoshi</th><td>${o.player.sal?full(o.player.sal):'–'}</td></tr><tr><th>Futbolchi fikri</th><td class="mood">${mi}<span>${q}</span></td></tr>
+  <tr><th>Muzokara</th><td>${o.round}/3 raund · ${Math.max(0,o.left)} hafta amal qiladi</td></tr></tbody></table></div>
+  <div class="sect">Maoshni ko‘tarishni so‘rash</div><div class="pct">${V.pct.map(p=>`<button onclick="neg('${id}','counter',${p})">+${p}%<small>${fm(o.sal*(1+p/100))}</small></button>`).join('')}</div>
+  ${o.bribe?`<div class="bribe"><b>Maxfiy taklif.</b> Klub direktori sizga shaxsan <b>${full(o.bribe)}</b> berishga tayyor — agar maoshni 10% kamroq qilib hoziroq imzolasangiz. Futbolchi norozi bo‘ladi, matbuot bilib qolsa — obro‘ va jarima.<button onclick="neg('${id}','bribe')">Pulni olish</button></div>`:''}`,
+  bar:[['Orqaga',back,''],['Rad etish',()=>neg(id,'reject'),''],['Qabul qilish',()=>neg(id,'accept'),'gold']]}};
+function neg(id,act,pct){const scr=$('scr');scr.classList.add('busy');setTimeout(()=>{scr.classList.remove('busy');const r=call('ag_offer',{oid:id,act,pct});if(!r){draw();return}
+ if(r.result==='counter'){vib(20);NEG={id,say:r.say,kind:'cnt'};draw()}
+ else if(r.result==='player_no'){vib([30,40,30]);NEG={id,say:r.say+' Maoshni ko‘taring yoki rad eting.',kind:'no'};draw()}
+ else if(r.result==='deal'){vib(40);NAV.pop();PAPER=0;
+  modal(`<h3 class="deal">BITIM!</h3><p class="mq">${esc(r.say)}</p><table class="kv"><tbody><tr><th>Agent haqi</th><td class="pos">+${full(r.afee)}${r.bribe?` <span class="neg">(+${full(r.bribe)} maxfiy)</span>`:''}</td></tr><tr><th>Har hafta</th><td class="pos">+${full(r.weekly)}</td></tr>${r.up>0?`<tr><th>Muzokara</th><td class="pos">+${r.up}% ko‘proq</td></tr>`:''}</tbody></table><div class="mbtns"><button class="b1" onclick="closeModal()">Zo‘r!</button></div>`);draw()}
+ else if(r.result==='walk'){vib([40,60,40]);NAV.pop();modal(`<h3>KLUB KETDI</h3><p class="mq">${esc(r.say)}</p><div class="mbtns"><button class="b1" onclick="closeModal()">Yopish</button></div>`);draw()}
+ else{NAV.pop();draw()}},act==='reject'?0:700)}
+SCR.sponsor=id=>{const o=V.inbox.find(x=>x.id===id&&x.type==='sponsor');if(!o){NAV.pop();return SCR[NAV[NAV.length-1].scr](NAV[NAV.length-1].arg)}
+ return {html:`<div class="panel"><table class="kv"><tbody><tr><th>Brend</th><td><b>«${esc(o.brand)}»</b></td></tr><tr><th>Futbolchi</th><td>${esc(o.player.name)} · ${o.player.ovr}</td></tr>
+  <tr class="big"><th>Futbolchiga / hafta</th><td>${full(o.weekly)}</td></tr><tr><th>Muddat</th><td>${o.weeks} hafta</td></tr><tr><th>Sizning ulushingiz</th><td class="pos">+${full(o.weekly*.1)} / hafta</td></tr>
+  <tr><th>Ta’siri</th><td>Futbolchi kayfiyati yaxshilanadi</td></tr></tbody></table></div>`,
+  bar:[['Orqaga',back,''],['Rad etish',()=>{if(call('ag_sponsor',{oid:id,yes:0}))back()},''],['Imzolash',()=>{const r=call('ag_sponsor',{oid:id,yes:1});if(r){toast(r.msg,'gold');back()}},'gold']]}};
+SCR.pitch=cid=>{const c=V.clients.find(x=>x.id===cid);if(!c){NAV.pop();return SCR[NAV[NAV.length-1].scr](NAV[NAV.length-1].arg)}
+ const chance=k=>{const g=k.lvl-c.ovr;return c.ovr<k.lvl-8?['Yo‘q','neg']:g>3?['Past','neg']:g>-3?['O‘rta','mid']:g>-12?['Yuqori','pos']:['O‘rta','mid']};
+ const rows=V.leagues.map(l=>`<tr class="lg"><td colspan="3">${l.flag} ${esc(l.name)}${l.open?'':` <span class="lk">${IC.lock} obro‘ ${l.need}</span>`}</td></tr>`+(l.open?l.clubs.map(k=>{const ch=chance(k),cur=c.club&&c.club.id===k.id;
+  return `<tr class="${cur?'cur':''}" ${cur?'':`onclick="pitch('${cid}','${k.id}')"`}><td class="l">${esc(k.name)}${cur?' <span class="tag">hozirgi</span>':''}</td><td class="ov">${k.lvl}</td><td class="${ch[1]}">${cur?'–':ch[0]}</td></tr>`}).join(''):'')).join('');
+ return {title:'KLUBGA TAKLIF',html:`<div class="panel sm">${face(c.id,'avS')} <b>${esc(c.name)}</b> · ${c.pos} · reyting <b>${c.ovr}</b><br><span class="mut">Bu hafta yana ${V.pitches} ta qo‘ng‘iroq qilish mumkin. Klub darajasi futbolchi reytingidan ancha yuqori bo‘lsa, rad etadi.</span></div>
+  <div class="tw"><table class="tb"><thead><tr><th class="l">Klub</th><th>Daraja</th><th>Imkoniyat</th></tr></thead><tbody>${rows}</tbody></table></div>`,bar:[['Orqaga',back,''],NEXT]}};
+function pitch(cid,club){const r=call('ag_pitch',{cid,club});if(!r)return;if(r.pitched){vib(30);toast(r.msg,'gold');NEG=null;NAV.pop();go('offer',r.oid)}else{vib([20,30,20]);toast(r.msg);draw()}}
+SCR.scout=()=>{const r=V;const row=(p,riv)=>`<tr><td class="nm">${face(p.id)}<span><b>${esc(p.name)}</b><small>${riv?'«'+esc(p.rival)+'»':p.acad?'Akademiya':esc(p.club?p.club.name:'')}</small></span></td><td class="ov">${p.ovr}</td><td class="gold sm">${'★'.repeat(p.stars)}</td><td>${p.age}</td><td>${p.pos}</td>
+  <td><button class="mini${r.rep<p.req?' off':''}" onclick="sign('${p.id}')">${r.rep<p.req?IC.lock+p.req:p.cost?fm(p.cost):'Bepul'}</button></td></tr>`;
+ return {title:'SKAUT HISOBOTI',html:`<p class="legend">Yosh iqtidorlar — ★ salohiyat. Hisobot har 4 haftada yangilanadi. Narxi — imzo bonusi.</p><div class="tw"><table class="tb"><thead><tr><th class="l">Ism / Klub</th><th>Rey</th><th>Sal</th><th>Yosh</th><th>Poz</th><th>Imzo</th></tr></thead><tbody>${r.scout.map(p=>row(p,0)).join('')||'<tr><td colspan="6" class="mut">Ro‘yxat bo‘sh</td></tr>'}</tbody></table></div>
+  ${r.rivals.length?`<div class="sect">Raqib agentliklarning norozi mijozlari</div><div class="tw"><table class="tb"><thead><tr><th class="l">Ism / Agentlik</th><th>Rey</th><th>Sal</th><th>Yosh</th><th>Poz</th><th>Imzo</th></tr></thead><tbody>${r.rivals.map(p=>row(p,1)).join('')}</tbody></table></div>`:''}`,
+  bar:[['Orqaga',back,''],[`Yangi hisobot · ${fm(r.rescout)}`,()=>{const x=call('ag_scout');if(x){toast(x.msg);draw()}},'']]}};
+function sign(id){const r=call('ag_sign',{id});if(r){vib(40);toast(r.msg,'gold');draw()}}
+SCR.staff=()=>{const r=V;return {title:'XODIMLAR',html:`<div class="tw"><table class="tb"><thead><tr><th class="l">Bo‘lim</th><th>Daraja</th><th>Oshirish</th></tr></thead><tbody>${r.staff.map(s=>`<tr><td class="nm2"><b>${esc(s.name)}</b><small>${esc(s.what)}${s.k==='office'?` · ${r.slots} joy`:''}</small></td><td class="ov">${s.lv||'–'}</td><td>${s.price?`<button class="mini" onclick="up('${s.k}')">${fm(s.price)}</button>`:'<span class="mut">MAX</span>'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="panel sm">Haftalik xarajat (ijara va maoshlar): <b class="neg">−${full(r.cost)}</b></div>`,bar:[['Orqaga',back,''],NEXT]}};
+function up(k){const r=call('ag_up',{k});if(r){vib(30);toast(r.msg,'gold');draw()}}
+SCR.lux=()=>{const r=V,p=Math.min(100,Math.round(r.worth/r.retire_at*100));return {title:'HASHAMAT',html:`<div class="tw"><table class="tb"><thead><tr><th class="l">Buyum</th><th>Narx</th><th></th></tr></thead><tbody>${r.lux.map(l=>`<tr><td class="l"><b>${esc(l.name)}</b></td><td>${fm(l.price)}</td><td>${l.own?'<span class="pos">Sizniki</span>':`<button class="mini" onclick="buy('${l.id}')">Sotib olish</button>`}</td></tr>`).join('')}</tbody></table></div>
+  <div class="panel"><h4>Nafaqaga chiqish</h4><p class="mut">Boylik ${fm(r.retire_at)} ga yetganda nafaqaga chiqasiz. Yangi karyera kattaroq boshlang‘ich pul bilan boshlanadi.</p><div class="pbar"><i style="width:${p}%"></i></div><p>${full(r.worth)} / ${full(r.retire_at)}</p></div>`,
+  bar:[['Orqaga',back,''],['Nafaqaga chiqish',()=>{if(r.worth<r.retire_at){toast(`Boylik ${fm(r.retire_at)} bo‘lishi kerak`,'err');return}ask('Nafaqaga chiqasizmi? Agentlik yangidan boshlanadi.',()=>{const x=call('ag_retire');if(x){modal(`<h3 class="deal">TABRIKLAYMIZ!</h3><p class="mq">${esc(x.msg)}</p><div class="mbtns"><button class="b1" onclick="closeModal()">Boshlash</button></div>`);home()}})},p>=100?'gold':'']]}};
+function buy(id){const r=call('ag_buy',{id});if(r){vib(40);toast(r.msg,'gold');draw()}}
+SCR.news=arg=>{const r=V,P=r.papers;if(!P.length)return {html:'<div class="panel empty">Hali yangiliklar yo‘q. Bir necha hafta o‘ynang.</div>',bar:[['Orqaga',back,''],NEXT]};
+ const i=Math.min(PAPER,P.length-1),p=P[i];if(arg&&arg.fresh)gameApi('ag_seen');
+ const ev=(arg&&arg.ev||[]).filter(e=>!e.startsWith('🔎'));
+ return {html:`<div class="desk"><div class="tablet"><div class="paper"><div class="mast"><span>AGENT SPORT</span><small>${p.y} · ${p.wk}-hafta</small></div><div class="secs"><b>Futbol</b><span>Transferlar</span><span>Agentlar</span></div>
+  <h2>${esc(p.h)}</h2><div class="art">${p.face?face(p.face,'avP'):''}<p>${esc(p.b)}</p></div></div></div>
+  <div class="pnav"><button onclick="PAPER=${Math.min(P.length-1,i+1)};draw()" ${i>=P.length-1?'disabled':''}>‹ Oldingi</button><span>${i+1} / ${P.length}</span><button onclick="PAPER=${Math.max(0,i-1)};draw()" ${i<=0?'disabled':''}>Keyingi ›</button></div></div>
+  ${ev.length?`<div class="sect">Haftaning boshqa voqealari</div><div class="panel evs">${ev.map(e=>{const k=e.indexOf(' ');return `<div>${esc(e.slice(k+1))}</div>`}).join('')}</div>`:''}`,
+  bar:arg&&arg.fresh?[['Ulashish',()=>share(p),''],['Davom etish',()=>{PAPER=0;home()},'gold']]:[['Orqaga',back,''],['Ulashish',()=>share(p),'']]}};
+function share(p){const t=`${p.h}\n\n${p.b}\n\n— «Futbol Agenti» o‘yini`;if(navigator.share)navigator.share({title:p.h,text:t}).catch(()=>{});else{try{navigator.clipboard.writeText(t);toast('Matn nusxalandi')}catch(e){}}}
+SCR.week=ev=>({title:'HAFTA YAKUNI',html:`<div class="panel evs">${ev.filter(e=>!e.startsWith('🔎')).map(e=>{const k=e.indexOf(' ');return `<div>${esc(e.slice(k+1))}</div>`}).join('')||'<div>Tinch hafta.</div>'}</div><div class="panel sm">Daromad: <b class="pos">+${full(V.last&&V.last.inc)}</b> · xarajat: <b class="neg">−${full(V.last&&V.last.cost)}</b></div>`,bar:[['Davom etish',home,''],NEXT]});
+SCR.stats=()=>{const r=V,s=r.stats;return {html:`<div class="panel"><table class="kv"><tbody><tr><th>Eng katta boylik</th><td>${full(s.best)}</td></tr><tr><th>Jami daromad</th><td>${full(s.earned)}</td></tr><tr><th>Bitimlar</th><td>${r.deals}</td></tr><tr><th>Transferlar</th><td>${s.sold}</td></tr><tr><th>O‘ynalgan haftalar</th><td>${s.weeks}</td></tr><tr><th>Mijozlar urgan gollar</th><td>${s.goals}</td></tr><tr><th>Nafaqa</th><td>${r.retired} marta</td></tr></tbody></table></div>
+ <div class="sect">Shon-shuhrat zali</div><div class="tw"><table class="tb"><thead><tr><th>#</th><th class="l">Boylik</th><th>Mavsum</th><th>Bitim</th></tr></thead><tbody>${s.hof.map(h=>`<tr><td>${h.n}</td><td class="l">${full(h.worth)}</td><td>${h.seasons}</td><td>${h.deals}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">Hali bo‘sh</td></tr>'}</tbody></table></div>
+ <p class="legend">O‘yin shu telefonda avtomatik saqlanadi, internet shart emas.</p><button class="link" onclick="ask('Barcha progress o‘chadi. Boshidan boshlaysizmi?',()=>{call('ag_reset');home()})">O‘yinni boshidan boshlash</button>`,bar:[['Orqaga',back,'']]}};
+
+// ---------- start
+V=gameApi('ag');NAV.push({scr:'home'});draw();
