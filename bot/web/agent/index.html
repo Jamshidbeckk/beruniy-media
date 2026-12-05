@@ -94,6 +94,17 @@ main.busy{opacity:.55;pointer-events:none;transition:opacity .2s}
 .lev .e.g,.lev .e.g2{color:#11722f;font-weight:800}.lev .e.a{color:#8f0d18}.lev .e.y span:before{content:"";display:inline-block;width:8px;height:11px;background:#f2c400;margin-right:6px;vertical-align:-1px;border-radius:1px}
 .lev .fin{padding:8px 2px;font:800 13px Mont,sans-serif}@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}}
 .evs div i{font-style:normal;margin-right:6px}.code{width:100%;height:120px;font:500 11px monospace;border:1px solid #999;border-radius:6px;padding:8px;word-break:break-all}
+.press{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:8px;padding:10px 12px;border:2px solid #000;border-radius:6px;background:linear-gradient(#fff6cf,#ffe58a);text-align:left;color:var(--ink);position:relative;animation:pulse 1.6s infinite}
+.press b{display:block;font:800 15px Mont,sans-serif}.press small{font:600 11px Mont,sans-serif;color:#5b4b00}.press em{position:absolute;top:8px;right:10px;width:22px;height:22px;border-radius:11px;background:var(--red);color:#fff;font:800 13px/22px Mont,sans-serif;text-align:center;font-style:normal}
+@keyframes pulse{50%{box-shadow:0 0 0 4px rgba(242,183,5,.45)}}
+.daily{background:var(--row);border:1px solid rgba(0,0,0,.25);border-left:6px solid var(--gold);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:13px}.daily b{display:block;font:800 11px Mont,sans-serif;text-transform:uppercase;color:#8a6200}.daily span{font-weight:700}.daily small{font:600 11px Mont,sans-serif;color:var(--mut)}.daily.done{border-left-color:#1f9d48}.daily .pbar{margin:6px 0 4px;height:7px}
+.popts{display:flex;flex-direction:column;gap:8px}.popts button{border:1px solid rgba(0,0,0,.35);border-radius:8px;background:#fff;padding:12px;text-align:left;font:600 13px/1.4 Mont,sans-serif;color:var(--ink)}.popts button:active{background:#fff6cf}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}.chips button{position:relative;min-width:44px;height:40px;border:1px solid rgba(0,0,0,.35);border-radius:8px;background:var(--row);font-size:20px}.chips button.on{background:var(--gold);border-color:#8a6200}.chips i{position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:4px;background:var(--red)}
+.tb td.b{font-weight:800}.tb small.sub{display:block;color:var(--green);font:600 10px Mont,sans-serif}
+.trips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.trips button{border:1px solid rgba(0,0,0,.35);border-radius:8px;background:var(--row);padding:8px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--ink)}.trips button b{font-size:22px}.trips button span{font:800 11px Mont,sans-serif}.trips button small{font:700 10px Mont,sans-serif;color:var(--green)}.trips button:disabled{opacity:.45}
+.trait{font-size:12.5px;line-height:1.5}
+@media (min-width:760px){main{padding:16px max(16px,calc(50% - 520px))}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.tb{font-size:13px}.tb td.nm b,.tb td.nm small{max-width:260px}.bar{padding-left:max(6px,calc(50% - 520px));padding-right:max(6px,calc(50% - 520px))}.hb h1{font-size:26px}.desk{margin:0 0 12px;border-radius:10px}}
+@media (min-width:1100px){.two{grid-template-columns:repeat(4,minmax(0,1fr))}}
 #install{display:none;margin:0 0 8px;border-radius:6px;padding:10px 12px;background:#fff6cf;border:1px solid #c48a00;font:600 12px/1.5 Mont,sans-serif}#install button{float:right;border:0;background:none;font:800 16px Mont,sans-serif}
 </style></head>
 <body>
@@ -105,6 +116,7 @@ main.busy{opacity:.55;pointer-events:none;transition:opacity .2s}
  <footer class="bar" id="bar"></footer>
 </div>
 <div id="modal" onclick="if(event.target===this)closeModal()"><div id="mbox"></div></div>
+<script>window.TGMODE=/[?&]tg=1/.test(location.search);if(window.TGMODE)document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>')</script>
 <script src="game.js"></script>
 <script src="ui.js"></script>
 <script>

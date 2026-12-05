@@ -3834,6 +3834,98 @@ def ag_week(wk=None):
     return store.kv_get(f'agw:{wk or week_id()}') or {}
 
 
+# ---- Web Push for the «Futbol Agenti» PWA (daily reminder)
+def vapid_keys():
+    k = store.kv_get('vapid')
+    if k:
+        return k
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    priv = ec.generate_private_key(ec.SECP256R1())
+    pem = priv.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+    raw = priv.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+    k = {'pub': base64.urlsafe_b64encode(raw).decode().rstrip('='), 'pem': pem}
+    store.kv_set('vapid', k)
+    return k
+
+
+def push_save(b):
+    sub = b.get('sub') or {}
+    ep = str(sub.get('endpoint') or '')
+    if not ep.startswith('https://') or len(ep) > 600 or not isinstance(sub.get('keys'), dict):
+        return {'error': 'bad'}
+    key = 'agpush:' + hashlib.sha1(ep.encode()).hexdigest()[:16]
+    store.kv_set(key, {'sub': {'endpoint': ep, 'keys': {k: str(v)[:200] for k, v in sub['keys'].items()}},
+                       'lang': 'ru' if b.get('lang') == 'ru' else 'uz', 'seen': today().isoformat(), 'on': bool(b.get('on', True))})
+    return {'ok': True}
+
+
+PUSH_TXT = {'uz': ('⚽ Futbol Agenti', 'Bugungi vazifa sizni kutmoqda — mijozlaringiz yangi takliflar kutyapti!'),
+            'ru': ('⚽ Футбольный агент', 'Задание дня ждёт вас — клиенты ждут новых предложений!')}
+
+
+def push_tick():
+    n = now().astimezone(TZ)
+    d = n.date().isoformat()
+    if n.hour < 18 or store.kv_get('agpush_day') == d:
+        return
+    store.kv_set('agpush_day', d)
+    try:
+        from pywebpush import webpush, WebPushException
+    except Exception:
+        return
+    k = vapid_keys()
+    for key, v in store.q("SELECT k, v FROM kv WHERE k LIKE 'agpush:%'", (), True):
+        p = json.loads(v)
+        if not p or not p.get('on') or p.get('seen') == d:
+            continue
+        t, body = PUSH_TXT[p.get('lang', 'uz')]
+        try:
+            webpush(p['sub'], json.dumps({'title': t, 'body': body, 'url': '/agent/'}), vapid_private_key=k['pem'],
+                    vapid_claims={'sub': 'mailto:admin@beruniyfc.uz'}, ttl=86400)
+        except WebPushException as e:
+            if getattr(e, 'response', None) is not None and e.response.status_code in (404, 410):
+                store.kv_set(key, None)
+        except Exception:
+            traceback.print_exc()
+
+
+AG3_ACH = {'deal1', 'deal10', 'deal50', 'tier3', 'tier6', 'tier10', 'sp1', 'sp10', 'ovr80', 'ovr90', 'w250k', 'w1m', 'w5m', 'w20m', 'w50m', 'cl8', 'cl16',
+           'honest3', 'bribe1', 'scandal', 'caps1', 'caps10', 'rival1', 'goals20', 'season5', 'season10', 'jet', 'staff', 'retire'}
+AG3_ACH_PTS = 10
+
+
+def ag3_action(uid, a, b):
+    """Telegram Mini App version of the «Futbol Agenti» PWA: same JS engine, save kept on the server."""
+    if a == 'ag3_load':
+        sv = store.kv_get(f'ag3:{uid}')
+        out = {'save': sv, 'name': t_name(uid)}
+        if not sv:
+            old = store.kv_get(f'ag2:{uid}') or {}
+            out['legacy_cash'] = int(min(max(0, old.get('cash', 0)) * 0.5, 2_000_000))
+        return out
+    sv = b.get('save')
+    raw = json.dumps(sv, ensure_ascii=False) if isinstance(sv, dict) else ''
+    if not raw or len(raw) > 400_000 or not isinstance(sv.get('clients'), list):
+        return {'error': 'Saqlash xatosi'}
+    with MKT_LOCK:
+        store.kv_set(f'ag3:{uid}', sv)
+        try:
+            w = max(0, min(int(float(b.get('worth') or 0)), 10_000_000_000))
+        except (TypeError, ValueError):
+            w = 0
+        store.kv_set(f'agpwa:{uid}', {'w': w, 's': int(sv.get('season') or 1), 'at': iso(), 'tg': 1})
+        got = set(store.kv_get(f'ag3ach:{uid}') or [])
+        new = [x for x in (sv.get('ach') or []) if x in AG3_ACH and x not in got]
+        pts = 0
+        if new:
+            got.update(new)
+            store.kv_set(f'ag3ach:{uid}', sorted(got))
+            pts = AG3_ACH_PTS * len(new)
+            store.add_points(uid, quiz=pts)
+    return {'ok': True, 'pts': pts, 'balance': balance(uid)}
+
+
 def pwa_top(n=20):
     rows = [(int(k.split(':')[1]), json.loads(v)) for k, v in store.q("SELECT k, v FROM kv WHERE k LIKE 'agpwa:%'", (), True)]
     rows.sort(key=lambda x: -x[1].get('w', 0))
@@ -3930,7 +4022,7 @@ def ag_weekly():
 
 
 def x25_tick():
-    for f in (comeback_tick, ref_contest_monthly, season_reset, mg_weekly, ag_weekly, autopost):
+    for f in (comeback_tick, ref_contest_monthly, season_reset, mg_weekly, ag_weekly, autopost, push_tick):
         try:
             f()
         except Exception:
@@ -3939,6 +4031,8 @@ def x25_tick():
 
 def app_action(user, a, b):
     uid = int(user['id'])
+    if a in ('ag3_load', 'ag3_save'):
+        return ag3_action(uid, a, b)
     if a.startswith('ag'):
         return ag_action(uid, a, b)
     if a in ('duel_view', 'lineup_set'):
@@ -4235,6 +4329,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         raw = self.path.split('?')[0]
+        if raw == '/agent/api/vapid':
+            return self._send(200, {'key': vapid_keys()['pub']})
         if raw == '/agent/api/top':
             return self._send(200, {'top': [{'name': x['name'], 'worth': x['worth']} for x in pwa_top(20)]})
         if raw == '/agent':                      # standalone «Futbol Agenti» PWA (iPhone: Add to Home Screen)
@@ -4275,6 +4371,11 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         n = int(self.headers.get('Content-Length', 0))
+        if self.path == '/agent/api/push':
+            try:
+                return self._send(200, push_save(json.loads(self.rfile.read(min(n, 8192)) or b'{}')))
+            except Exception:
+                return self._send(400, {'error': 'bad'})
         if self.path == '/agent/api/score':
             try:
                 b = json.loads(self.rfile.read(min(n, 4096)) or b'{}')

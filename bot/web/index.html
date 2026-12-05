@@ -1040,7 +1040,7 @@ const fm=n=>{n=Math.round(n||0);const a=Math.abs(n),s=a>=1e6?(a/1e6).toFixed(1).
 const agMood=h=>h>=65?'😃':h>=45?'🙂':h>=30?'😐':'😠';
 function agStars(n){return '★'.repeat(n)+'<i>'+'★'.repeat(5-n)+'</i>'}
 function agToast(t){const e=document.createElement('div');e.className='agtoast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2800)}
-async function agentView(){const r=await api('ag');if(r.error){fx(`<div class="msg err">${esc(r.error)}</div>`);return}agSet(r);agDraw()}
+async function agentView(){location.href='/agent/?tg=1'}
 function agSet(r){AG=r;if(r.balance!=null)$('ptsChip').textContent=r.balance+' ball';
  if(r.rewards&&r.rewards.length){hap('success');flash('rgba(255,215,94,.6)');r.rewards.forEach((x,i)=>setTimeout(()=>agToast(`🎁 +${x.pts} bot ball — ${x.why}`),i*1400))}}
 async function agDo(a,b){const r=await api(a,b||{});if(r.error){alertMsg(r.error);return null}agSet(r);return r}
