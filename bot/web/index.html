@@ -1053,7 +1053,7 @@ function agDraw(){const r=AG;if(!$('fx'))return;const nx=r.access<10?r.leagues[r
  <div class="agtabs t5">${[['ofis','🏢','Ofis',nin],['mij','👥','Mijozlar',nw],['sk','🔎','Skaut',0],['biz','💎','Biznes',0],['top','🏆','Reyting',0]].map(t=>`<button class="${AGT===t[0]?'on':''}" onclick="AGT='${t[0]}';agDraw()">${t[1]}<br>${t[2]}${t[3]?`<em>${t[3]}</em>`:''}</button>`).join('')}</div><div id="agb"></div>`);
  ({ofis:agOfis,mij:agMij,sk:agSk,biz:agBiz,top:agTop})[AGT]()}
 async function agNext(){const b=document.querySelector('.agnext');if(b)b.disabled=true;tap();const r=await agDo('ag_next');if(!r){agDraw();return}
- const ev=r.events||[];if(ev.length){sheet(`<div class="agneg"><div style="font:italic 400 30px Anton">${r.wk===1?`${r.season-1}-MAVSUM YAKUNI`:'HAFTA NATIJALARI'}</div><div class="bal" style="margin:2px 0 10px">Daromad ${fm(r.last&&r.last.inc)} · xarajat ${fm(r.last&&r.last.cost)}</div>
+ const ev=(r.events||[]).filter(e=>!e.startsWith('🔎'));if(ev.length){sheet(`<div class="agneg"><div style="font:italic 400 30px Anton">${r.wk===1?`${r.season-1}-MAVSUM YAKUNI`:'HAFTA NATIJALARI'}</div><div class="bal" style="margin:2px 0 10px">Daromad ${fm(r.last&&r.last.inc)} · xarajat ${fm(r.last&&r.last.cost)}</div>
   <div class="aglog" style="text-align:left">${ev.map(e=>`<div><i>${esc(e.split(' ')[0])}</i><span>${esc(e.slice(e.indexOf(' ')+1))}</span></div>`).join('')}</div><button class="btn" onclick="closeSheet()">Davom etish</button></div>`)}
  else agToast(`▶ ${r.wk}-hafta · +${fm(r.last&&r.last.inc)}`);agDraw()}
 // ---- Ofis: inbox + log

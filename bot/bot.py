@@ -4223,7 +4223,22 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(data)
 
     def do_GET(self):
-        p = self.path.split('?')[0].rstrip('/')
+        raw = self.path.split('?')[0]
+        if raw == '/agent':                      # standalone «Futbol Agenti» PWA (iPhone: Add to Home Screen)
+            self.send_response(301)
+            self.send_header('Location', '/agent/')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if raw.startswith('/agent/'):
+            name = os.path.basename(raw[7:]) or 'index.html'
+            fp = os.path.join(WEB, 'agent', name)
+            if os.path.isfile(fp):
+                ct = {'.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.png': 'image/png',
+                      '.webmanifest': 'application/manifest+json'}.get(os.path.splitext(name)[1], 'application/octet-stream')
+                return self._send(200, open(fp, 'rb').read(), ct, 'no-cache')
+            return self._send(404, b'not found')
+        p = raw.rstrip('/')
         pages = {'/app': 'index.html', '/admin': 'admin.html'}
         if p in pages:
             return self._send(200, open(os.path.join(WEB, pages[p]), 'rb').read(), 'text/html; charset=utf-8', 'no-cache')
