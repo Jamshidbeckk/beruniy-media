@@ -40,6 +40,9 @@ FILE_API = f'https://api.telegram.org/file/bot{TOKEN}'
 ADMINS = {int(x) for x in re.findall(r'\d+', os.environ.get('ADMIN_IDS', ''))}
 # BOT_MODE=full brings back every old feature; the default 'simple' mode only turns a code into a card
 SIMPLE = os.environ.get('BOT_MODE', 'simple').strip().lower() != 'full'
+PAY_TOKEN = os.environ.get('PAYMENT_TOKEN', '').strip()          # @BotFather -> Payments -> Click / Payme token
+COURSE_PRICE = int(os.environ.get('COURSE_PRICE', '50000'))       # so'm
+COURSE_CHAT = os.environ.get('COURSE_CHAT', '').strip()           # private channel/group of the course (bot is admin there)
 CHANNEL = os.environ.get('CHANNEL', '').strip()
 GH_TOKEN = os.environ.get('GITHUB_TOKEN', '')
 GH_REPO = os.environ.get('GITHUB_REPO', 'Jamshidbeckk/beruniy-media')
@@ -1085,6 +1088,11 @@ KURS_LEVELS = ['Umuman bilmayman', 'Biroz bilaman', 'Tajribam bor']
 
 
 def kurs_start(chat, uid):
+    if store.kv_get(f'paid:{uid}'):
+        return kurs_access(chat, uid)
+    if store.kv_get(f'lead:{uid}') and PAY_TOKEN:
+        send(chat, f'🎬 Video yasash kursi — <b>{som(COURSE_PRICE)} so‘m</b>. To‘lov tugmasi 👇')
+        return kurs_invoice(chat, uid)
     STATE[uid] = {'step': 'kurs_name'}
     send(chat, '🎬 <b>Video yasash kursi</b>\n\nShunaqa multfilm va Reels videolarini o‘zingiz yasashni o‘rganing! '
                'Arizangizni qoldiring — biz siz bilan bog‘lanamiz.\n\n1/3. <b>Ismingiz?</b>',
@@ -1118,14 +1126,66 @@ def kurs_finish(chat, uid, frm, level_i):
     STATE.pop(uid, None)
     lead = {'name': st['name'], 'phone': st['phone'], 'level': KURS_LEVELS[level_i], 'username': frm.get('username'), 'at': iso()}
     store.kv_set(f'lead:{uid}', lead)
-    send(chat, f'🎉 Rahmat, <b>{esc(lead["name"])}</b>! Arizangiz qabul qilindi — tez orada siz bilan bog‘lanamiz.\n\n'
-               'Shu orada Beruniy FC serialini kuzatib boring: @beruniyfcc')
+    if PAY_TOKEN:
+        send(chat, f'🎉 Rahmat, <b>{esc(lead["name"])}</b>! Kurs narxi — <b>{som(COURSE_PRICE)} so‘m</b>.'
+                   + '\nPastdagi tugma orqali Click/Payme bilan to‘lang — kursga kirish havolasi darhol keladi 👇')
+        kurs_invoice(chat, uid)
+    else:
+        send(chat, f'🎉 Rahmat, <b>{esc(lead["name"])}</b>! Arizangiz qabul qilindi — tez orada siz bilan bog‘lanamiz.\n\n'
+                   'Shu orada Beruniy FC serialini kuzatib boring: @beruniyfcc')
     un = f'@{lead["username"]}' if lead['username'] else f'<a href="tg://user?id={uid}">profil</a>'
     for a in ADMINS:
         send(a, f'🎬 <b>Yangi kurs arizasi</b>\n👤 {esc(lead["name"])} ({un})\n📱 <code>{esc(lead["phone"])}</code>\n📊 {lead["level"]}')
 
 
+def som(n):
+    return f'{int(n):,}'.replace(',', ' ')
+
+
+def kurs_invoice(chat, uid):
+    if not PAY_TOKEN:
+        return False
+    tg('sendInvoice', chat_id=chat, title='Video yasash kursi',
+       description='Beruniy FC uslubidagi multfilm va Reels videolarini yasashni o‘rganing. To‘lovdan keyin kursga kirish havolasi darhol keladi.',
+       payload=f'kurs|{uid}', provider_token=PAY_TOKEN, currency='UZS',
+       prices=[{'label': 'Video yasash kursi', 'amount': COURSE_PRICE * 100}], need_name=False)
+    return True
+
+
+def kurs_access(chat, uid):
+    if COURSE_CHAT:
+        r = tg('createChatInviteLink', chat_id=COURSE_CHAT, member_limit=1, name=f'kurs {uid}'[:32])
+        if r and r.get('invite_link'):
+            return send(chat, f'🎓 Kursga xush kelibsiz! Mana sizning shaxsiy havolangiz (faqat bir kishi uchun):\n{r["invite_link"]}')
+    send(chat, '🎓 To‘lov qabul qilindi! Kursga qo‘shish uchun tez orada siz bilan bog‘lanamiz.')
+
+
+def kurs_precheckout(q):
+    pl = q.get('invoice_payload') or ''
+    ok = pl.startswith('kurs|') and q.get('currency') == 'UZS' and q.get('total_amount') == COURSE_PRICE * 100
+    tg('answerPreCheckoutQuery', pre_checkout_query_id=q['id'], ok=ok, **({} if ok else {'error_message': 'To‘lov ma’lumotlari mos kelmadi, qaytadan urinib ko‘ring.'}))
+
+
+def kurs_paid(m):
+    chat, uid, sp = m['chat']['id'], m['from']['id'], m['successful_payment']
+    rec = {'amount': sp['total_amount'] // 100, 'currency': sp['currency'], 'charge': sp.get('provider_payment_charge_id'),
+           'tg_charge': sp.get('telegram_payment_charge_id'), 'username': m['from'].get('username'), 'at': iso()}
+    store.kv_set(f'paid:{uid}', rec)
+    kurs_access(chat, uid)
+    lead = store.kv_get(f'lead:{uid}') or {}
+    un = f'@{rec["username"]}' if rec['username'] else f'<a href="tg://user?id={uid}">profil</a>'
+    for a in ADMINS:
+        send(a, f'💰 <b>Kurs to‘landi: {som(rec["amount"])} so‘m</b>\n👤 {esc(lead.get("name") or m["from"].get("first_name", ""))} ({un})\n'
+                f'📱 <code>{esc(lead.get("phone") or "—")}</code>\n🧾 {esc(rec["charge"] or "")}')
+
+
 def simple_admin(chat, text):
+    if text.startswith('/tolovlar'):
+        rows = store.q("SELECT k, v FROM kv WHERE k LIKE 'paid:%'", (), True)
+        ps = sorted((dict(json.loads(v), uid=k.split(':', 1)[1]) for k, v in rows), key=lambda x: x.get('at', ''), reverse=True)
+        tot = sum(p.get('amount', 0) for p in ps)
+        lines = [f'{i + 1}. {("@" + p["username"]) if p.get("username") else p["uid"]} · {som(p.get("amount", 0))} so‘m · {p["at"][:10]}' for i, p in enumerate(ps[:40])]
+        return send(chat, f'💰 <b>To‘lovlar: {len(ps)} ta, jami {som(tot)} so‘m</b>' + ('\n\n' + '\n'.join(lines) if lines else ''))
     if text.startswith('/arizalar'):
         rows = store.q("SELECT k, v FROM kv WHERE k LIKE 'lead:%'", (), True)
         leads = sorted((json.loads(v) for k, v in rows), key=lambda x: x.get('at', ''), reverse=True)
@@ -1148,6 +1208,10 @@ def simple_admin(chat, text):
 
 
 def simple_handle(u):
+    if 'pre_checkout_query' in u:
+        return kurs_precheckout(u['pre_checkout_query'])
+    if (u.get('message') or {}).get('successful_payment'):
+        return kurs_paid(u['message'])
     cq = u.get('callback_query')
     if cq:
         tg('answerCallbackQuery', callback_query_id=cq['id'])
@@ -4663,7 +4727,7 @@ def main():
         if TOKEN:
             tg('setMyCommands', commands=[{'command': 'start', 'description': 'Kartani olish'}, {'command': 'kurs', 'description': 'Video yasashni o‘rganish'}])
             tg('setChatMenuButton', menu_button={'type': 'default'})
-            tg('setWebhook', url=BASE + '/tg', secret_token=SECRET, allowed_updates=['message', 'callback_query'])
+            tg('setWebhook', url=BASE + '/tg', secret_token=SECRET, allowed_updates=['message', 'callback_query', 'pre_checkout_query'])
         threading.Thread(target=simple_scheduler, daemon=True).start()
         port = int(os.environ.get('PORT', 10000))
         print('SIMPLE mode (code -> card), webhook on port', port, flush=True)
