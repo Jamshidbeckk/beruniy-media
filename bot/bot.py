@@ -4021,8 +4021,49 @@ def ag_weekly():
         send(int(u), f'💼 Agentlar reytingi: o‘tgan haftada {i + 1}-o‘rin (daromad {agency.money(v)})! Mukofot: +{pr} ball', reply_markup=app_btn())
 
 
+# ---- Telegram channel queue: posts committed to telegram/queue.json in the repo are sent to the channel
+TGQ_URL = f'https://raw.githubusercontent.com/{GH_REPO}/main/telegram/queue.json'
+
+
+def tgq_tick():
+    """Send not-yet-sent items of telegram/queue.json (id, chat?, video|photo|text, caption?, at?)."""
+    r = requests.get(TGQ_URL, params={'t': int(time.time())}, timeout=30)
+    if r.status_code != 200:
+        return
+    items = r.json()
+    done = set(store.kv_get('tgq_done') or [])
+    fails = store.kv_get('tgq_fail') or {}
+    for it in items if isinstance(items, list) else []:
+        pid = str(it.get('id') or '')
+        chat = it.get('chat') or CHANNEL
+        if not pid or pid in done or not chat:
+            continue
+        if it.get('at'):
+            try:
+                if now() < dt.datetime.fromisoformat(it['at']):
+                    continue
+            except ValueError:
+                continue
+        cap = (it.get('caption') or '')[:1024]
+        kw = dict(chat_id=chat, caption=cap, parse_mode='HTML')
+        if it.get('video'):
+            res = tg('sendVideo', video=it['video'], supports_streaming=True, **kw)
+        elif it.get('photo'):
+            res = tg('sendPhoto', photo=it['photo'], **kw)
+        else:
+            res = tg('sendMessage', chat_id=chat, text=it.get('text') or cap, parse_mode='HTML')
+        if res or fails.get(pid, 0) >= 2:
+            done.add(pid)
+            store.kv_set('tgq_done', sorted(done))
+            for a in ADMINS:
+                send(a, ('✅ Kanalga post chiqdi: ' if res else '❌ Kanalga post chiqmadi (3 urinish): ') + esc(pid))
+        else:
+            fails[pid] = fails.get(pid, 0) + 1
+            store.kv_set('tgq_fail', fails)
+
+
 def x25_tick():
-    for f in (comeback_tick, ref_contest_monthly, season_reset, mg_weekly, ag_weekly, autopost, push_tick):
+    for f in (comeback_tick, ref_contest_monthly, season_reset, mg_weekly, ag_weekly, autopost, push_tick, tgq_tick):
         try:
             f()
         except Exception:
