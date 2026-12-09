@@ -38,6 +38,8 @@ TOKEN = os.environ.get('BOT_TOKEN', '')
 API = f'https://api.telegram.org/bot{TOKEN}'
 FILE_API = f'https://api.telegram.org/file/bot{TOKEN}'
 ADMINS = {int(x) for x in re.findall(r'\d+', os.environ.get('ADMIN_IDS', ''))}
+# BOT_MODE=full brings back every old feature; the default 'simple' mode only turns a code into a card
+SIMPLE = os.environ.get('BOT_MODE', 'simple').strip().lower() != 'full'
 CHANNEL = os.environ.get('CHANNEL', '').strip()
 GH_TOKEN = os.environ.get('GITHUB_TOKEN', '')
 GH_REPO = os.environ.get('GITHUB_REPO', 'Jamshidbeckk/beruniy-media')
@@ -1052,7 +1054,85 @@ def admin_upload(chat, m):
 START_TEXT = ("Assalomu alaykum, <b>{name}</b>! ⚽\n\n<b>BFC</b> — futbolchi kartang, kunlik paketlar, duellar, viktorina va reyting. "
               "Hammasi bitta ilovada 👇")
 
+
+# ---------------------------------------------------------------- simple mode: code -> card, nothing else
+SIMPLE_HELLO = ('Assalomu alaykum, <b>{name}</b>! ⚽\n\n'
+                '<b>Beruniy FC</b> kartangizni olish uchun Instagram’dagi izohimizda berilgan <b>kodni</b> shu yerga yuboring.\n'
+                'Masalan: <code>4827</code>')
+
+
+def simple_card(chat, uid, code):
+    p = store.kv_get(f'igcode:{code}')
+    if not p:
+        return send(chat, '❌ Bunday kod topilmadi. Instagram’dagi izohimizda berilgan kodni aynan o‘zini yuboring.\nMasalan: <code>4827</code>')
+    if p.get('uid') and p['uid'] != uid:
+        return send(chat, '⚠️ Bu kod allaqachon ishlatilgan. Kod har bir kishiga alohida beriladi.')
+    name, pos, num = p.get('name') or 'BFC', p.get('pos') or 'ST', p.get('num')
+    img = card.render(name, pos, num)
+    cap = (f'🃏 <b>{esc(name.upper())}</b> — {esc(pos)}{f" · #{num}" if num not in (None, "") else ""}\n\n'
+           'Bu sizning Beruniy FC kartangiz! Do‘stlaringizga ulashing va bizni Instagram’da kuzating: @beruniyfcc')
+    r = tg('sendPhoto', files={'photo': ('karta.jpg', img, 'image/jpeg')}, chat_id=chat, caption=cap, parse_mode='HTML')
+    if r:
+        p.update(uid=uid, used=iso())
+        store.kv_set(f'igcode:{code}', p)
+        store.upsert('cards', ['id'], {'id': uid, 'name': name, 'pos': pos, 'num': num, 'made': iso()})
+    return r
+
+
+def simple_admin(chat, text):
+    if text.startswith('/kod'):
+        q = card.parse(text[4:].strip())
+        if not q:
+            return send(chat, 'Yangi kod: <code>/kod Ism, POZITSIYA, raqam</code>\nMasalan: <code>/kod Murod, ST, 10</code>')
+        code = f'{random.randint(1000, 9999)}'
+        while store.kv_get(f'igcode:{code}'):
+            code = f'{random.randint(1000, 9999)}'
+        store.kv_set(f'igcode:{code}', {'name': q[0][:16], 'pos': q[1], 'num': q[2], 'at': iso()})
+        return send(chat, f'✅ Kod: <code>{code}</code> — {esc(q[0])}, {q[1]}{f", #{q[2]}" if q[2] is not None else ""}\n\n'
+                          f'Instagram javobi uchun:\n<code>⚽ {esc(q[0])}, kartang tayyor! Telegram’da @{BOT_USER.get("u", "BeruniyFc_bot")} ga {code} kodini yubor — havola profilda 👆</code>')
+    return None
+
+
+def simple_handle(u):
+    m = u.get('message')
+    if not m or 'from' not in m:
+        return
+    chat, uid = m['chat']['id'], m['from']['id']
+    if m['chat'].get('type') != 'private':
+        return
+    text = (m.get('text') or '').strip()
+    register(m['from'])
+    if text.startswith('/start'):
+        arg = re.sub(r'[^0-9A-Za-z]', '', text[6:])
+        if arg:
+            return simple_card(chat, uid, arg.upper())
+        return send(chat, SIMPLE_HELLO.format(name=esc(m['from'].get('first_name', ''))), reply_markup={'remove_keyboard': True})
+    if text.startswith('/id'):
+        return send(chat, f'Sizning ID: <code>{uid}</code>')
+    if is_admin(uid) and text.startswith('/') and simple_admin(chat, text) is not None:
+        return
+    code = re.sub(r'[^0-9A-Za-z]', '', text).upper()
+    if 3 <= len(code) <= 20:
+        return simple_card(chat, uid, code)
+    return send(chat, 'Kartangizni olish uchun Instagram’dagi izohimizda berilgan kodni yuboring.\nMasalan: <code>4827</code>')
+
+
+def simple_scheduler():
+    while True:
+        try:
+            tgq_tick()
+        except Exception:
+            traceback.print_exc()
+        time.sleep(300)
+
+
 def handle(u):
+    if SIMPLE:
+        try:
+            return simple_handle(u)
+        except Exception:
+            traceback.print_exc()
+            return
     try:
         if 'callback_query' in u:
             return on_callback(u['callback_query'])
@@ -4370,6 +4450,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         raw = self.path.split('?')[0]
+        if SIMPLE:
+            return self._send(200, b'Beruniy FC bot')
         if raw == '/agent/api/vapid':
             return self._send(200, {'key': vapid_keys()['pub']})
         if raw == '/agent/api/top':
@@ -4412,6 +4494,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         n = int(self.headers.get('Content-Length', 0))
+        if SIMPLE and self.path != '/tg':
+            return self._send(404, b'no')
         if self.path == '/agent/api/push':
             try:
                 return self._send(200, push_save(json.loads(self.rfile.read(min(n, 8192)) or b'{}')))
@@ -4503,7 +4587,16 @@ def main():
     me = tg('getMe') if TOKEN else None
     BOT_USER['u'] = (me or {}).get('username', 'BeruniyFc_bot')
     cmds = [{'command': 'start', 'description': 'BFC ilovasini ochish'}]
-    if BASE:
+    if BASE and SIMPLE:
+        if TOKEN:
+            tg('setMyCommands', commands=[{'command': 'start', 'description': 'Kartani olish'}])
+            tg('setChatMenuButton', menu_button={'type': 'default'})
+            tg('setWebhook', url=BASE + '/tg', secret_token=SECRET, allowed_updates=['message'])
+        threading.Thread(target=simple_scheduler, daemon=True).start()
+        port = int(os.environ.get('PORT', 10000))
+        print('SIMPLE mode (code -> card), webhook on port', port, flush=True)
+        ThreadingHTTPServer(('0.0.0.0', port), H).serve_forever()
+    elif BASE:
         if TOKEN:
             tg('setMyCommands', commands=cmds)
             tg('setChatMenuButton', menu_button={'type': 'web_app', 'text': '🎮 BFC', 'web_app': {'url': WEBAPP_URL}})
