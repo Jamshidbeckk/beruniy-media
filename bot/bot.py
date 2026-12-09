@@ -1079,7 +1079,61 @@ def simple_card(chat, uid, code):
     return r
 
 
+# ---- video course application (the episodes' "learn to make videos" ad leads here)
+KURS_BTN = '🎬 Video yasashni o‘rganish'
+KURS_LEVELS = ['Umuman bilmayman', 'Biroz bilaman', 'Tajribam bor']
+
+
+def kurs_start(chat, uid):
+    STATE[uid] = {'step': 'kurs_name'}
+    send(chat, '🎬 <b>Video yasash kursi</b>\n\nShunaqa multfilm va Reels videolarini o‘zingiz yasashni o‘rganing! '
+               'Arizangizni qoldiring — biz siz bilan bog‘lanamiz.\n\n1/3. <b>Ismingiz?</b>',
+         reply_markup={'remove_keyboard': True})
+
+
+def kurs_step(chat, uid, m, st):
+    text = (m.get('text') or '').strip()
+    if st['step'] == 'kurs_name':
+        if not text or text.startswith('/'):
+            return send(chat, 'Ismingizni yozing:')
+        STATE[uid] = {'step': 'kurs_phone', 'name': text[:40]}
+        return send(chat, '2/3. <b>Telefon raqamingiz?</b> Pastdagi tugmani bosing yoki yozing:',
+                    reply_markup={'keyboard': [[{'text': '📱 Raqamimni yuborish', 'request_contact': True}]],
+                                  'resize_keyboard': True, 'one_time_keyboard': True})
+    if st['step'] == 'kurs_phone':
+        phone = (m.get('contact') or {}).get('phone_number') or text
+        if len(re.sub(r'\D', '', phone)) < 9:
+            return send(chat, 'Raqamni to‘liq yozing, masalan: <code>+998 90 123 45 67</code>')
+        STATE[uid] = dict(st, step='kurs_level', phone=phone[:20])
+        send(chat, '✅', reply_markup={'remove_keyboard': True})
+        return send(chat, '3/3. <b>Video montaj bo‘yicha darajangiz?</b>',
+                    reply_markup={'inline_keyboard': [[{'text': t, 'callback_data': f'kl{i}'}] for i, t in enumerate(KURS_LEVELS)]})
+    return send(chat, 'Pastdagi tugmalardan birini tanlang 👆')
+
+
+def kurs_finish(chat, uid, frm, level_i):
+    st = STATE.get(uid) or {}
+    if st.get('step') != 'kurs_level':
+        return
+    STATE.pop(uid, None)
+    lead = {'name': st['name'], 'phone': st['phone'], 'level': KURS_LEVELS[level_i], 'username': frm.get('username'), 'at': iso()}
+    store.kv_set(f'lead:{uid}', lead)
+    send(chat, f'🎉 Rahmat, <b>{esc(lead["name"])}</b>! Arizangiz qabul qilindi — tez orada siz bilan bog‘lanamiz.\n\n'
+               'Shu orada Beruniy FC serialini kuzatib boring: @beruniyfcc')
+    un = f'@{lead["username"]}' if lead['username'] else f'<a href="tg://user?id={uid}">profil</a>'
+    for a in ADMINS:
+        send(a, f'🎬 <b>Yangi kurs arizasi</b>\n👤 {esc(lead["name"])} ({un})\n📱 <code>{esc(lead["phone"])}</code>\n📊 {lead["level"]}')
+
+
 def simple_admin(chat, text):
+    if text.startswith('/arizalar'):
+        rows = store.q("SELECT k, v FROM kv WHERE k LIKE 'lead:%'", (), True)
+        leads = sorted((json.loads(v) for k, v in rows), key=lambda x: x.get('at', ''), reverse=True)
+        if not leads:
+            return send(chat, 'Hozircha ariza yo‘q.')
+        lines = [f'{i + 1}. {esc(l["name"])} · <code>{esc(l["phone"])}</code> · {l["level"]}{" · @" + l["username"] if l.get("username") else ""} · {l["at"][:10]}'
+                 for i, l in enumerate(leads[:40])]
+        return send(chat, f'🎬 <b>Kurs arizalari: {len(leads)} ta</b>\n\n' + '\n'.join(lines))
     if text.startswith('/kod'):
         q = card.parse(text[4:].strip())
         if not q:
@@ -1094,6 +1148,15 @@ def simple_admin(chat, text):
 
 
 def simple_handle(u):
+    cq = u.get('callback_query')
+    if cq:
+        tg('answerCallbackQuery', callback_query_id=cq['id'])
+        d = cq.get('data') or ''
+        if d.startswith('kl') and d[2:].isdigit() and int(d[2:]) < len(KURS_LEVELS):
+            return kurs_finish(cq['message']['chat']['id'], cq['from']['id'], cq['from'], int(d[2:]))
+        if d == 'kurs':
+            return kurs_start(cq['message']['chat']['id'], cq['from']['id'])
+        return
     m = u.get('message')
     if not m or 'from' not in m:
         return
@@ -1102,11 +1165,20 @@ def simple_handle(u):
         return
     text = (m.get('text') or '').strip()
     register(m['from'])
+    if text.startswith('/start') or text in ('/kurs', KURS_BTN):
+        STATE.pop(uid, None)
+    st = STATE.get(uid) or {}
+    if st.get('step', '').startswith('kurs_'):
+        return kurs_step(chat, uid, m, st)
+    if text in ('/kurs', KURS_BTN):
+        return kurs_start(chat, uid)
     if text.startswith('/start'):
         arg = re.sub(r'[^0-9A-Za-z]', '', text[6:])
+        if arg.lower() == 'kurs':
+            return kurs_start(chat, uid)
         if arg:
             return simple_card(chat, uid, arg.upper())
-        return send(chat, SIMPLE_HELLO.format(name=esc(m['from'].get('first_name', ''))), reply_markup={'remove_keyboard': True})
+        return send(chat, SIMPLE_HELLO.format(name=esc(m['from'].get('first_name', ''))), reply_markup={'keyboard': [[{'text': KURS_BTN}]], 'resize_keyboard': True})
     if text.startswith('/id'):
         return send(chat, f'Sizning ID: <code>{uid}</code>')
     if is_admin(uid) and text.startswith('/') and simple_admin(chat, text) is not None:
@@ -4589,9 +4661,9 @@ def main():
     cmds = [{'command': 'start', 'description': 'BFC ilovasini ochish'}]
     if BASE and SIMPLE:
         if TOKEN:
-            tg('setMyCommands', commands=[{'command': 'start', 'description': 'Kartani olish'}])
+            tg('setMyCommands', commands=[{'command': 'start', 'description': 'Kartani olish'}, {'command': 'kurs', 'description': 'Video yasashni o‘rganish'}])
             tg('setChatMenuButton', menu_button={'type': 'default'})
-            tg('setWebhook', url=BASE + '/tg', secret_token=SECRET, allowed_updates=['message'])
+            tg('setWebhook', url=BASE + '/tg', secret_token=SECRET, allowed_updates=['message', 'callback_query'])
         threading.Thread(target=simple_scheduler, daemon=True).start()
         port = int(os.environ.get('PORT', 10000))
         print('SIMPLE mode (code -> card), webhook on port', port, flush=True)
