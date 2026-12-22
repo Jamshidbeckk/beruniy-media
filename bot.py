@@ -5,11 +5,11 @@ from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Key
 from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
 from fetch import valid,social
-import media,ai
+import media,ai,preview
 
 WELCOME="""⬇️ Yukla • Video yordamchi
 
-Instagram, YouTube yoki TikTok’dan ochiq video havolasini yoki fayl yuboring. Kerakli amalni pastdagi tugmalardan tanlang.
+YouTube havolasini yuboring. Bot videoni avtomatik olishga urinadi. Instagram, TikTok yoki boshqa ochiq havolalar va fayllar uchun menyudan amalni tanlang.
 
 ✂️ Video kesish, GIF, MP3, rasm va siqish
 🔎 QR-kodni o‘qish uchun rasm yuboring
@@ -25,7 +25,7 @@ Sifat tugmalari maksimal o‘lchamni bildiradi. GIF 15 soniya, kesma 5 daqiqa, A
 
 Tanlov 20 daqiqada eskiradi. Vaqtinchalik fayllar ishlovdan so‘ng o‘chiriladi. Telegram chatidagi xabarlar saqlanadi. /cancel faol ishlovni to‘xtatmaydi."""
 AI={'subs','translate','dub','summary'}
-LABELS={'360':'360p','720':'📥 Saqlash · 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun'}
+LABELS={'360':'360p','720':'📥 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun'}
 ROWS={'video':[['mp3','small'],['cut','gif','frame'],['subs','dub','summary']],'audio':[['mp3','subs','summary']],'photo':[['qr']],'srt':[['translate']]}
 ROWS['url']=[['360','720','1080']]+ROWS['video']
 items={}
@@ -60,6 +60,8 @@ def parse_time(action,text):
 async def deliver(msg,path,action):
     kw=dict(write_timeout=150,read_timeout=150)
     caption="Yukla • "+LABELS[action]+(" • AI ovozi" if action=='dub' else "")
+    if path.suffix=='.mp4' and action.isdigit():
+        caption="Yukla • Video"
     if path.suffix=='.mp4':return await msg.reply_video(path,supports_streaming=True,caption=caption,**kw)
     if path.suffix=='.mp3':return await msg.reply_audio(path,caption=caption,**kw)
     if path.suffix=='.jpg':return await msg.reply_photo(path,caption=caption,**kw)
@@ -79,13 +81,24 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
                 recent.pop(key,None)
         status=await msg.reply_text("⏳ Navbatga qo‘shildi" if slots.locked() else "⏳ "+LABELS[action]+" • Tayyorlanmoqda…")
         async with slots:
-            _,ident,kind,value=item
+            _,ident,kind,value,*origin=item
 
             with tempfile.TemporaryDirectory(prefix='yukla-') as tmp:
                 folder=Path(tmp)
                 if kind=='url':
                     quality=action if action.isdigit() else 'audio' if action in ('mp3','summary','subs') else '720'
-                    src=await asyncio.to_thread(media.retrieve,folder,value,quality)
+                    src=None
+                    if origin and social(value)[0]=='YouTube' and action!='1080':
+                        src=await preview.fetch(uid,origin[0],value,folder)
+                        if src:
+                            try:
+                                _,tracks=await asyncio.to_thread(media.probe,src)
+                                if not any(t['codec_type']=='video' for t in tracks):
+                                    src=None
+                            except media.Notice:
+                                src=None
+                    if not src:
+                        src=await asyncio.to_thread(media.retrieve,folder,value,quality)
                 else:
                     data=await ctx.bot.get_file(value)
                     if (data.file_size or 0)>20_000_000:raise media.Notice("Fayl 20 MB dan katta.")
@@ -162,13 +175,21 @@ async def handle(update:Update,ctx):
     else:return await msg.reply_text(WELCOME)
     ident=secrets.token_hex(5)
     pending.pop(uid,None);items[uid]=(time.monotonic(),ident,kind,value)
-    await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else (platform or "Video")+" • Videoni olish uchun 📥 Saqlash tugmasini bosing yoki boshqa sifatni tanlang.",reply_markup=keyboard(kind,ident))
+    if kind=='url' and platform=='YouTube' and 'youtube.com/watch?v=' in value:
+        item=items[uid]+(msg.message_id,)
+        items[uid]=item
+        await process(ctx,msg,uid,item,'720')
+        if items.get(uid)==item:
+            await msg.reply_text("YouTube • Boshqa amal yoki sifatni tanlang",reply_markup=keyboard(kind,ident))
+        return
+    await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else (platform or "Video")+" • Videoni olish uchun 📥 720p tugmasini bosing yoki boshqa sifatni tanlang.",reply_markup=keyboard(kind,ident))
 
 EXPECTED="Yuklaaaaaa_bot"
 async def init(app):
     if (app.bot.username or "").casefold()!=EXPECTED.casefold():
         raise SystemExit("BOT_TOKEN @Yuklaaaaaa_bot uchun emas. Telegram sozlamalari o‘zgartirilmadi.")
     print("Verified Telegram account @"+app.bot.username)
+    print('Telegram preview configured' if preview.configured() else 'Telegram preview not configured',flush=True)
     await app.bot.set_my_commands([('start','Yangi fayl'),('help','Qo‘llanma'),('cancel','Tanlovni bekor qilish'),('id','Mening Telegram ID raqamim')])
 async def error(update,ctx):
     logging.error("Telegram: %s",type(ctx.error).__name__)
@@ -178,7 +199,7 @@ def main():
         from setup import wait_for_config
         return wait_for_config()
     if not token:raise SystemExit("BOT_TOKEN muhit o‘zgaruvchisi kerak.")
-    app=Application.builder().token(token).concurrent_updates(8).post_init(init).build()
+    app=Application.builder().token(token).concurrent_updates(8).post_init(init).post_shutdown(preview.close).build()
     app.add_handler(CallbackQueryHandler(handle))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.UpdateType.EDITED_MESSAGE,handle))
     app.add_error_handler(error)

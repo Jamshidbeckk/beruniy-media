@@ -34,3 +34,7 @@ Docker ishlatmasangiz Linux, Python 3.12, ffmpeg hamda ffprobe kerak. Virtual mu
 - Faqat ochiq va foydalanishga ruxsat berilgan manbalar uchun. Login, DRM, alohida audio va video oqimlari yoki JavaScript talab qilinadigan video ishlamasligi mumkin. Sayt o‘zgarsa yt-dlp versiyasini yangilang va tekshiring.
 - Har foydalanuvchining eng oxirgi tanlovi xotirada 20 daqiqa amal qiladi. Qayta ishga tushirilsa navbat va tanlovlar yo‘qoladi. Vaqtinchalik fayllar ish tugashi bilan o‘chiriladi. Telegram chatidagi xabarlar qoladi.
 - APK’dagi telefon brauzeri, ekran qulfini boshqarish, TV, vidjet, yopiq papka va telefon tarmog‘idagi uzatish funksiyalari bu botga kiritilmagan.
+
+## YouTube va Telegram
+
+Shaxsiy xabarda YouTube havolasi kelsa, bot videoni avtomatik tayyorlashga urinadi. Telegram xabardagi havolaga video faylini biriktirgan bo‘lsa, uni olish uchun Render Environment’da TG_API_ID va TG_API_HASH ni sozlang. Ularni https://my.telegram.org/apps orqali oling. GitHub’ga yozmang. Bot BOT_TOKEN bilan o‘z nomidan ulanadi. Shaxsiy akkaunt seansi kerak emas. Seans faqat tezkor xotirada turadi. Video topilmasa bot ochiq manbadan olishga urinadi. Telegram har bir havolaga fayl biriktirmaydi.

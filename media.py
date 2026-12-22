@@ -15,7 +15,7 @@ def retrieve(folder,url,quality):
         platform=social(url)[0] or 'Sayt'
         print('Download failed',platform,'status',result.returncode,flush=True)
         if platform=='YouTube' and result.returncode==3:
-            raise Notice('YouTube serverdan kirishni chekladi. Boshqa sifatni tanlash yordam bermasligi mumkin. Video faylini yuborishingiz mumkin (20 MB gacha).')
+            raise Notice('YouTube serverdan kirishni chekladi. Telegram orqali ham video olinmadi.')
         if result.returncode==4:
             raise Notice(platform+' yuklab olish uchun mos format bermadi. Boshqa ochiq video havolasini yuboring.')
     if result.returncode==2:

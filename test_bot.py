@@ -118,3 +118,40 @@ class Youtube(unittest.TestCase):
                 with patch.object(subprocess,'run',return_value=NS(returncode=code)):
                     with self.assertRaisesRegex(media.Notice,'YouTube.*'+word):
                         media.retrieve(Path(tmp),'https://youtu.be/1234567890a','720')
+
+class Automatic(unittest.IsolatedAsyncioTestCase):
+    async def test_youtube_preview(self):
+        import preview
+        from telethon import types
+        import os
+        bot.allowed.clear()
+        bot.recent.clear()
+        url='https://www.youtube.com/watch?v=1234567890a'
+        payload=subprocess.check_output(['ffmpeg','-loglevel','error','-f','lavfi','-i','color=size=160x90:duration=1','-f','lavfi','-i','sine=duration=1','-c:v','libx264','-c:a','aac','-movflags','frag_keyframe+empty_moov','-f','mp4','pipe:1'])
+        doc=types.Document(1,2,b'',None,'video/mp4',len(payload),1,[])
+        page=types.WebPage(1,url,url,1,document=doc)
+        message=types.Message(61,types.PeerUser(54),media=types.MessageMediaWebPage(page))
+        self.assertIsNone(preview.matching(message,55,61,url))
+        self.assertIsNone(preview.matching(message,54,62,url))
+        self.assertIsNone(preview.matching(message,54,61,url+'b'))
+        message.noforwards=True
+        self.assertIsNone(preview.matching(message,54,61,url))
+        message.noforwards=False
+        client=AsyncMock(return_value=NS(messages=[message]))
+        async def save(document,file,file_size):
+            self.assertEqual(document,doc)
+            Path(file).write_bytes(payload)
+        client.download_file=save
+        async def send(path,**kw):
+            self.assertEqual([s['codec_type'] for s in media.probe(path)[1]],['video','audio'])
+            return NS(video=NS(file_id='telegram-copy'))
+        msg=NS(text='https://youtu.be/1234567890a?si=1',message_id=61,video=None,animation=None,
+               audio=None,photo=None,voice=None,document=None,reply_text=AsyncMock(),reply_video=AsyncMock(side_effect=send))
+        update=NS(effective_chat=NS(type='private'),effective_message=msg,effective_user=NS(id=54),callback_query=None)
+        with patch.dict(os.environ,TG_API_ID='1',TG_API_HASH='test'),patch.object(preview,'connect',AsyncMock(return_value=client)),patch.object(media,'retrieve') as direct:
+            await bot.handle(update,None)
+            msg.reply_video.assert_awaited_once()
+            direct.assert_not_called()
+            client.assert_awaited_once()
+        bot.recent.clear()
+        bot.items.clear()
