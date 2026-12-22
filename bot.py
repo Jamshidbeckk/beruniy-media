@@ -7,27 +7,43 @@ from telegram.error import TelegramError
 from fetch import valid,social
 import media,ai,preview,studio,profile
 
-WELCOME="""👋 Salom! Menga video yuboring, keyin kerakli tugmani bosing.
+WELCOME="""🎬 <b>Yukla — video studiya</b>
 
-Rasm yoki ochiq havola yuborsangiz ham bo‘ladi. Fayl 20 MB gacha.
+Menga video yuboring va kerakli tugmani bosing.
 
-Tugmalar haqida: /help"""
-HELP="""Video yuboring va tugmani tanlang.
+<b>Nima yuborish mumkin</b>
+• Video yoki rasm, 20 MB gacha
+• Ochiq havola, masalan Instagram Reels"""
+HELP="""📖 <b>Tugmalar haqida</b>
 
-📱 9:16 — Reels formatiga o‘tkazadi
-🏷 Logo — Beruniy FC logosini qo‘yadi
-🖼 Muqova — kadrga sarlavha yozadi
-🔗 Ulash — 2–5 ta videoni birlashtiradi
-🎵 Musiqa — videoga MP3 qo‘shadi
-⏩ Tezlik — 0.5x, 1.5x yoki 2x
-⭕️ Dumaloq — dumaloq video, 59 soniyagacha
-😀 Stiker — rasm yoki 3 soniyalik videodan
-✂️ Kesish — kerakli parchani oladi
+<b>Reels uchun</b>
+📱 <b>9:16</b> — vertikal formatga o‘tkazadi
+🏷 <b>Logo</b> — Beruniy FC logosini qo‘yadi
+🖼 <b>Muqova</b> — kadrga sarlavha yozadi
 
-QR-kod uchun: /qr va havola
-Bekor qilish: /cancel
+<b>Montaj</b>
+✂️ <b>Kesish</b> — kerakli parchani oladi
+🔗 <b>Ulash</b> — 2–5 ta videoni birlashtiradi
+⏩ <b>Tezlik</b> — 0.5x, 1.5x yoki 2x
 
-9:16, logo va ulash 90 soniyagacha videoga ishlaydi, 1–2 daqiqa kutish mumkin. YouTube havolasi ko‘pincha ochilmaydi, faylning o‘zini yuboring. Faqat foydalanishga ruxsatingiz bor videolarni yuboring."""
+<b>Ovoz</b>
+🎵 <b>Musiqa</b> — asl ovozga musiqa qo‘shadi
+🎶 <b>Faqat musiqa</b> — asl ovozni almashtiradi
+🔇 <b>Ovozsiz</b> — ovozni olib tashlaydi
+🎧 <b>MP3</b> — videodan ovozni ajratadi
+
+<b>Telegram uchun</b>
+⭕️ <b>Dumaloq</b> — dumaloq video, 59 soniyagacha
+😀 <b>Stiker</b> — rasm yoki 3 soniyalik videodan
+📦 <b>Siqish</b> — fayl hajmini kichraytiradi
+
+<b>Buyruqlar</b>
+/qr — havoladan QR-kod yasash
+/cancel — tanlovni bekor qilish
+
+<blockquote>9:16, logo va ulash 90 soniyagacha videoga ishlaydi, 1–2 daqiqa kutish mumkin.
+YouTube havolasi ko‘pincha ochilmaydi, faylning o‘zini yuboring.
+Faqat foydalanishga ruxsatingiz bor videolarni yuboring.</blockquote>"""
 AI={'subs','translate','dub','summary'}
 LABELS={'360':'360p','720':'📥 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun',
  'reels':'📱 9:16','logo':'🏷 Logo','join':'🔗 Ulash','music':'🎵 Musiqa','musiconly':'🎶 Faqat musiqa','mute':'🔇 Ovozsiz','cover':'🖼 Muqova','round':'⭕️ Dumaloq',
@@ -55,7 +71,9 @@ def cleanup():
         if now-items[uid][0]>1200:
             items.pop(uid,None);pending.pop(uid,None)
 def keyboard(kind,ident):
-    return Keys([[Button(LABELS[k],callback_data=ident+':'+k) for k in row] for row in ROWS[kind]])
+    ready=kind=='srt' or os.getenv('GEMINI_API_KEY')
+    rows=[[k for k in row if ready or k not in AI] for row in ROWS[kind]]
+    return Keys([[Button(LABELS[k],callback_data=ident+':'+k) for k in row] for row in rows if row])
 def parse_time(action,text):
     fields=text.split()
     if len(fields)!=(1 if action=='frame' else 2) or not all(re.fullmatch(r'\d{1,5}',v) for v in fields):
@@ -152,6 +170,10 @@ async def process(ctx,msg,uid,item,action,start=0,length=0,extra=None):
             try:await status.delete()
             except TelegramError:pass
 
+async def welcome(msg):
+    return await msg.reply_text(WELCOME,parse_mode='HTML',reply_markup=Keys([[Button('📖 Tugmalar haqida',callback_data='help')]]))
+async def guide(msg):
+    return await msg.reply_text(HELP,parse_mode='HTML')
 async def send_qr(msg,text):
     if not text:return await msg.reply_text("QR uchun matn yoki havola yozing. Masalan:\n/qr https://instagram.com/beruniyfcc")
     try:
@@ -166,11 +188,13 @@ async def handle(update:Update,ctx):
     if q:await q.answer()
     if update.effective_chat.type!='private':return
     if allowed and uid not in allowed:return await msg.reply_text("Bu bot yopiq. Telegram ID "+str(uid))
+    if q and q.data=='help':return await guide(msg)
     text=(msg.text or getattr(msg,'caption',None) or '').strip()
     if text in ('/start','/help','/cancel','/id'):
         if text=='/id':return await msg.reply_text(str(uid))
         if text!='/help':items.pop(uid,None);pending.pop(uid,None)
-        return await msg.reply_text({'/help':HELP,'/start':WELCOME,'/cancel':'Tanlov bekor qilindi.'}[text])
+        if text=='/cancel':return await msg.reply_text("Bekor qilindi. Yangi video yuborishingiz mumkin.")
+        return await (guide(msg) if text=='/help' else welcome(msg))
     if text=='/qr' or text.startswith('/qr '):
         return await send_qr(msg,text[3:].strip())
     if q:
@@ -239,7 +263,7 @@ async def handle(update:Update,ctx):
         except media.Notice as e:return await msg.reply_text(str(e))
         pending.pop(uid,None)
         return await process(ctx,msg,uid,items[uid],act,start,length)
-    else:return await msg.reply_text(WELCOME)
+    else:return await welcome(msg)
     ident=secrets.token_hex(5)
     pending.pop(uid,None);items[uid]=(time.monotonic(),ident,kind,value)
     if kind=='url' and platform=='YouTube' and 'youtube.com/watch?v=' in value:
@@ -247,9 +271,9 @@ async def handle(update:Update,ctx):
         items[uid]=item
         delivered=await process(ctx,msg,uid,item,'720')
         if delivered is True and items.get(uid)==item:
-            await msg.reply_text("YouTube • Boshqa amal yoki sifatni tanlang",reply_markup=keyboard(kind,ident))
+            await msg.reply_text("👇 Yana nima qilamiz?",reply_markup=keyboard(kind,ident))
         return
-    await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else (platform or "Video")+" • Videoni olish uchun 📥 720p tugmasini bosing yoki boshqa sifatni tanlang.",reply_markup=keyboard(kind,ident))
+    await msg.reply_text("👇 Nima qilamiz?" if kind!='url' else (platform or "Video")+" havolasi qabul qilindi.\n\nVideoning o‘zini olish uchun 📥 720p ni bosing yoki boshqa amalni tanlang.",reply_markup=keyboard(kind,ident))
 
 EXPECTED="yukla"   # guards against pasting the token of a different bot
 async def stay_awake(url):

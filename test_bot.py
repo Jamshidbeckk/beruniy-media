@@ -249,6 +249,19 @@ class Studio(unittest.IsolatedAsyncioTestCase):
         out=studio.make_qr(self.p,'https://instagram.com/beruniyfcc')
         self.assertEqual(media.readqr(out),'https://instagram.com/beruniyfcc')
         await self.send(text='/qr salom');self.assertEqual(self.sent[-1][0],'.png')
+    async def test_texts(self):
+        from html.parser import HTMLParser
+        await self.send(text='/start')
+        self.assertEqual(self.m.reply_text.call_args.kwargs['parse_mode'],'HTML')
+        self.up.callback_query=NS(answer=AsyncMock(),data='help')
+        await bot.handle(self.up,self.ctx)
+        self.assertEqual(self.m.reply_text.call_args.args[0],bot.HELP)
+        for text in (bot.WELCOME,bot.HELP):
+            stack=[]
+            class Check(HTMLParser):
+                def handle_starttag(self,tag,attrs):stack.append(tag)
+                def handle_endtag(self,tag):assert stack.pop()==tag
+            Check().feed(text);self.assertFalse(stack);self.assertLess(len(text),4096)
     def test_labels(self):
         for rows in bot.ROWS.values():
             for row in rows:
