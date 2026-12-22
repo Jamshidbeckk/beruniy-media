@@ -3,12 +3,12 @@ from pathlib import Path
 from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, Update
 from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
-from fetch import valid
+from fetch import valid,social
 import media,ai
 
 WELCOME="""⬇️ Yukla • Video yordamchi
 
-Ochiq video havolasi yoki fayl yuboring. Kerakli amalni pastdagi tugmalardan tanlang.
+Instagram, YouTube yoki TikTok’dan ochiq video havolasini yoki fayl yuboring. Kerakli amalni pastdagi tugmalardan tanlang.
 
 ✂️ Video kesish, GIF, MP3, rasm va siqish
 🔎 QR-kodni o‘qish uchun rasm yuboring
@@ -24,7 +24,7 @@ Sifat tugmalari maksimal o‘lchamni bildiradi. GIF 15 soniya, kesma 5 daqiqa, A
 
 Tanlov 20 daqiqada eskiradi. Vaqtinchalik fayllar ishlovdan so‘ng o‘chiriladi. Telegram chatidagi xabarlar saqlanadi. /cancel faol ishlovni to‘xtatmaydi."""
 AI={'subs','translate','dub','summary'}
-LABELS={'360':'360p','720':'720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun'}
+LABELS={'360':'360p','720':'📥 Saqlash · 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun'}
 ROWS={'video':[['mp3','small'],['cut','gif','frame'],['subs','dub','summary']],'audio':[['mp3','subs','summary']],'photo':[['qr']],'srt':[['translate']]}
 ROWS['url']=[['360','720','1080']]+ROWS['video']
 items={}
@@ -102,7 +102,7 @@ async def handle(update:Update,ctx):
     if q:await q.answer()
     if update.effective_chat.type!='private':return
     if allowed and uid not in allowed:return await msg.reply_text("Bu bot yopiq. Telegram ID "+str(uid))
-    text=(msg.text or '').strip()
+    text=(msg.text or getattr(msg,'caption',None) or '').strip()
     if text in ('/start','/help','/cancel','/id'):
         if text=='/id':return await msg.reply_text(str(uid))
         if text!='/help':items.pop(uid,None);pending.pop(uid,None)
@@ -132,7 +132,9 @@ async def handle(update:Update,ctx):
         name=(getattr(file,'file_name','') or '').lower()
         kind='srt' if name.endswith('.srt') else 'photo' if msg.photo or mime.startswith("image/") and not msg.animation else 'audio' if msg.audio or msg.voice or mime.startswith('audio/') else 'video'
         value=file.file_id
-    elif link and valid(link.group()):kind,value='url',link.group()
+    elif link and valid(link.group()):
+        kind='url'
+        platform,value=social(link.group().rstrip(".,!)]»"))
     elif uid in pending and uid in items:
         ident,act=pending[uid]
         try:start,length=parse_time(act,text)
@@ -142,7 +144,7 @@ async def handle(update:Update,ctx):
     else:return await msg.reply_text(WELCOME)
     ident=secrets.token_hex(5)
     pending.pop(uid,None);items[uid]=(time.monotonic(),ident,kind,value)
-    await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else "⬇️ Yuklash sifatini yoki boshqa amalni tanlang",reply_markup=keyboard(kind,ident))
+    await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else (platform or "Video")+" • Videoni olish uchun 📥 Saqlash tugmasini bosing yoki boshqa sifatni tanlang.",reply_markup=keyboard(kind,ident))
 
 EXPECTED="Yuklaaaaaa_bot"
 async def init(app):

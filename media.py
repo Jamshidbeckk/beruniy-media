@@ -10,9 +10,25 @@ def retrieve(folder,url,quality):
         env['PYTHONPATH']=os.pathsep.join(str(Path(p).absolute()) for p in os.environ["PYTHONPATH"].split(os.pathsep))
     result=subprocess.run([sys.executable,str(Path(__file__).with_name('fetch.py').absolute())],
         cwd=folder,env=env,input=json.dumps([url,quality]).encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=140)
+    if result.returncode==2:
+        raise Notice("Video 95 MB yoki 30 daqiqadan katta. Qisqaroq video yoki pastroq sifatni tanlang.")
+    if result.returncode==3:
+        from fetch import social
+        raise Notice((social(url)[0] or 'Sayt')+" kirishni chekladi. Ochiq havola yoki 20 MB gacha fayl yuboring.")
     if result.returncode:
         raise Notice("Havoladan video olinmadi. Ochiq video havolasini yoki videoning o‘zini yuboring. Ayrim saytlar kirishni cheklaydi.")
-    return folder/'source.media'
+    src=folder/'source.media'
+    audio=folder/'audio.media'
+    if audio.exists():
+        return join(src,audio)
+    return src
+
+def join(src,audio):
+    probe(src)
+    probe(audio)
+    return ff(['-i',src,'-protocol_whitelist','file,pipe','-format_whitelist',
+               'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,aac,mp3,mpegts',
+               '-i',audio,'-map','0:v:0','-map','1:a:0','-c','copy'],src.parent/'joined.mkv',96000000)
 
 def probe(src):
     p=subprocess.run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,flv,ogg,mp3,wav,aac,mpeg,asf,flac,gif','-show_entries','stream=codec_type,codec_name,width,height:format=duration','-of','json',str(src)],capture_output=True,timeout=18)
@@ -24,11 +40,11 @@ def probe(src):
     if any(s.get('width',0)*s.get('height',0)>9000000 for s in streams):raise Notice("Video o‘lchami juda katta.")
     return dur,streams
 
-def ff(args,out):
+def ff(args,out,cap=CAP):
     cmd=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-filter_threads','1','-threads','2','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,flv,ogg,mp3,wav,aac,mpeg,asf,flac,gif']
-    r=subprocess.run(cmd+list(map(str,args))+['-threads','2','-fs',str(CAP+500000),str(out)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=220)
+    r=subprocess.run(cmd+list(map(str,args))+['-threads','2','-fs',str(cap+500000),str(out)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=220)
     if r.returncode or not out.exists() or not out.stat().st_size:raise Notice("Faylni tayyorlab bo‘lmadi. Vaqt va formatni tekshiring.")
-    if out.stat().st_size>CAP:raise Notice("Natija katta. Qisqaroq parcha yoki pastroq sifatni tanlang.")
+    if out.stat().st_size>cap:raise Notice("Natija katta. Qisqaroq parcha yoki pastroq sifatni tanlang.")
     return out
 
 def convert(src,action,start=0,length=0):

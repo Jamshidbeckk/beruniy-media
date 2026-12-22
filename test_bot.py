@@ -65,3 +65,22 @@ class Identity(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(SystemExit):
             await bot.init(app)
         app.bot.set_my_commands.assert_not_awaited()
+
+class Social(unittest.TestCase):
+    def test_share_links(self):
+        for link,service,clean in [
+            ('https://instagram.com/reel/Example1/?igsh=123','Instagram','https://www.instagram.com/reel/Example1/'),
+            ('https://youtu.be/1234567890a?si=1','YouTube','https://www.youtube.com/watch?v=1234567890a'),
+            ('https://youtube.com/shorts/1234567890a','YouTube','https://www.youtube.com/watch?v=1234567890a'),
+            ('https://www.tiktok.com/@name/video/1234?lang=en','TikTok','https://www.tiktok.com/@name/video/1234'),
+            ('https://vt.tiktok.com/abc/','TikTok','https://vt.tiktok.com/abc/'),
+            ('https://youtube.com.example.org/', '', 'https://youtube.com.example.org/')]:
+            self.assertEqual(fetch.social(link),(service,clean))
+
+    def test_split_tracks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            v,a=p/'v.mp4',p/'a.m4a'
+            subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','color=size=160x90:duration=1','-f','lavfi','-i','sine=duration=1','-map','0:v',str(v),'-map','1:a',str(a)],check=True)
+            result=media.convert(media.join(v,a),'720')
+            self.assertEqual([s['codec_type'] for s in media.probe(result)[1]],['video','audio'])

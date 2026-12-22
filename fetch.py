@@ -3,7 +3,8 @@ import ipaddress
 import socket
 import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit,parse_qs
+import re
 
 LIMIT = 95_000_000
 
@@ -19,6 +20,30 @@ def valid(url):
         return bool(len(url)<=4096 and u.scheme in ('http','https') and u.hostname and not u.username and not u.password and u.port in (None,80,443) and not any(c.isspace() or c in '\\\x00' for c in url))
     except ValueError:
         return False
+
+def social(url):
+    if not valid(url):
+        return '',url
+    u=urlsplit(url)
+    host=u.hostname.removeprefix('www.').removeprefix('m.')
+    if host in ('instagram.com','instagr.am'):
+        match=re.fullmatch(r'/(?:[\w.]+/)?(reels?|p|tv)/([\w-]+)/?',u.path)
+        if match and not u.path.startswith('/share/'):
+            kind,code=match.groups()
+            return 'Instagram',f"https://www.instagram.com/{kind.removesuffix('s')}/{code}/"
+        return 'Instagram',url
+    if host in ('youtu.be','youtube.com','music.youtube.com'):
+        code=parse_qs(u.query).get('v',[''])[0]
+        if host=='youtu.be' or u.path.startswith(('/shorts/','/live/','/embed/')):
+            code=u.path.strip('/').split('/')[-1]
+        if re.fullmatch(r'[a-zA-Z0-9_-]{11}',code):
+            return 'YouTube','https://www.youtube.com/watch?v='+code
+        return 'YouTube',url
+    if host in ('tiktok.com','vm.tiktok.com','vt.tiktok.com'):
+        if re.fullmatch(r'/@[\w.]+/video/\d+/?',u.path):
+            return 'TikTok','https://www.tiktok.com'+u.path.rstrip('/')
+        return 'TikTok',url
+    return '',url
 
 def guard():
     original=socket.getaddrinfo
@@ -42,20 +67,35 @@ def get(url,quality):
         raise ValueError()
     import yt_dlp
     guard()
+    used=0
     def progress(data):
-        if data.get('downloaded_bytes',0)>LIMIT:
-            raise ValueError('Too large')
-    # Use yt-dlp's native HTTP client. All transcoding is done locally afterwards.
-    spec=f'best[height<={quality}][ext=mp4][protocol^=http]/best[height<={quality}]/best[height<=?{quality}]/bestaudio' if quality!='audio' else 'bestaudio/best'
+        if used+(data.get('downloaded_bytes') or 0)>LIMIT:
+            raise OverflowError()
+    spec='ba/b' if quality=='audio' else 'bv+ba/b/bv'
     opt={'outtmpl':'source.media','noplaylist':True,'playlistend':1,'quiet':True,'no_warnings':True,
          'max_filesize':LIMIT,'retries':1,'socket_timeout':12,'fragment_retries':1,
-         'format':spec,'proxy':'','cachedir':False,'overwrites':True,'fixup':'never',
+         'format':spec,'format_sort':['res:'+quality] if quality!='audio' else [],
+         'skip_unavailable_fragments':False,'proxy':'','cachedir':False,'overwrites':True,'fixup':'never',
          'hls_prefer_native':True,'progress_hooks':[progress],'enable_file_urls':False,
          'js_runtimes':{},'postprocessors':[],'ffmpeg_location':'/nonexistent'}
     with yt_dlp.YoutubeDL(opt) as dl:
-        dl.extract_info(url,download=True)
-    if not Path('source.media').is_file():
-        raise ValueError('No media')
+        info=dl.extract_info(url,download=False)
+        if 'entries' in info:
+            info=next(x for x in info['entries'] if x)
+        if info.get('is_live') or (info.get('duration') or 0)>1800:
+            raise OverflowError()
+        tracks=info.get('requested_formats') or [info]
+        if sum(t.get('filesize') or 0 for t in tracks)>LIMIT:
+            raise OverflowError()
+        for name,track in zip(('source.media','audio.media'),tracks):
+            if not valid(track['url']):
+                raise ValueError()
+            ok,_=dl.dl(name,track)
+            if not ok or not Path(name).is_file():
+                raise ValueError()
+            used+=Path(name).stat().st_size
+            if used>LIMIT:
+                raise OverflowError()
 
 if __name__=='__main__':
     import resource,json
@@ -63,5 +103,7 @@ if __name__=='__main__':
     resource.setrlimit(resource.RLIMIT_CPU,(80,85))
     try:
         get(*json.load(sys.stdin))
-    except Exception:
-        sys.exit(1)
+    except OverflowError:
+        sys.exit(2)
+    except Exception as exc:
+        sys.exit(3 if re.search('login|sign in|private|403|429|restricted|not a bot',str(exc),re.I) else 1)
