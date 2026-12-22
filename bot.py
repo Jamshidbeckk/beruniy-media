@@ -5,7 +5,7 @@ from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Key
 from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
 from fetch import valid,social
-import media,ai,preview,studio
+import media,ai,preview,studio,profile
 
 WELCOME="""🎬 Yukla • Video studiya
 
@@ -263,12 +263,16 @@ async def stay_awake(url):
             try:await client.get(url)
             except httpx.HTTPError as e:logging.warning("Keep-awake: %s",type(e).__name__)
 tasks=set()
+async def close(app):
+    for task in tasks:task.cancel()
+    await preview.close(app)
 async def init(app):
     if (app.bot.username or "").casefold()!=EXPECTED.casefold():
         raise SystemExit("BOT_TOKEN @Yuklaaaaaa_bot uchun emas. Telegram sozlamalari o‘zgartirilmadi.")
     print("Verified Telegram account @"+app.bot.username)
     print('Telegram preview configured' if preview.configured() else 'Telegram preview not configured',flush=True)
-    await app.bot.set_my_commands([('start','Yangi fayl'),('help','Qo‘llanma'),('qr','QR-kod yaratish'),('cancel','Tanlovni bekor qilish'),('id','Mening Telegram ID raqamim')])
+    await app.bot.set_my_commands(profile.COMMANDS)
+    await profile.apply(app.bot)
     if os.getenv('RENDER_EXTERNAL_URL'):
         tasks.add(asyncio.create_task(stay_awake(os.environ['RENDER_EXTERNAL_URL'])))
         print('Keep-awake on',flush=True)
@@ -280,7 +284,7 @@ def main():
         from setup import wait_for_config
         return wait_for_config()
     if not token:raise SystemExit("BOT_TOKEN muhit o‘zgaruvchisi kerak.")
-    app=Application.builder().token(token).concurrent_updates(8).post_init(init).post_shutdown(preview.close).build()
+    app=Application.builder().token(token).concurrent_updates(8).post_init(init).post_shutdown(close).build()
     app.add_handler(CallbackQueryHandler(handle))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.UpdateType.EDITED_MESSAGE,handle))
     app.add_error_handler(error)

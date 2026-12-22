@@ -254,4 +254,17 @@ class Studio(unittest.IsolatedAsyncioTestCase):
             for row in rows:
                 for key in row:self.assertIn(key,bot.LABELS)
 
+
+class Profile(unittest.IsolatedAsyncioTestCase):
+    async def test_profile(self):
+        import profile
+        from telegram import InputProfilePhotoStatic
+        self.assertLessEqual(len(profile.ABOUT),120);self.assertLessEqual(len(profile.DESCRIPTION),512)
+        same=NS(id=1,get_my_short_description=AsyncMock(return_value=NS(short_description=profile.ABOUT)),
+            get_my_description=AsyncMock(return_value=NS(description='old')),set_my_description=AsyncMock(),set_my_short_description=AsyncMock(),
+            get_user_profile_photos=AsyncMock(return_value=NS(total_count=0)),set_my_profile_photo=AsyncMock())
+        await profile.apply(same)
+        same.set_my_short_description.assert_not_awaited();same.set_my_description.assert_awaited_once()
+        self.assertIsInstance(same.set_my_profile_photo.call_args.args[0],InputProfilePhotoStatic)
+
 if __name__=='__main__':unittest.main()
