@@ -1,4 +1,4 @@
-# Yukla • [@Yuklaaaaaa_bot](https://t.me/Yuklaaaaaa_bot)
+# Yukla • [@YuklaKliplarBot](https://t.me/YuklaKliplarBot)
 
 Ochiq havola yoki Telegram faylini yuboring. Tugmalar orqali video sifati, MP3, GIF, kesish, siqish va kadr olishni tanlang. QR uchun rasm, tarjima uchun UTF-8 kodlangan SRT faylini yuboring. Natijani Telegram pleyerida ko‘ring.
 
@@ -10,7 +10,7 @@ Render’da bot har 10 daqiqada o‘z manziliga so‘rov yuborib, uyquga ketmayd
 
 ## Render orqali ishga tushirish
 
-1. [@BotFather](https://t.me/BotFather) → /mybots → @Yuklaaaaaa_bot → API Token. Kalitni faqat server sozlamasiga kiriting. Bot boshqa hisob kaliti bilan ishga tushmaydi.
+1. [@BotFather](https://t.me/BotFather) → /mybots → @YuklaKliplarBot → API Token. Kalitni faqat server sozlamasiga kiriting. Bot faqat nomi «Yukla» bilan boshlanadigan bot kaliti bilan ishga tushadi.
 2. ZIP ichidagi loyiha fayllarini yangi yopiq GitHub repozitoriysining ildiziga yuklang. `render.yaml` va `Dockerfile` ichki papkada qolmasin. Token yoki .env faylini yuklamang.
 3. [Render](https://dashboard.render.com/) ichida New → Blueprint ni tanlang va repozitoriyni ulang. `BOT_TOKEN` uchun BotFather bergan tokenni maxfiy maydonga kiriting. `WEBHOOK_SECRET` avtomatik yaratiladi. Narxni tekshiring. Loyiha free rejaga moslangan.
 4. Holat Live bo‘lgach, botga `/start` va kichik video yuboring. `/id` orqali o‘z Telegram ID raqamingizni oling. Kirishni cheklamoqchi bo‘lsangiz, Environment ichida `ALLOWED_USERS` ga raqamlarni vergul bilan ajratib yozing. Bu o‘zgaruvchi bo‘lmasa, bot barcha shaxsiy chatlar uchun ochiq. Guruhlarda ishlamaydi.
