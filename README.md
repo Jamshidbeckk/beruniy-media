@@ -1,19 +1,36 @@
-# Beruniy FC — media va Telegram bot
+# Yukla • [@Yuklaaaaaa_bot](https://t.me/Yuklaaaaaa_bot)
 
-- `yulduz/` — «Noldan yulduzgacha» serial videolari va muqovalari (Instagram uchun to‘liq sifat).
-- `bot/` — Telegram bot: futbolchi kartasi, ovoz berish, serial qismlari, admin uchun video yuklash.
+Ochiq havola yoki Telegram faylini yuboring. Tugmalar orqali video sifati, MP3, GIF, kesish, siqish va kadr olishni tanlang. QR uchun rasm, tarjima uchun UTF-8 kodlangan SRT faylini yuboring. Natijani Telegram pleyerida ko‘ring.
 
-## Bot sozlamalari (Render → Environment)
-| O‘zgaruvchi | Nima |
-|---|---|
-| `BOT_TOKEN` | @BotFather bergan token (gitga hech qachon yozilmaydi) |
-| `ADMIN_IDS` | admin Telegram ID lari, vergul bilan (botga `/id` yozib bilib olinadi) |
-| `GITHUB_TOKEN` | ixtiyoriy: shu repoga Contents read/write ruxsatli token — botga yuborilgan video shu yerga yuklanadi |
-| `DATABASE_URL` | ixtiyoriy: Postgres; bo‘lmasa SQLite |
+## Render orqali ishga tushirish
 
-Qo‘shimcha: `CHANNEL` — kartadan oldin obuna talab qilinadigan kanal (masalan `@beruniyfc`, bot kanalda admin bo‘lishi kerak).
+1. [@BotFather](https://t.me/BotFather) → /mybots → @Yuklaaaaaa_bot → API Token. Kalitni faqat server sozlamasiga kiriting. Bot boshqa hisob kaliti bilan ishga tushmaydi.
+2. ZIP ichidagi loyiha fayllarini yangi yopiq GitHub repozitoriysining ildiziga yuklang. `render.yaml` va `Dockerfile` ichki papkada qolmasin. Token yoki .env faylini yuklamang.
+3. [Render](https://dashboard.render.com/) ichida New → Blueprint ni tanlang va repozitoriyni ulang. `BOT_TOKEN` uchun BotFather bergan tokenni maxfiy maydonga kiriting. `WEBHOOK_SECRET` avtomatik yaratiladi. Narxni tekshiring. Loyiha free rejaga moslangan.
+4. Holat Live bo‘lgach, botga `/start` va kichik video yuboring. `/id` orqali o‘z Telegram ID raqamingizni oling. Kirishni cheklamoqchi bo‘lsangiz, Environment ichida `ALLOWED_USERS` ga raqamlarni vergul bilan ajratib yozing. Bu o‘zgaruvchi bo‘lmasa, bot barcha shaxsiy chatlar uchun ochiq. Guruhlarda ishlamaydi.
+5. Bepul xizmat uyquga ketganda birinchi javob kechikishi mumkin. Bir token bilan faqat bir nusxa ishlating. Webhook manzili Render manziliga /telegram qo‘shish orqali avtomatik sozlanadi. Unga oddiy brauzer bilan kirish test hisoblanmaydi.
 
-Funksiyalar: Web App karta, 💎 brilliant karta (3 do‘st), jamoa rasmi, kunlik viktorina, hisob taxmini, reyting, serial kastingi, yangi qism xabari, haftaning kartasi, admin paneli (`/panel`).
+## Kompyuterda ishga tushirish
 
-Admin buyruqlari: `/admin`, `/ovoz_yangi Savol | A | B`, `/natija`, `/ovoz_yop`, `/stat`, `/xabar matn`.
+Linux yoki Docker tavsiya qilinadi. Bash terminalida loyiha papkasida quyidagilarni bajaring.
 
+```bash
+docker build -t yukla-bot .
+read -rs -p 'BotFather tokeni ' BOT_TOKEN
+export BOT_TOKEN
+docker run --rm -e BOT_TOKEN yukla-bot
+unset BOT_TOKEN
+```
+
+Docker ishlatmasangiz Linux, Python 3.12, ffmpeg hamda ffprobe kerak. Virtual muhitda `pip install -r requirements.txt` buyrug‘ini bajaring. BOT_TOKEN muhit o‘zgaruvchisini yuqoridagidek kiriting va `python bot.py` buyrug‘ini ishga tushiring. Render manzili berilmasa bot polling rejimida ishlaydi. Mahalliy sinov uchun `python -m unittest -v test_bot` yetarli. Sinov token talab qilmaydi.
+
+## Ixtiyoriy AI
+
+`GEMINI_API_KEY` va `AI_USERS` ga ruxsat berilgan Telegram ID raqamlarini sozlang. AI_USERS bo‘lmasa ALLOWED_USERS ro‘yxati ishlatiladi. Ikkalasi ham bo‘sh bo‘lsa AI yopiq. Har so‘rovda foydalanuvchi tasdig‘i so‘raladi. Google’ga audio yoki SRT matni yuboriladi. Xizmat pullik bo‘lishi mumkin. Modelni `GEMINI_MODEL` va `GEMINI_TTS_MODEL` orqali almashtirish mumkin. Ovozlashtirish ovoz yo‘lini almashtiradi. Lab harakati bilan sinxronlashtirish yo‘q. Xulosa nutqdan olinadi.
+
+## Chegaralar
+
+- Telegram’dan olinadigan fayl 20 MB gacha, havoladagi manba 95 MB gacha, yuboriladigan natija 49 MB gacha. Video 30 daqiqagacha, AI 3 daqiqagacha, kesma 5 daqiqagacha, GIF 15 soniyagacha.
+- Faqat ochiq va foydalanishga ruxsat berilgan manbalar uchun. Login, DRM, alohida audio va video oqimlari yoki JavaScript talab qilinadigan video ishlamasligi mumkin. Sayt o‘zgarsa yt-dlp versiyasini yangilang va tekshiring.
+- Har foydalanuvchining eng oxirgi tanlovi xotirada 20 daqiqa amal qiladi. Qayta ishga tushirilsa navbat va tanlovlar yo‘qoladi. Vaqtinchalik fayllar ish tugashi bilan o‘chiriladi. Telegram chatidagi xabarlar qoladi.
+- APK’dagi telefon brauzeri, ekran qulfini boshqarish, TV, vidjet, yopiq papka va telefon tarmog‘idagi uzatish funksiyalari bu botga kiritilmagan.

@@ -1,0 +1,67 @@
+import unittest,asyncio,subprocess,shutil,tempfile
+from unittest.mock import AsyncMock,patch
+from types import SimpleNamespace as NS
+from pathlib import Path
+import bot,media,fetch
+class Tests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        bot.allowed.clear();bot.pending.clear();bot.items.clear()
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.p=Path(self.temp.name)
+        self.src=self.p/'test.mp4'
+        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','testsrc2=size=480x320:duration=3:rate=25','-f','lavfi','-i','sine=duration=3','-vcodec','libx264','-acodec','aac',str(self.src)],check=True)
+    def test_actions(self):
+        for a in ['mp3','cut','gif','frame','small','360','speech']:
+            file=media.convert(self.src,a,0,1)
+            self.assertGreater(file.stat().st_size,100)
+        with self.assertRaises(media.Notice):media.convert(self.src,'gif',1,15)
+    def test_safety(self):
+        self.assertTrue(fetch.valid('https://example.org/film.mp4'))
+        for u in ['file:///x','http://user:pass@example.com','https://foo:9000/']:
+            self.assertFalse(fetch.valid(u))
+        for ip in ['127.0.0.1','::1','169.254.169.254','10.0.0.1','::ffff:192.168.1.1']:
+            self.assertFalse(fetch.public(ip))
+        self.assertEqual(bot.parse_time('cut','1 2'),(1,2))
+        with self.assertRaises(media.Notice):bot.parse_time('gif','0 16')
+    def test_qr(self):
+        import zxingcpp
+        from PIL import Image
+        file=self.p/'x.png'
+        img=zxingcpp.write_barcode_to_image(zxingcpp.create_barcode('Yukla',zxingcpp.BarcodeFormat.QRCode),scale=5)
+        Image.frombytes('L',(img.shape[1],img.shape[0]),bytes(img)).save(file)
+        self.assertEqual(media.readqr(file),'Yukla')
+    async def test_chat(self):
+        async def download(custom_path,**kw):shutil.copyfile(self.src,custom_path)
+        ctx=NS(bot=NS(get_file=AsyncMock(return_value=NS(file_size=1000,download_to_drive=download))))
+        m=NS(text='/start',video=None,animation=None,document=None,photo=None,audio=None,voice=None,reply_text=AsyncMock(),reply_video=AsyncMock())
+        up=NS(effective_chat=NS(type='private'),effective_message=m,effective_user=NS(id=34),callback_query=None)
+        await bot.handle(up,ctx)
+        m.text=None;m.video=NS(file_size=1000,file_id='fake')
+        await bot.handle(up,ctx)
+        ident=bot.items[34][1]
+        up.callback_query=NS(answer=AsyncMock(),data=ident+':cut')
+        await bot.handle(up,ctx)
+        m.video=None;m.text='1 1';up.callback_query=None
+        await bot.handle(up,ctx)
+        m.reply_video.assert_awaited_once()
+        self.assertFalse(m.reply_video.call_args.args[0].exists())
+        self.assertFalse(bot.active)
+        m.text='https://example.com/video.mp4'
+        await bot.handle(up,ctx)
+        self.assertEqual(bot.items[34][2],'url')
+        up.callback_query=NS(answer=AsyncMock(),data=ident+':mp3')
+        await bot.handle(up,ctx)
+        self.assertIn("eskirdi",m.reply_text.call_args.args[0])
+if __name__=='__main__':unittest.main()
+
+class Identity(unittest.IsolatedAsyncioTestCase):
+    async def test_match(self):
+        app=NS(bot=NS(username="yuklaaaaaa_bot",set_my_commands=AsyncMock()))
+        await bot.init(app)
+        app.bot.set_my_commands.assert_awaited_once()
+    async def test_mismatch(self):
+        app=NS(bot=NS(username="other_bot",set_my_commands=AsyncMock()))
+        with self.assertRaises(SystemExit):
+            await bot.init(app)
+        app.bot.set_my_commands.assert_not_awaited()
