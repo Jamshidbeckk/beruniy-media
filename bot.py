@@ -7,29 +7,27 @@ from telegram.error import TelegramError
 from fetch import valid,social
 import media,ai,preview,studio,profile
 
-WELCOME="""🎬 Yukla • Video studiya
+WELCOME="""👋 Salom! Menga video yuboring, keyin kerakli tugmani bosing.
 
-Video, rasm yoki ochiq havola yuboring, keyin tugmani tanlang.
+Rasm yoki ochiq havola yuborsangiz ham bo‘ladi. Fayl 20 MB gacha.
 
-📱 Reels 9:16, 🏷 Beruniy FC logosi, 🖼 muqova
-🔗 Videolarni ulash, 🎵 musiqa, 🔇 ovozsiz, ⏩ tezlik
-⭕️ Dumaloq video, 😀 stiker, 🎧 MP3, GIF, ✂️ kesish, 📦 siqish
-🔳 QR yaratish: /qr matn yoki havola
+Tugmalar haqida: /help"""
+HELP="""Video yuboring va tugmani tanlang.
 
-Fayl 20 MB gacha, natija 49 MB gacha. YouTube ko‘pincha serverga video bermaydi, unda faylning o‘zini yuboring. Faqat foydalanishga ruxsatingiz bor materiallarni yuboring.
-/help — qo‘llanma   /cancel — tanlovni bekor qilish"""
-HELP="""📱 9:16 — yotiq videoni Reels formatiga o‘tkazadi, chetlari xira fon bo‘ladi (90 soniyagacha).
-🏷 Logo — o‘ng yuqoriga Beruniy FC logosini qo‘yadi (90 soniyagacha).
-🔗 Ulash — tugmani bosing, yana 1–4 ta video yuboring, so‘ng «✅ Ulash» (jami 90 soniyagacha).
-🎵 Musiqa — tugmani bosing va MP3 yuboring. Asl ovoz qoladi. «🎶 Faqat musiqa» asl ovozni almashtiradi.
-🖼 Muqova — soniya va sarlavha yozing. Masalan: 5 Chiroq o‘chdi!
-⏩ Tezlik — 0.5x (45 soniyagacha), 1.5x yoki 2x (90 soniyagacha).
-⭕️ Dumaloq — birinchi 59 soniya olinadi.
-😀 Stiker — rasmdan yoki videoning birinchi 3 soniyasidan.
-🔳 QR — /qr https://instagram.com/beruniyfcc
-✂️ Kesish — 12 8 deb yozsangiz, 12-soniyadan boshlab 8 soniya olinadi.
+📱 9:16 — Reels formatiga o‘tkazadi
+🏷 Logo — Beruniy FC logosini qo‘yadi
+🖼 Muqova — kadrga sarlavha yozadi
+🔗 Ulash — 2–5 ta videoni birlashtiradi
+🎵 Musiqa — videoga MP3 qo‘shadi
+⏩ Tezlik — 0.5x, 1.5x yoki 2x
+⭕️ Dumaloq — dumaloq video, 59 soniyagacha
+😀 Stiker — rasm yoki 3 soniyalik videodan
+✂️ Kesish — kerakli parchani oladi
 
-Bot bepul serverda ishlaydi, 30 soniyalik video 1–2 daqiqa tayyorlanishi mumkin. Tanlov 20 daqiqada eskiradi. Vaqtinchalik fayllar ishlovdan so‘ng o‘chiriladi. /cancel faol ishlovni to‘xtatmaydi."""
+QR-kod uchun: /qr va havola
+Bekor qilish: /cancel
+
+9:16, logo va ulash 90 soniyagacha videoga ishlaydi, 1–2 daqiqa kutish mumkin. YouTube havolasi ko‘pincha ochilmaydi, faylning o‘zini yuboring. Faqat foydalanishga ruxsatingiz bor videolarni yuboring."""
 AI={'subs','translate','dub','summary'}
 LABELS={'360':'360p','720':'📥 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun',
  'reels':'📱 9:16','logo':'🏷 Logo','join':'🔗 Ulash','music':'🎵 Musiqa','musiconly':'🎶 Faqat musiqa','mute':'🔇 Ovozsiz','cover':'🖼 Muqova','round':'⭕️ Dumaloq',
