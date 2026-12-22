@@ -103,3 +103,18 @@ class Speed(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn(bot.cache_key(11,item,'720'),bot.recent)
             self.assertNotIn(bot.cache_key(10,item,'360'),bot.recent)
         bot.recent.clear()
+
+class Youtube(unittest.TestCase):
+    def test_runtime_restrictions(self):
+        exe=fetch.DENO
+        self.assertTrue(fetch.permitted_runtime(exe,[exe,'--version']))
+        self.assertTrue(fetch.permitted_runtime(exe,[exe,*fetch.DENO_RUN]))
+        self.assertFalse(fetch.permitted_runtime(exe,[exe,'run','--allow-net','-']))
+        self.assertFalse(fetch.permitted_runtime('/bin/sh',['/bin/sh','--version']))
+
+    def test_failure_notice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for code,word in [(3,'chekladi'),(4,'format')]:
+                with patch.object(subprocess,'run',return_value=NS(returncode=code)):
+                    with self.assertRaisesRegex(media.Notice,'YouTube.*'+word):
+                        media.retrieve(Path(tmp),'https://youtu.be/1234567890a','720')

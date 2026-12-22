@@ -10,6 +10,14 @@ def retrieve(folder,url,quality):
         env['PYTHONPATH']=os.pathsep.join(str(Path(p).absolute()) for p in os.environ["PYTHONPATH"].split(os.pathsep))
     result=subprocess.run([sys.executable,str(Path(__file__).with_name('fetch.py').absolute())],
         cwd=folder,env=env,input=json.dumps([url,quality]).encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=140)
+    if result.returncode:
+        from fetch import social
+        platform=social(url)[0] or 'Sayt'
+        print('Download failed',platform,'status',result.returncode,flush=True)
+        if platform=='YouTube' and result.returncode==3:
+            raise Notice('YouTube serverdan kirishni chekladi. Boshqa sifatni tanlash yordam bermasligi mumkin. Video faylini yuborishingiz mumkin (20 MB gacha).')
+        if result.returncode==4:
+            raise Notice(platform+' yuklab olish uchun mos format bermadi. Boshqa ochiq video havolasini yuboring.')
     if result.returncode==2:
         raise Notice("Video 95 MB yoki 30 daqiqadan katta. Qisqaroq video yoki pastroq sifatni tanlang.")
     if result.returncode==3:

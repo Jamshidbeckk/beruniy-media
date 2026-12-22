@@ -45,7 +45,14 @@ def social(url):
         return 'TikTok',url
     return '',url
 
-def guard():
+DENO='/usr/local/bin/deno'
+DENO_RUN=['run','--ext=js','--no-code-cache','--no-prompt','--no-remote',
+          '--no-lock','--node-modules-dir=none','--no-config','--no-npm','--cached-only','-']
+
+def permitted_runtime(exe,argv):
+    return exe==DENO and list(argv) in ([DENO,'--version'],[DENO,*DENO_RUN])
+
+def guard(youtube=False):
     original=socket.getaddrinfo
     def resolver(host,port,*args,**kw):
         ans=original(host,port,*args,**kw)
@@ -58,6 +65,8 @@ def guard():
             endpoint=args[1]
             if not isinstance(endpoint,tuple) or endpoint[1] not in (80,443) or not public(endpoint[0]):
                 raise OSError('Non-public destination')
+        if event=='subprocess.Popen' and youtube and permitted_runtime(*args[:2]):
+            return
         if event in ('subprocess.Popen','os.system','os.exec','os.posix_spawn'):
             raise OSError('External downloader disabled')
     sys.addaudithook(audit)
@@ -66,7 +75,8 @@ def get(url,quality):
     if not valid(url):
         raise ValueError()
     import yt_dlp
-    guard()
+    youtube=social(url)[0]=='YouTube'
+    guard(youtube)
     used=0
     def progress(data):
         if used+(data.get('downloaded_bytes') or 0)>LIMIT:
@@ -79,7 +89,8 @@ def get(url,quality):
          'format':spec,'format_sort':['res:'+quality,'vcodec:h264','acodec:aac'] if quality!='audio' else [],
          'concurrent_fragment_downloads':3,'skip_unavailable_fragments':False,'proxy':'','cachedir':False,'overwrites':True,'fixup':'never',
          'hls_prefer_native':True,'progress_hooks':[progress],'enable_file_urls':False,
-         'js_runtimes':{},'postprocessors':[],'ffmpeg_location':'/nonexistent'}
+         'js_runtimes':{'deno':{'path':DENO}} if youtube else {},
+         'remote_components':[],'extractor_retries':1,'postprocessors':[],'ffmpeg_location':'/nonexistent'}
     with yt_dlp.YoutubeDL(opt) as dl:
         info=dl.extract_info(url,download=False)
         if 'entries' in info:
@@ -108,4 +119,9 @@ if __name__=='__main__':
     except OverflowError:
         sys.exit(2)
     except Exception as exc:
-        sys.exit(3 if re.search('login|sign in|private|403|429|restricted|not a bot',str(exc),re.I) else 1)
+        error=str(exc)
+        if re.search('login|sign in|private|403|429|restricted|not a bot|confirm you',error,re.I):
+            sys.exit(3)
+        if re.search('format is not available|no video formats|only images',error,re.I):
+            sys.exit(4)
+        sys.exit(1)
