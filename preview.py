@@ -38,40 +38,66 @@ async def close(app):
         await _client.disconnect()
         _client=None
 
-def matching(message,uid,mid,url):
-    if not message or message.id!=mid or getattr(message,'out',True) or getattr(message,'noforwards',False):
+def matching(message,uid,mid,url,outgoing=False):
+    if not message or message.id!=mid or bool(getattr(message,'out',False))!=outgoing or getattr(message,'noforwards',False):
         return
     if not isinstance(message.peer_id,types.PeerUser) or message.peer_id.user_id!=uid:
         return
     page=getattr(message.media,'webpage',None)
     if not isinstance(page,types.WebPage) or social(page.url)[1]!=url:
         return
-    doc=page.document
-    if isinstance(doc,types.Document) and doc.mime_type in ('video/mp4','video/webm') and 0<doc.size<=LIMIT:
-        return doc
+    docs=[page.document]
+    cached=page.cached_page
+    if cached and social(cached.url)[1]==url:
+        videos=[d for d in cached.documents if getattr(d,'mime_type','').startswith('video/')]
+        if len(videos)==1:
+            docs.extend(videos)
+    for doc in docs:
+        if isinstance(doc,types.Document) and 0<doc.size<=LIMIT and (
+                doc.mime_type in ('video/mp4','video/webm','video/x-matroska')
+                or any(isinstance(a,types.DocumentAttributeVideo) for a in doc.attributes)):
+            return doc
 
-async def read(client,uid,mid,url,folder):
-    for attempt in range(3):
-        result=await client(functions.messages.GetMessagesRequest([types.InputMessageID(mid)]))
-        message=next((m for m in result.messages if m.id==mid),None)
-        doc=matching(message,uid,mid,url)
-        if doc:
-            dst=folder/'preview.media'
-            await client.download_file(doc,file=str(dst),file_size=doc.size)
-            if dst.is_file() and dst.stat().st_size==doc.size:
-                print('Telegram preview received',flush=True)
-                return dst
-            return
-        if not isinstance(getattr(getattr(message,'media',None),'webpage',None),types.WebPagePending):
-            return
-        if attempt<2:
-            await asyncio.sleep(1)
+async def read(client,uid,mid,url,folder,status=None):
+    ids=[mid]
+    for attempt in range(4):
+        result=await client(functions.messages.GetMessagesRequest([types.InputMessageID(i) for i in ids]))
+        for message in result.messages:
+            if message.id not in ids:
+                continue
+            doc=matching(message,uid,message.id,url,message.id!=mid)
+            if doc:
+                dst=folder/'preview.media'
+                await client.download_file(doc,file=str(dst),file_size=doc.size)
+                if dst.is_file() and dst.stat().st_size==doc.size:
+                    print('Telegram preview received',flush=True)
+                    return dst
+                return
+            if attempt in (0,3):
+                page=getattr(getattr(message,'media',None),'webpage',None)
+                print('Preview check',attempt,type(message).__name__,type(page).__name__,
+                      type(getattr(page,'document',None)).__name__,
+                      'link_match',bool(page and social(getattr(page,'url','') or '')[1]==url),
+                      'peer_match',getattr(getattr(message,'peer_id',None),'user_id',None)==uid,
+                      'embedded',bool(getattr(page,'embed_url',None)),flush=True)
+        if attempt==0 and status is not None:
+            from telegram import LinkPreviewOptions
+            from telegram.error import TelegramError
+            try:
+                await status.edit_text("⏳ Video tekshirilmoqda…\n"+url,
+                    link_preview_options=LinkPreviewOptions(url=url,prefer_large_media=True))
+                ids.append(status.message_id)
+            except TelegramError:
+                pass
+        if attempt<3:
+            await asyncio.sleep(1+attempt)
+    print('Preview unavailable',flush=True)
 
-async def fetch(uid,mid,url,folder):
+async def fetch(uid,mid,url,folder,status=None):
     if not configured() or not mid or not re.fullmatch(r'https://www\.youtube\.com/watch\?v=[\w-]{11}',url):
         return
     try:
         client=await asyncio.wait_for(connect(),20)
-        return await asyncio.wait_for(read(client,uid,mid,url,folder),100)
+        return await asyncio.wait_for(read(client,uid,mid,url,folder,status),100)
     except Exception as exc:
         print('Telegram preview failed',type(exc).__name__,flush=True)

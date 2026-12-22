@@ -155,3 +155,21 @@ class Automatic(unittest.IsolatedAsyncioTestCase):
             client.assert_awaited_once()
         bot.recent.clear()
         bot.items.clear()
+
+    async def test_generated_preview(self):
+        import preview
+        from telethon import types
+        url='https://www.youtube.com/watch?v=1234567890a'
+        doc=types.Document(1,2,b'',None,'video/mp4',4,1,[])
+        page=types.WebPage(1,url,url,1,document=doc)
+        msg=types.Message(62,types.PeerUser(54),out=True,media=types.MessageMediaWebPage(page))
+        self.assertIsNone(preview.matching(msg,54,62,url))
+        client=AsyncMock(side_effect=[NS(messages=[]),NS(messages=[msg])])
+        async def save(document,file,file_size):
+            Path(file).write_bytes(b'file')
+        client.download_file=save
+        status=NS(message_id=62,edit_text=AsyncMock())
+        with tempfile.TemporaryDirectory() as tmp, patch.object(asyncio,'sleep',AsyncMock()):
+            result=await preview.read(client,54,61,url,Path(tmp),status)
+            self.assertEqual(result.read_bytes(),b'file')
+            status.edit_text.assert_awaited_once()

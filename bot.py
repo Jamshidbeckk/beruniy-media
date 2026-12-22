@@ -89,7 +89,7 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
                     quality=action if action.isdigit() else 'audio' if action in ('mp3','summary','subs') else '720'
                     src=None
                     if origin and social(value)[0]=='YouTube' and action!='1080':
-                        src=await preview.fetch(uid,origin[0],value,folder)
+                        src=await preview.fetch(uid,origin[0],value,folder,status)
                         if src:
                             try:
                                 _,tracks=await asyncio.to_thread(media.probe,src)
@@ -114,6 +114,7 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
                 else:
                     sent=await deliver(msg,out,action)
                     if key and sent.video:
+                        print('Video delivered',social(value)[0],flush=True)
                         if len(recent)>=512:recent.pop(next(iter(recent)))
                         recent[key]=(time.monotonic()+1200,sent.video.file_id)
     except media.Notice as e:await msg.reply_text(str(e))
