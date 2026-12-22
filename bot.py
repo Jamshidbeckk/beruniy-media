@@ -29,7 +29,7 @@ HELP="""📱 9:16 — yotiq videoni Reels formatiga o‘tkazadi, chetlari xira f
 🔳 QR — /qr https://instagram.com/beruniyfcc
 ✂️ Kesish — 12 8 deb yozsangiz, 12-soniyadan boshlab 8 soniya olinadi.
 
-Bot bepul serverda ishlaydi, 30 soniyalik video bir necha daqiqa tayyorlanishi mumkin. Tanlov 20 daqiqada eskiradi. Vaqtinchalik fayllar ishlovdan so‘ng o‘chiriladi. /cancel faol ishlovni to‘xtatmaydi."""
+Bot bepul serverda ishlaydi, 30 soniyalik video 1–2 daqiqa tayyorlanishi mumkin. Tanlov 20 daqiqada eskiradi. Vaqtinchalik fayllar ishlovdan so‘ng o‘chiriladi. /cancel faol ishlovni to‘xtatmaydi."""
 AI={'subs','translate','dub','summary'}
 LABELS={'360':'360p','720':'📥 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun',
  'reels':'📱 9:16','logo':'🏷 Logo','join':'🔗 Ulash','music':'🎵 Musiqa','musiconly':'🎶 Faqat musiqa','mute':'🔇 Ovozsiz','cover':'🖼 Muqova','round':'⭕️ Dumaloq',
@@ -99,6 +99,7 @@ async def process(ctx,msg,uid,item,action,start=0,length=0,extra=None):
                 recent.pop(key,None)
         status=await msg.reply_text("⏳ Navbatga qo‘shildi" if slots.locked() else "⏳ "+LABELS[action]+" • Tayyorlanmoqda…")
         async with slots:
+            began=time.monotonic()
             _,ident,kind,value,*origin=item
 
             with tempfile.TemporaryDirectory(prefix='yukla-') as tmp:
@@ -133,6 +134,7 @@ async def process(ctx,msg,uid,item,action,start=0,length=0,extra=None):
                     out=await asyncio.to_thread(ai.run,src,action)
                 else:
                     out=await asyncio.to_thread(media.convert,src,action,start,length)
+                print('Prepared',action,round(time.monotonic()-began),'s',flush=True)
                 if isinstance(out,str):await msg.reply_text(out,disable_web_page_preview=True)
                 else:
                     sent=await deliver(msg,out,action)

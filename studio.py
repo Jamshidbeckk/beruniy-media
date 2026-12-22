@@ -7,6 +7,11 @@ ASSETS=Path(__file__).with_name('assets')
 SAFE=['-protocol_whitelist','file,pipe','-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,ogg,mp3,wav,aac,flac,mpegts']
 # The free server has little CPU, so new videos are encoded at 720p with a light preset.
 X264=['-c:v','libx264','-preset','ultrafast','-crf',25,'-pix_fmt','yuv420p','-c:a','aac','-ar',44100,'-ac',2,'-b:a','128k','-movflags','+faststart']
+def settings(src):
+    """Encode settings; AAC sound is copied instead of being encoded again."""
+    if any(t.get('codec_name')=='aac' for t in probe(src)[1] if t['codec_type']=='audio'):
+        return X264[:X264.index('-c:a')]+['-c:a','copy','-movflags','+faststart']
+    return X264
 LIMITS={'reels':90,'logo':90,'music':180,'musiconly':180,'s05':45,'s15':90,'s20':90}
 SPEED={'s05':0.5,'s15':1.5,'s20':2}
 ACTIONS={'reels','logo','mute','music','musiconly','join','cover','round','sticker','qrmake',*SPEED}
@@ -31,7 +36,7 @@ def frame_blur(w,h):
     """Fit any picture into w x h on top of its own blurred copy."""
     sw,sh=w//10//2*2,h//10//2*2
     return (f"split[a][b];[a]scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},boxblur=4:2,"
-            f"scale={w}:{h}:flags=bilinear,setsar=1[bg];[b]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fg];"
+            f"scale={w}:{h}:flags=bilinear,setsar=1[bg];[b]scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear,setsar=1[fg];"
             "[bg][fg]overlay=(W-w)/2:(H-h)/2")
 
 def run(src,action,extra=None):
@@ -40,14 +45,14 @@ def run(src,action,extra=None):
     if action=='cover':return cover(src,*extra)
     dur,sound=video_info(src,LIMITS.get(action))
     if action=='reels':
-        return ff(['-i',src,'-filter_complex','[0:v:0]fps=30,'+frame_blur(720,1280)+'[v]','-map','[v]','-map','0:a:0?',*X264],out)
+        return ff(['-i',src,'-filter_complex','[0:v:0]fps=25,'+frame_blur(720,1280)+'[v]','-map','[v]','-map','0:a:0?',*settings(src)],out)
     if action=='logo':
         w,h=shape(src)
         k=min(1,720/min(w,h));w,h=(int(v*k)//2*2 for v in (w,h))
         size=int(min(w,h)*.17)//2*2;gap=int(min(w,h)*.045)
         return ff(['-i',src,'-i',ASSETS/'logo.png','-filter_complex',
-                   f"[0:v:0]scale={w}:{h},setsar=1[m];[1:v]scale={size}:{size}[l];[m][l]overlay=W-w-{gap}:{gap}[v]",
-                   '-map','[v]','-map','0:a:0?',*X264],out)
+                   f"[0:v:0]fps=25,scale={w}:{h}:flags=fast_bilinear,setsar=1[m];[1:v]scale={size}:{size}[l];[m][l]overlay=W-w-{gap}:{gap}[v]",
+                   '-map','[v]','-map','0:a:0?',*settings(src)],out)
     if action=='mute':
         if not sound:raise Notice("Bu videoda ovoz yo‘q.")
         try:return ff(['-i',src,'-map','0:v:0','-an','-c:v','copy','-movflags','+faststart'],out)
@@ -69,7 +74,7 @@ def run(src,action,extra=None):
         args=['-i',src,'-filter_complex',f"[0:v:0]setpts=PTS/{k},fps=30,{fit()}[v]"+(f";[0:a:0]atempo={k}[a]" if sound else ''),'-map','[v]']
         return ff(args+(['-map','[a]'] if sound else [])+X264,out)
     if action=='round':
-        return ff(['-i',src,'-t',59,'-map','0:v:0','-map','0:a:0?','-vf',"crop='min(iw,ih)':'min(iw,ih)',scale=480:480,setsar=1,fps=30",*X264],out,12_000_000)
+        return ff(['-i',src,'-t',59,'-map','0:v:0','-map','0:a:0?','-vf',"crop='min(iw,ih)':'min(iw,ih)',scale=480:480:flags=fast_bilinear,setsar=1,fps=25",*settings(src)],out,12_000_000)
     raise Notice("Bu amal topilmadi.")
 
 def join(sources):
