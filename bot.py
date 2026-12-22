@@ -9,12 +9,15 @@ import media,ai,preview,studio,profile
 
 WELCOME="""🎬 <b>Yukla — video studiya</b>
 
-Menga video yuboring va kerakli tugmani bosing.
+📥 <b>Instagram’dan yuklash</b>
+Reels yoki post havolasini yuboring, videosini olib beraman.
 
-<b>Nima yuborish mumkin</b>
-• Video yoki rasm, 20 MB gacha
-• Ochiq havola, masalan Instagram Reels"""
+✂️ <b>Videoni tayyorlash</b>
+Video yoki rasm yuboring (20 MB gacha) va kerakli tugmani bosing."""
 HELP="""📖 <b>Tugmalar haqida</b>
+
+<b>Instagram’dan yuklash</b>
+📥 Havolani yuboring va sifatni tanlang: 360p, 720p yoki 1080p. Akkaunt ochiq bo‘lishi kerak.
 
 <b>Reels uchun</b>
 📱 <b>9:16</b> — vertikal formatga o‘tkazadi

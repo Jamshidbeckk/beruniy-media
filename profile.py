@@ -2,9 +2,9 @@
 import logging
 from pathlib import Path
 
-ABOUT="Video studiya: Reels 9:16, logo, muqova, MP3, GIF, kesish va stiker. Bepul, to‘g‘ridan-to‘g‘ri Telegram’da."   # up to 120 characters
+ABOUT="Instagram’dan video yuklash, Reels 9:16, logo, muqova, MP3, GIF va stiker. Bepul."   # up to 120 characters
 # Telegram shows this as one paragraph (line breaks are lost), so keep it to a sentence or two.
-DESCRIPTION="Video yuboring, uni Reels, MP3, GIF yoki stikerga aylantirib beraman."
+DESCRIPTION="Instagram’dan video yuklab beraman va videongizni Reels, MP3, GIF yoki stikerga aylantiraman."
 COMMANDS=[('start','Boshlash'),('help','Qo‘llanma'),('qr','QR-kod yaratish'),('cancel','Tanlovni bekor qilish'),('id','Mening Telegram ID raqamim')]
 
 async def about(bot):
