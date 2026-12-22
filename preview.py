@@ -80,6 +80,9 @@ async def read(client,uid,mid,url,folder,status=None):
                       'link_match',bool(page and social(getattr(page,'url','') or '')[1]==url),
                       'peer_match',getattr(getattr(message,'peer_id',None),'user_id',None)==uid,
                       'embedded',bool(getattr(page,'embed_url',None)),flush=True)
+        if result.messages and all(isinstance(getattr(getattr(m,'media',None),'webpage',None),types.WebPageEmpty) for m in result.messages):
+            print('Preview empty',flush=True)
+            return
         if attempt==0 and status is not None:
             from telegram import LinkPreviewOptions
             from telegram.error import TelegramError

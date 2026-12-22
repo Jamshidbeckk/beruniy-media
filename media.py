@@ -14,6 +14,12 @@ def retrieve(folder,url,quality):
         from fetch import social
         platform=social(url)[0] or 'Sayt'
         print('Download failed',platform,'status',result.returncode,flush=True)
+        if result.returncode==5:
+            raise Notice(platform+' qo‘shimcha tasdiq so‘radi. Bot bu videoni ololmadi.')
+        if result.returncode==6:
+            raise Notice(platform+' so‘rovlar sonini vaqtincha chekladi. Keyinroq urinib ko‘ring.')
+        if result.returncode==7:
+            raise Notice(platform+' bu videoga kirishni cheklagan. Ochiq video havolasini yuboring.')
         if platform=='YouTube' and result.returncode==3:
             raise Notice('YouTube serverdan kirishni chekladi. Telegram orqali ham video olinmadi.')
         if result.returncode==4:

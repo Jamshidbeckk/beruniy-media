@@ -173,3 +173,24 @@ class Automatic(unittest.IsolatedAsyncioTestCase):
             result=await preview.read(client,54,61,url,Path(tmp),status)
             self.assertEqual(result.read_bytes(),b'file')
             status.edit_text.assert_awaited_once()
+
+    async def test_empty_no_menu(self):
+        import preview
+        from telethon import types
+        url='https://www.youtube.com/watch?v=1234567890a'
+        page=types.WebPageEmpty(1,url=url)
+        m=types.Message(61,types.PeerUser(54),media=types.MessageMediaWebPage(page))
+        client=AsyncMock(return_value=NS(messages=[m]))
+        status=NS(message_id=62,edit_text=AsyncMock())
+        with patch.object(asyncio,'sleep',AsyncMock()) as delay:
+            self.assertIsNone(await preview.read(client,54,61,url,None,status))
+            delay.assert_not_awaited()
+            status.edit_text.assert_not_awaited()
+        msg=NS(text=url,message_id=61,video=None,animation=None,audio=None,photo=None,voice=None,
+               document=None,reply_text=AsyncMock(),reply_video=AsyncMock())
+        up=NS(effective_chat=NS(type='private'),effective_message=msg,effective_user=NS(id=54),callback_query=None)
+        bot.recent.clear()
+        with patch.object(preview,'fetch',AsyncMock(return_value=None)),patch.object(media,'retrieve',side_effect=media.Notice('unavailable')):
+            await bot.handle(up,None)
+        self.assertEqual(msg.reply_text.call_args.args[0],'unavailable')
+        self.assertFalse(any('reply_markup' in c.kwargs for c in msg.reply_text.call_args_list))

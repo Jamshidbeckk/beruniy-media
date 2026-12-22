@@ -120,7 +120,13 @@ if __name__=='__main__':
         sys.exit(2)
     except Exception as exc:
         error=str(exc)
-        if re.search('login|sign in|private|403|429|restricted|not a bot|confirm you',error,re.I):
+        if re.search('not a bot|confirm you|sign in to confirm',error,re.I):
+            sys.exit(5)
+        if re.search('HTTP Error 429|too many requests',error,re.I):
+            sys.exit(6)
+        if re.search('private video|members.only',error,re.I):
+            sys.exit(7)
+        if re.search('login|sign in|private|403|429|restricted',error,re.I):
             sys.exit(3)
         if re.search('format is not available|no video formats|only images',error,re.I):
             sys.exit(4)

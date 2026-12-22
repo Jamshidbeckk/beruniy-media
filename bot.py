@@ -76,7 +76,7 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
         if key in recent:
             try:
                 await msg.reply_video(recent[key][1],supports_streaming=True,caption="Yukla • "+LABELS[action])
-                return
+                return True
             except TelegramError:
                 recent.pop(key,None)
         status=await msg.reply_text("⏳ Navbatga qo‘shildi" if slots.locked() else "⏳ "+LABELS[action]+" • Tayyorlanmoqda…")
@@ -117,6 +117,7 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
                         print('Video delivered',social(value)[0],flush=True)
                         if len(recent)>=512:recent.pop(next(iter(recent)))
                         recent[key]=(time.monotonic()+1200,sent.video.file_id)
+        return True
     except media.Notice as e:await msg.reply_text(str(e))
     except subprocess.TimeoutExpired:await msg.reply_text("Vaqt tugadi. Qisqaroq video yuboring.")
     except Exception as e:
@@ -179,8 +180,8 @@ async def handle(update:Update,ctx):
     if kind=='url' and platform=='YouTube' and 'youtube.com/watch?v=' in value:
         item=items[uid]+(msg.message_id,)
         items[uid]=item
-        await process(ctx,msg,uid,item,'720')
-        if items.get(uid)==item:
+        delivered=await process(ctx,msg,uid,item,'720')
+        if delivered is True and items.get(uid)==item:
             await msg.reply_text("YouTube • Boshqa amal yoki sifatni tanlang",reply_markup=keyboard(kind,ident))
         return
     await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else (platform or "Video")+" • Videoni olish uchun 📥 720p tugmasini bosing yoki boshqa sifatni tanlang.",reply_markup=keyboard(kind,ident))
