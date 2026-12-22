@@ -1,5 +1,6 @@
 import asyncio,logging,os,re,secrets,tempfile,time,subprocess
 from pathlib import Path
+from hashlib import sha256
 from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, Update
 from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
@@ -28,6 +29,11 @@ LABELS={'360':'360p','720':'📥 Saqlash · 720p','1080':'1080p','mp3':'🎧 MP3
 ROWS={'video':[['mp3','small'],['cut','gif','frame'],['subs','dub','summary']],'audio':[['mp3','subs','summary']],'photo':[['qr']],'srt':[['translate']]}
 ROWS['url']=[['360','720','1080']]+ROWS['video']
 items={}
+recent={}
+def cache_key(uid,item,action):
+    if item[2]=='url' and action in ('360','720','1080') and social(item[3])[0]:
+        return uid,action,sha256(item[3].encode()).digest()
+
 pending={}
 active=set()
 slots=asyncio.Semaphore(2)
@@ -35,6 +41,8 @@ allowed={int(i) for i in os.getenv('ALLOWED_USERS','').split(',') if i.strip()}
 ai_users={int(i) for i in os.getenv('AI_USERS','').split(',') if i.strip()} or allowed
 def cleanup():
     now=time.monotonic()
+    for key,(expires,_) in list(recent.items()):
+        if now>=expires:recent.pop(key,None)
     for uid in list(items):
         if now-items[uid][0]>1200:
             items.pop(uid,None);pending.pop(uid,None)
@@ -62,10 +70,17 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
     active.add(uid)
     status=None
     try:
-        status=await msg.reply_text("⏳ Navbatga qo‘shildi")
+        key=cache_key(uid,item,action)
+        if key in recent:
+            try:
+                await msg.reply_video(recent[key][1],supports_streaming=True,caption="Yukla • "+LABELS[action])
+                return
+            except TelegramError:
+                recent.pop(key,None)
+        status=await msg.reply_text("⏳ Navbatga qo‘shildi" if slots.locked() else "⏳ "+LABELS[action]+" • Tayyorlanmoqda…")
         async with slots:
             _,ident,kind,value=item
-            await status.edit_text("⏳ "+LABELS[action]+" • Tayyorlanmoqda…")
+
             with tempfile.TemporaryDirectory(prefix='yukla-') as tmp:
                 folder=Path(tmp)
                 if kind=='url':
@@ -83,8 +98,11 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
                 else:
                     out=await asyncio.to_thread(media.convert,src,action,start,length)
                 if isinstance(out,str):await msg.reply_text(out,disable_web_page_preview=True)
-                else:await deliver(msg,out,action)
-        await status.edit_text("✅ Tayyor")
+                else:
+                    sent=await deliver(msg,out,action)
+                    if key and sent.video:
+                        if len(recent)>=512:recent.pop(next(iter(recent)))
+                        recent[key]=(time.monotonic()+1200,sent.video.file_id)
     except media.Notice as e:await msg.reply_text(str(e))
     except subprocess.TimeoutExpired:await msg.reply_text("Vaqt tugadi. Qisqaroq video yuboring.")
     except Exception as e:

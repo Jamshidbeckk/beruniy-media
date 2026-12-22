@@ -71,11 +71,13 @@ def get(url,quality):
     def progress(data):
         if used+(data.get('downloaded_bytes') or 0)>LIMIT:
             raise OverflowError()
-    spec='ba/b' if quality=='audio' else 'bv+ba/b/bv'
+    spec='ba/b' if quality=='audio' else 'bv*+ba/b/bv'
+    if social(url)[0]=='Instagram' and quality in ('360','720'):
+        spec='b[ext=mp4]/'+spec
     opt={'outtmpl':'source.media','noplaylist':True,'playlistend':1,'quiet':True,'no_warnings':True,
          'max_filesize':LIMIT,'retries':1,'socket_timeout':12,'fragment_retries':1,
-         'format':spec,'format_sort':['res:'+quality] if quality!='audio' else [],
-         'skip_unavailable_fragments':False,'proxy':'','cachedir':False,'overwrites':True,'fixup':'never',
+         'format':spec,'format_sort':['res:'+quality,'vcodec:h264','acodec:aac'] if quality!='audio' else [],
+         'concurrent_fragment_downloads':3,'skip_unavailable_fragments':False,'proxy':'','cachedir':False,'overwrites':True,'fixup':'never',
          'hls_prefer_native':True,'progress_hooks':[progress],'enable_file_urls':False,
          'js_runtimes':{},'postprocessors':[],'ffmpeg_location':'/nonexistent'}
     with yt_dlp.YoutubeDL(opt) as dl:

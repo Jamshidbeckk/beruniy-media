@@ -31,7 +31,7 @@ def join(src,audio):
                '-i',audio,'-map','0:v:0','-map','1:a:0','-c','copy'],src.parent/'joined.mkv',96000000)
 
 def probe(src):
-    p=subprocess.run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,flv,ogg,mp3,wav,aac,mpeg,asf,flac,gif','-show_entries','stream=codec_type,codec_name,width,height:format=duration','-of','json',str(src)],capture_output=True,timeout=18)
+    p=subprocess.run(['ffprobe','-v','error','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,flv,ogg,mp3,wav,aac,mpeg,asf,flac,gif','-show_entries','stream=codec_type,codec_name,width,height,pix_fmt:format=duration','-of','json',str(src)],capture_output=True,timeout=18)
     if p.returncode: raise Notice("Bu media formatini o‘qib bo‘lmadi.")
     info=json.loads(p.stdout)
     dur=float(info.get('format',{}).get('duration',0))
@@ -63,6 +63,18 @@ def convert(src,action,start=0,length=0):
     if action=='cut':args+=['-t',length]
     out=src.parent/'Yukla.mp4'
     side={'360':360,'720':720,'1080':1080,'small':480}.get(action,1080)
+    if action in ('360','720','1080') and src.stat().st_size<=CAP:
+        video=next(s for s in streams if s['codec_type']=='video')
+        audio=next((s for s in streams if s['codec_type']=='audio'),None)
+        if (video.get('codec_name')=='h264' and video.get('pix_fmt')=='yuv420p'
+                and 0<min(video.get('width',0),video.get('height',0))<=side):
+            # Preserve compatible video packets, rebuild only the MP4 container.
+            codec=['-c:a','copy'] if not audio or audio.get('codec_name')=='aac' else ['-c:a','aac','-b:a','128k']
+            try:
+                return ff(['-i',src,'-map','0:v:0','-map','0:a:0?','-map_metadata','-1',
+                           '-c:v','copy',*codec,'-movflags','+faststart'],out)
+            except Notice:
+                pass
     vf=f"scale='if(gt(iw,ih),-2,trunc(min(iw,{side})/2)*2)':'if(gt(iw,ih),trunc(min(ih,{side})/2)*2,-2)',setsar=1"
     if action=='small':vf+=',fps=24'
     for crf in ([30,36] if action=='small' else [24]):

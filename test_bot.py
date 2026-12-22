@@ -11,6 +11,11 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.p=Path(self.temp.name)
         self.src=self.p/'test.mp4'
         subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','testsrc2=size=480x320:duration=3:rate=25','-f','lavfi','-i','sine=duration=3','-vcodec','libx264','-acodec','aac',str(self.src)],check=True)
+    def test_fast_copy(self):
+        with patch.object(media,'ff',wraps=media.ff) as ff:
+            out=media.convert(self.src,'720')
+            self.assertIn('copy',ff.call_args.args[0])
+            self.assertEqual([t['codec_name'] for t in media.probe(out)[1]],['h264','aac'])
     def test_actions(self):
         for a in ['mp3','cut','gif','frame','small','360','speech']:
             file=media.convert(self.src,a,0,1)
@@ -84,3 +89,17 @@ class Social(unittest.TestCase):
             subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','color=size=160x90:duration=1','-f','lavfi','-i','sine=duration=1','-map','0:v',str(v),'-map','1:a',str(a)],check=True)
             result=media.convert(media.join(v,a),'720')
             self.assertEqual([s['codec_type'] for s in media.probe(result)[1]],['video','audio'])
+
+class Speed(unittest.IsolatedAsyncioTestCase):
+    async def test_repeat(self):
+        bot.recent.clear()
+        item=(0,'abc','url','https://www.instagram.com/reel/Example/')
+        msg=NS(reply_text=AsyncMock(),reply_video=AsyncMock(return_value=NS(video=NS(file_id="saved"))))
+        with patch.object(media,'retrieve',return_value=Path('test.mp4')) as get, patch.object(media,'convert',return_value=Path('test.mp4')):
+            await bot.process(None,msg,10,item,'720')
+            await bot.process(None,msg,10,item,'720')
+            get.assert_called_once()
+            self.assertEqual(msg.reply_video.call_args.args[0],"saved")
+            self.assertNotIn(bot.cache_key(11,item,'720'),bot.recent)
+            self.assertNotIn(bot.cache_key(10,item,'360'),bot.recent)
+        bot.recent.clear()
