@@ -253,7 +253,7 @@ async def handle(update:Update,ctx):
         return
     await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else (platform or "Video")+" • Videoni olish uchun 📥 720p tugmasini bosing yoki boshqa sifatni tanlang.",reply_markup=keyboard(kind,ident))
 
-EXPECTED={"yuklaaaaaa_bot","yuklauzbot","yuklastudiobot"}   # the current bot and the names picked for its replacement
+EXPECTED="yukla"   # guards against pasting the token of a different bot
 async def stay_awake(url):
     """A free Render service sleeps after 15 minutes without requests, so ask our own public address."""
     import httpx
@@ -267,7 +267,7 @@ async def close(app):
     for task in tasks:task.cancel()
     await preview.close(app)
 async def init(app):
-    if (app.bot.username or "").casefold() not in EXPECTED:
+    if not (app.bot.username or "").casefold().startswith(EXPECTED):
         raise SystemExit("BOT_TOKEN Yukla boti uchun emas. Telegram sozlamalari o‘zgartirilmadi.")
     print("Verified Telegram account @"+app.bot.username)
     print('Telegram preview configured' if preview.configured() else 'Telegram preview not configured',flush=True)
