@@ -9,6 +9,6 @@ jobs:
     timeout-minutes: 3
     steps:
       - run: curl -fsS -m 90 https://beruniy-fc-bot.onrender.com/ || curl -fsS -m 90 https://beruniy-fc-bot.onrender.com/
-      # Yukla bot (@Yuklaaaaaa_bot): any answer from the server is enough to keep it awake
+      # Yukla bot (@YuklaKliplarBot): any answer from the server is enough to keep it awake
       - if: always()
         run: curl -sS -m 90 -o /dev/null -w '%{http_code}\n' https://yukla-telegram.onrender.com/
