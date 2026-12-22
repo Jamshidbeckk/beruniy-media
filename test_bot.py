@@ -58,7 +58,6 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         up.callback_query=NS(answer=AsyncMock(),data=ident+':mp3')
         await bot.handle(up,ctx)
         self.assertIn("eskirdi",m.reply_text.call_args.args[0])
-if __name__=='__main__':unittest.main()
 
 class Identity(unittest.IsolatedAsyncioTestCase):
     async def test_match(self):
@@ -194,3 +193,65 @@ class Automatic(unittest.IsolatedAsyncioTestCase):
             await bot.handle(up,None)
         self.assertEqual(msg.reply_text.call_args.args[0],'unavailable')
         self.assertFalse(any('reply_markup' in c.kwargs for c in msg.reply_text.call_args_list))
+
+class Studio(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        bot.allowed.clear();bot.pending.clear();bot.items.clear();bot.active.clear()
+        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.p=Path(temp.name)
+        self.src=self.p/'v.mp4';self.song=self.p/'m.mp3'
+        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','testsrc2=size=480x320:duration=2:rate=25','-f','lavfi','-i','sine=duration=2','-vcodec','libx264','-pix_fmt','yuv420p','-acodec','aac',str(self.src)],check=True)
+        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','sine=440:duration=1',str(self.song)],check=True)
+        async def get(file_id):
+            async def save(custom_path,**kw):shutil.copyfile(self.song if file_id=='song' else self.src,custom_path)
+            return NS(file_size=1000,download_to_drive=save)
+        self.ctx=NS(bot=NS(get_file=get))
+        self.sent=[]
+        async def take(path,**kw):
+            self.sent.append((path.suffix,None if path.suffix in ('.jpg','.png','.webp') else media.probe(path)))
+            return NS(video=None)
+        self.m=NS(text=None,video=None,animation=None,document=None,photo=None,audio=None,voice=None,reply_text=AsyncMock(),
+            **{k:AsyncMock(side_effect=take) for k in ('reply_video','reply_document','reply_photo','reply_sticker','reply_video_note','reply_audio')})
+        self.up=NS(effective_chat=NS(type='private'),effective_message=self.m,effective_user=NS(id=7),callback_query=None)
+    async def send(self,**kw):
+        self.up.callback_query=None
+        for k in ('text','video','audio'):setattr(self.m,k,kw.get(k))
+        await bot.handle(self.up,self.ctx)
+    async def press(self,action):
+        self.up.callback_query=NS(answer=AsyncMock(),data=bot.items[7][1]+':'+action)
+        await bot.handle(self.up,self.ctx)
+    async def test_buttons(self):
+        await self.send(video=NS(file_size=1000,file_id='clip'))
+        for action in ('reels','logo','mute','round','sticker','s05','s15','s20'):
+            before=len(self.sent);await self.press(action)
+            self.assertEqual(len(self.sent),before+1,(action,self.m.reply_text.call_args))
+        self.m.reply_video_note.assert_awaited_once();self.m.reply_sticker.assert_awaited_once()
+        await self.press('speed');self.assertIn('reply_markup',self.m.reply_text.call_args.kwargs)
+        self.assertFalse(bot.active)
+    async def test_music(self):
+        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('music')
+        await self.send(text='salom');self.assertIn('MP3',self.m.reply_text.call_args.args[0])
+        await self.send(audio=NS(file_size=1000,file_id='song'))
+        self.assertEqual([s['codec_type'] for s in self.sent[-1][1][1]],['video','audio'])
+        self.assertAlmostEqual(self.sent[-1][1][0],2,delta=.2)
+    async def test_join(self):
+        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('join')
+        await self.press('joindone');self.assertFalse(self.sent)
+        for _ in range(2):await self.send(video=NS(file_size=1000,file_id='clip'))
+        await self.press('joindone')
+        self.assertAlmostEqual(self.sent[-1][1][0],6,delta=.3)
+        self.assertNotIn(7,bot.pending)
+    async def test_cover(self):
+        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('cover')
+        await self.send(text='sarlavha');self.assertFalse(self.sent)
+        await self.send(text='1 Chiroq o‘chdi!');self.assertEqual(self.sent[-1][0],'.jpg')
+    async def test_qr(self):
+        import studio
+        out=studio.make_qr(self.p,'https://instagram.com/beruniyfcc')
+        self.assertEqual(media.readqr(out),'https://instagram.com/beruniyfcc')
+        await self.send(text='/qr salom');self.assertEqual(self.sent[-1][0],'.png')
+    def test_labels(self):
+        for rows in bot.ROWS.values():
+            for row in rows:
+                for key in row:self.assertIn(key,bot.LABELS)
+
+if __name__=='__main__':unittest.main()

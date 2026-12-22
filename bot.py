@@ -5,29 +5,39 @@ from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Key
 from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
 from fetch import valid,social
-import media,ai,preview
+import media,ai,preview,studio
 
-WELCOME="""⬇️ Yukla • Video yordamchi
+WELCOME="""🎬 Yukla • Video studiya
 
-YouTube havolasini yuboring. Bot videoni avtomatik olishga urinadi. Instagram, TikTok yoki boshqa ochiq havolalar va fayllar uchun menyudan amalni tanlang.
+Video, rasm yoki ochiq havola yuboring, keyin tugmani tanlang.
 
-✂️ Video kesish, GIF, MP3, rasm va siqish
-🔎 QR-kodni o‘qish uchun rasm yuboring
-💬 SRT tarjimasi va ovoz uchun AI tugmasini tanlang
+📱 Reels 9:16, 🏷 Beruniy FC logosi, 🖼 muqova
+🔗 Videolarni ulash, 🎵 musiqa, 🔇 ovozsiz, ⏩ tezlik
+⭕️ Dumaloq video, 😀 stiker, 🎧 MP3, GIF, ✂️ kesish, 📦 siqish
+🔳 QR yaratish: /qr matn yoki havola
 
-Fayl 20 MB gacha, natija 49 MB gacha. Faqat foydalanishga ruxsatingiz bor materiallarni yuboring.
+Fayl 20 MB gacha, natija 49 MB gacha. YouTube ko‘pincha serverga video bermaydi, unda faylning o‘zini yuboring. Faqat foydalanishga ruxsatingiz bor materiallarni yuboring.
 /help — qo‘llanma   /cancel — tanlovni bekor qilish"""
-HELP="""1. Havolani yoki videoni yuboring.
-2. Masalan, «Kesish»ni bosing. 12 8 deb yozsangiz, 12-soniyadan boshlab 8 soniya olinadi.
-3. Natijani Telegram’da ko‘ring yoki qurilmaga saqlang.
+HELP="""📱 9:16 — yotiq videoni Reels formatiga o‘tkazadi, chetlari xira fon bo‘ladi (90 soniyagacha).
+🏷 Logo — o‘ng yuqoriga Beruniy FC logosini qo‘yadi (90 soniyagacha).
+🔗 Ulash — tugmani bosing, yana 1–4 ta video yuboring, so‘ng «✅ Ulash» (jami 90 soniyagacha).
+🎵 Musiqa — tugmani bosing va MP3 yuboring. Asl ovoz qoladi. «🎶 Faqat musiqa» asl ovozni almashtiradi.
+🖼 Muqova — soniya va sarlavha yozing. Masalan: 5 Chiroq o‘chdi!
+⏩ Tezlik — 0.5x (45 soniyagacha), 1.5x yoki 2x (90 soniyagacha).
+⭕️ Dumaloq — birinchi 59 soniya olinadi.
+😀 Stiker — rasmdan yoki videoning birinchi 3 soniyasidan.
+🔳 QR — /qr https://instagram.com/beruniyfcc
+✂️ Kesish — 12 8 deb yozsangiz, 12-soniyadan boshlab 8 soniya olinadi.
 
-Sifat tugmalari maksimal o‘lchamni bildiradi. GIF 15 soniya, kesma 5 daqiqa, AI 3 daqiqagacha. Ayrim saytlar videoni olishga ruxsat bermaydi.
-
-Tanlov 20 daqiqada eskiradi. Vaqtinchalik fayllar ishlovdan so‘ng o‘chiriladi. Telegram chatidagi xabarlar saqlanadi. /cancel faol ishlovni to‘xtatmaydi."""
+Bot bepul serverda ishlaydi, 30 soniyalik video bir necha daqiqa tayyorlanishi mumkin. Tanlov 20 daqiqada eskiradi. Vaqtinchalik fayllar ishlovdan so‘ng o‘chiriladi. /cancel faol ishlovni to‘xtatmaydi."""
 AI={'subs','translate','dub','summary'}
-LABELS={'360':'360p','720':'📥 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun'}
-ROWS={'video':[['mp3','small'],['cut','gif','frame'],['subs','dub','summary']],'audio':[['mp3','subs','summary']],'photo':[['qr']],'srt':[['translate']]}
-ROWS['url']=[['360','720','1080']]+ROWS['video']
+LABELS={'360':'360p','720':'📥 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun',
+ 'reels':'📱 9:16','logo':'🏷 Logo','join':'🔗 Ulash','music':'🎵 Musiqa','musiconly':'🎶 Faqat musiqa','mute':'🔇 Ovozsiz','cover':'🖼 Muqova','round':'⭕️ Dumaloq',
+ 'sticker':'😀 Stiker','speed':'⏩ Tezlik','s05':'0.5x','s15':'1.5x','s20':'2x','qrmake':'🔳 QR yasash','joindone':'✅ Ulash'}
+ROWS={'video':[['reels','logo','cover'],['join','speed','round'],['music','musiconly','mute'],['cut','gif','frame'],['mp3','small','sticker'],['subs','dub','summary']],'audio':[['mp3','subs','summary']],'photo':[['sticker','qr']],'srt':[['translate']]}
+ROWS['url']=[['360','720','1080']]+ROWS['video']+[['qrmake']]
+SUB={'speed':['s05','s15','s20'],'join':['joindone']}
+ASK={'cover':'Soniya va sarlavhani yozing. Masalan:\n5 Chiroq o‘chdi!','music':'🎵 Endi MP3 yoki audio fayl yuboring (20 MB gacha). Asl ovoz ham qoladi.','musiconly':'🎶 Endi MP3 yoki audio fayl yuboring (20 MB gacha). Asl ovoz o‘rniga shu musiqa qo‘yiladi.','join':'🔗 Endi qolgan videolarni ketma-ket yuboring (jami 5 tagacha). Tugagach, «✅ Ulash»ni bosing.'}
 items={}
 recent={}
 def cache_key(uid,item,action):
@@ -36,7 +46,7 @@ def cache_key(uid,item,action):
 
 pending={}
 active=set()
-slots=asyncio.Semaphore(2)
+slots=asyncio.Semaphore(1)  # the free server has too little memory for two encodes
 allowed={int(i) for i in os.getenv('ALLOWED_USERS','').split(',') if i.strip()}
 ai_users={int(i) for i in os.getenv('AI_USERS','').split(',') if i.strip()} or allowed
 def cleanup():
@@ -62,11 +72,19 @@ async def deliver(msg,path,action):
     caption="Yukla • "+LABELS[action]+(" • AI ovozi" if action=='dub' else "")
     if path.suffix=='.mp4' and action.isdigit():
         caption="Yukla • Video"
+    if action=='round':return await msg.reply_video_note(path,length=480,**kw)
+    if action=='sticker':return await msg.reply_sticker(path,**kw)
+    if action=='cover':return await msg.reply_document(path,caption=caption,**kw)  # a photo message would lose quality
     if path.suffix=='.mp4':return await msg.reply_video(path,supports_streaming=True,caption=caption,**kw)
     if path.suffix=='.mp3':return await msg.reply_audio(path,caption=caption,**kw)
-    if path.suffix=='.jpg':return await msg.reply_photo(path,caption=caption,**kw)
+    if path.suffix in ('.jpg','.png'):return await msg.reply_photo(path,caption=caption,**kw)
     return await msg.reply_document(path,caption=caption,**kw)
-async def process(ctx,msg,uid,item,action,start=0,length=0):
+async def download(ctx,file_id,path):
+    data=await ctx.bot.get_file(file_id)
+    if (data.file_size or 0)>20_000_000:raise media.Notice("Fayl 20 MB dan katta.")
+    await data.download_to_drive(custom_path=path,read_timeout=90)
+    return path
+async def process(ctx,msg,uid,item,action,start=0,length=0,extra=None):
     if uid in active: return await msg.reply_text("Oldingi fayl tayyorlanmoqda.")
     if len(active)>=6:return await msg.reply_text("Navbat band. Birozdan keyin urining.")
     active.add(uid)
@@ -100,12 +118,17 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
                     if not src:
                         src=await asyncio.to_thread(media.retrieve,folder,value,quality)
                 else:
-                    data=await ctx.bot.get_file(value)
-                    if (data.file_size or 0)>20_000_000:raise media.Notice("Fayl 20 MB dan katta.")
-                    src=folder/'source.media'
-                    await data.download_to_drive(custom_path=src,read_timeout=90)
+                    src=await download(ctx,value,folder/'source.media')
                 if action=='qr':
                     out=await asyncio.to_thread(media.readqr,src)
+                elif action=='join':
+                    clips=[src]
+                    for n,file_id in enumerate(extra or []):clips.append(await download(ctx,file_id,folder/f'clip{n}.media'))
+                    out=await asyncio.to_thread(studio.join,clips)
+                elif action in ('music','musiconly'):
+                    out=await asyncio.to_thread(studio.run,src,action,await download(ctx,extra,folder/'music.media'))
+                elif action in studio.ACTIONS:
+                    out=await asyncio.to_thread(studio.run,src,action,extra)
                 elif action in AI:
                     out=await asyncio.to_thread(ai.run,src,action)
                 else:
@@ -129,6 +152,14 @@ async def process(ctx,msg,uid,item,action,start=0,length=0):
             try:await status.delete()
             except TelegramError:pass
 
+async def send_qr(msg,text):
+    if not text:return await msg.reply_text("QR uchun matn yoki havola yozing. Masalan:\n/qr https://instagram.com/beruniyfcc")
+    try:
+        with tempfile.TemporaryDirectory(prefix='yukla-') as tmp:
+            out=await asyncio.to_thread(studio.make_qr,Path(tmp),text)
+            return await msg.reply_photo(out,caption="Yukla • 🔳 QR")
+    except media.Notice as e:await msg.reply_text(str(e))
+
 async def handle(update:Update,ctx):
     cleanup()
     msg=update.effective_message;uid=update.effective_user.id;q=update.callback_query
@@ -140,6 +171,8 @@ async def handle(update:Update,ctx):
         if text=='/id':return await msg.reply_text(str(uid))
         if text!='/help':items.pop(uid,None);pending.pop(uid,None)
         return await msg.reply_text({'/help':HELP,'/start':WELCOME,'/cancel':'Tanlov bekor qilindi.'}[text])
+    if text=='/qr' or text.startswith('/qr '):
+        return await send_qr(msg,text[3:].strip())
     if q:
         ident,_,action=q.data.partition(':')
         item=items.get(uid)
@@ -147,17 +180,43 @@ async def handle(update:Update,ctx):
         if action=='cancel':pending.pop(uid,None);return await msg.reply_text("Bekor qilindi.")
         confirmed=action.startswith('yes-')
         action=action.removeprefix('yes-')
-        if not any(action in row for row in ROWS[item[2]]):return
+        base=next((k for k,v in SUB.items() if action in v),action)
+        if not any(base in row for row in ROWS[item[2]]):return
+        if action=='joindone':
+            wait=pending.get(uid)
+            if not wait or wait[:2]!=(ident,'join') or not wait[2]:return await msg.reply_text("Avval yana kamida 1 ta video yuboring.")
+            pending.pop(uid,None)
+            return await process(ctx,msg,uid,item,'join',extra=wait[2])
         pending.pop(uid,None)
+        if action=='qrmake':return await send_qr(msg,item[3])
+        if action=='speed':
+            return await msg.reply_text("⏩ Tezlikni tanlang",reply_markup=Keys([[Button(LABELS[k],callback_data=ident+':'+k) for k in SUB['speed']]]))
+        if action in ASK:
+            pending[uid]=(ident,action,[])
+            return await msg.reply_text(ASK[action])
         if action in AI:
             if not os.getenv("GEMINI_API_KEY") or uid not in ai_users:return await msg.reply_text("AI bot egasi tomonidan yoqilmagan. Boshqa amallar ishlaydi.")
             if not confirmed:
                 return await msg.reply_text("Ovoz yoki SRT matni Google Gemini’ga yuboriladi. AI xatosi bo‘lishi mumkin. Davom etasizmi?",reply_markup=Keys([[Button("Ha",callback_data=ident+':yes-'+action),Button("Bekor qilish",callback_data=ident+':cancel')]]))
         if action in ('cut','frame','gif'):
-            pending[uid]=(ident,action)
+            pending[uid]=(ident,action,[])
             return await msg.reply_text("Kadr soniyasini yozing. Masalan, 12" if action=='frame' else "Boshlanish va davomiylikni soniyada yozing. Masalan, 12 8")
         return await process(ctx,msg,uid,item,action)
     file=msg.video or msg.animation or msg.audio or msg.voice or msg.document or (msg.photo[-1] if msg.photo else None)
+    wait=pending.get(uid) if uid in items else None
+    if file and wait and wait[1] in ('join','music','musiconly'):
+        if (file.file_size or 0)>20_000_000:return await msg.reply_text("Fayl 20 MB dan oshmasin.")
+        mime=getattr(file,'mime_type','') or ''
+        sound=bool(msg.audio or msg.voice or mime.startswith('audio/'))
+        if wait[1]!='join':
+            if not sound:return await msg.reply_text("Musiqa uchun MP3 yoki audio fayl yuboring. Bekor qilish: /cancel")
+            pending.pop(uid,None)
+            return await process(ctx,msg,uid,items[uid],wait[1],extra=file.file_id)
+        if not (msg.video or msg.animation or mime.startswith('video/')):return await msg.reply_text("Ulash uchun video yuboring. Bekor qilish: /cancel")
+        if len(wait[2])>=studio.JOIN_MAX-1:return await msg.reply_text("5 tagacha video ulanadi. «✅ Ulash»ni bosing.")
+        wait[2].append(file.file_id)
+        items[uid]=(time.monotonic(),)+items[uid][1:]
+        return await msg.reply_text(f"🔗 {len(wait[2])+1} ta video tayyor. Yana yuboring yoki tugating.",reply_markup=Keys([[Button(LABELS['joindone'],callback_data=wait[0]+':joindone')]]))
     link=re.search(r'https?://[^\s<>"]+',text)
     if file:
         if (file.file_size or 0)>20_000_000:return await msg.reply_text("20 MB gacha fayl yoki ochiq havola yuboring.")
@@ -169,7 +228,13 @@ async def handle(update:Update,ctx):
         kind='url'
         platform,value=social(link.group().rstrip(".,!)]»"))
     elif uid in pending and uid in items:
-        ident,act=pending[uid]
+        ident,act=pending[uid][:2]
+        if act in ('join','music','musiconly'):return await msg.reply_text(ASK[act])
+        if act=='cover':
+            match=re.fullmatch(r'(\d{1,4})\s+(\S.{0,79})',text,re.S)
+            if not match:return await msg.reply_text("Avval soniya, keyin sarlavha (80 belgigacha). Masalan:\n5 Chiroq o‘chdi!")
+            pending.pop(uid,None)
+            return await process(ctx,msg,uid,items[uid],'cover',extra=(int(match[1]),match[2]))
         try:start,length=parse_time(act,text)
         except media.Notice as e:return await msg.reply_text(str(e))
         pending.pop(uid,None)
@@ -187,12 +252,24 @@ async def handle(update:Update,ctx):
     await msg.reply_text("Yukla • Amalni tanlang" if kind!='url' else (platform or "Video")+" • Videoni olish uchun 📥 720p tugmasini bosing yoki boshqa sifatni tanlang.",reply_markup=keyboard(kind,ident))
 
 EXPECTED="Yuklaaaaaa_bot"
+async def stay_awake(url):
+    """A free Render service sleeps after 15 minutes without requests, so ask our own public address."""
+    import httpx
+    async with httpx.AsyncClient(timeout=60) as client:
+        while True:
+            await asyncio.sleep(600)
+            try:await client.get(url)
+            except httpx.HTTPError as e:logging.warning("Keep-awake: %s",type(e).__name__)
+tasks=set()
 async def init(app):
     if (app.bot.username or "").casefold()!=EXPECTED.casefold():
         raise SystemExit("BOT_TOKEN @Yuklaaaaaa_bot uchun emas. Telegram sozlamalari o‘zgartirilmadi.")
     print("Verified Telegram account @"+app.bot.username)
     print('Telegram preview configured' if preview.configured() else 'Telegram preview not configured',flush=True)
-    await app.bot.set_my_commands([('start','Yangi fayl'),('help','Qo‘llanma'),('cancel','Tanlovni bekor qilish'),('id','Mening Telegram ID raqamim')])
+    await app.bot.set_my_commands([('start','Yangi fayl'),('help','Qo‘llanma'),('qr','QR-kod yaratish'),('cancel','Tanlovni bekor qilish'),('id','Mening Telegram ID raqamim')])
+    if os.getenv('RENDER_EXTERNAL_URL'):
+        tasks.add(asyncio.create_task(stay_awake(os.environ['RENDER_EXTERNAL_URL'])))
+        print('Keep-awake on',flush=True)
 async def error(update,ctx):
     logging.error("Telegram: %s",type(ctx.error).__name__)
 def main():

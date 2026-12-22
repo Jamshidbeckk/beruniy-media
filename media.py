@@ -54,9 +54,11 @@ def probe(src):
     if any(s.get('width',0)*s.get('height',0)>9000000 for s in streams):raise Notice("Video o‘lchami juda katta.")
     return dur,streams
 
-def ff(args,out,cap=CAP):
-    cmd=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-filter_threads','1','-threads','2','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,flv,ogg,mp3,wav,aac,mpeg,asf,flac,gif']
-    r=subprocess.run(cmd+list(map(str,args))+['-threads','2','-fs',str(cap+500000),str(out)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=220)
+FORMATS='mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,flv,ogg,mp3,wav,aac,mpeg,asf,flac,gif'
+def ff(args,out,cap=CAP,concat=False):
+    # concat is only used with a list of parts that the bot itself made.
+    cmd=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-filter_threads','1','-threads','2','-protocol_whitelist','file,pipe','-format_whitelist',FORMATS+(',concat' if concat else '')]
+    r=subprocess.run(cmd+list(map(str,args))+['-threads','2','-fs',str(cap+500000),str(out)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=900)
     if r.returncode or not out.exists() or not out.stat().st_size:raise Notice("Faylni tayyorlab bo‘lmadi. Vaqt va formatni tekshiring.")
     if out.stat().st_size>cap:raise Notice("Natija katta. Qisqaroq parcha yoki pastroq sifatni tanlang.")
     return out
