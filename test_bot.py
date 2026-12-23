@@ -221,7 +221,7 @@ class Studio(unittest.IsolatedAsyncioTestCase):
         await bot.handle(self.up,self.ctx)
     async def test_buttons(self):
         await self.send(video=NS(file_size=1000,file_id='clip'))
-        for action in ('reels','logo','mute','round','sticker','s05','s15','s20'):
+        for action in ('reels','mute','round','sticker','s05','s15','s20'):
             before=len(self.sent);await self.press(action)
             self.assertEqual(len(self.sent),before+1,(action,self.m.reply_text.call_args))
         self.m.reply_video_note.assert_awaited_once();self.m.reply_sticker.assert_awaited_once()
@@ -262,6 +262,51 @@ class Studio(unittest.IsolatedAsyncioTestCase):
                 def handle_starttag(self,tag,attrs):stack.append(tag)
                 def handle_endtag(self,tag):assert stack.pop()==tag
             Check().feed(text);self.assertFalse(stack);self.assertLess(len(text),4096)
+    async def test_instagram_is_sent_at_once(self):
+        bot.recent.clear()
+        async def video(path,**kw):
+            self.sent.append((getattr(path,'suffix',path),kw));return NS(video=NS(file_id='tg',file_size=1000))
+        self.m.reply_video=AsyncMock(side_effect=video);self.m.message_id=5;self.m.edit_reply_markup=AsyncMock()
+        def fetch_it(folder,url,quality):
+            return Path(shutil.copyfile(self.src,folder/'source.media'))
+        with patch.object(media,'retrieve',side_effect=fetch_it) as get:
+            await self.send(text='https://www.instagram.com/reel/Abc123/?igsh=1')
+            self.assertEqual(len(self.sent),1);self.assertIn('@',self.sent[0][1]['caption'])
+            self.assertIsNotNone(self.sent[0][1]['reply_markup'])
+            await self.press('more');self.m.edit_reply_markup.assert_awaited_once()
+            self.sent.clear();await self.press('mute')
+            self.assertEqual(len(self.sent),1);get.assert_called_once()     # the saved copy was used
+        bot.recent.clear()
+    async def test_own_logo(self):
+        import store
+        from PIL import Image
+        png=self.p/'l.png';im=Image.new('RGBA',(300,100),(0,0,0,0));im.paste((255,0,0,255),(50,20,250,80));im.save(png)
+        old=self.ctx.bot.get_file
+        async def get(file_id):
+            if file_id!='mark':return await old(file_id)
+            async def save(custom_path,**kw):shutil.copyfile(png,custom_path)
+            return NS(file_size=1000,download_to_drive=save)
+        self.ctx.bot.get_file=get
+        with patch.object(store,'data',store.empty()):
+            await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('logo')
+            self.assertFalse(self.sent)
+            self.m.document=NS(file_size=1000,file_id='mark',mime_type='image/png',file_name='l.png')
+            await self.send();self.assertEqual(len(self.sent),1);self.assertEqual(store.logo(7),'mark')
+            self.m.document=None
+            await self.press('logo');self.assertEqual(len(self.sent),2)
+            self.assertNotIn(7,bot.logo_wait)
+    async def test_statistics(self):
+        import store,json
+        with patch.object(store,'data',store.empty()),patch.object(store,'owner',7),patch.object(store,'ready',False),patch.object(store,'message_id',None):
+            await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('mute')
+            await self.send(text='/stat');text=self.m.reply_text.call_args.args[0]
+            self.assertIn('Odamlar: <b>1</b>',text);self.assertNotIn('"7"',json.dumps(store.data))
+            saved=json.dumps({**store.empty(),'users':{'a':'2026-01-01'},'done':{'mute':4}}).encode()
+            tg=NS(id=1,get_chat=AsyncMock(return_value=NS(pinned_message=NS(message_id=9,from_user=NS(id=1),document=NS(file_name=store.NAME,file_id='f')))),
+                get_file=AsyncMock(return_value=NS(download_as_bytearray=AsyncMock(return_value=bytearray(saved)))))
+            await store.load(tg)
+            self.assertEqual(store.data['done']['mute'],5);self.assertEqual(len(store.data['users']),2);self.assertEqual(store.message_id,9)
+        await self.send(text='/stat');self.assertIn('Yukla',self.m.reply_text.call_args.args[0])
     def test_labels(self):
         for rows in bot.ROWS.values():
             for row in rows:

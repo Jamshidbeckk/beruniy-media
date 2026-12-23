@@ -49,9 +49,14 @@ def run(src,action,extra=None):
     if action=='logo':
         w,h=shape(src)
         k=min(1,720/min(w,h));w,h=(int(v*k)//2*2 for v in (w,h))
-        size=int(min(w,h)*.17)//2*2;gap=int(min(w,h)*.045)
-        return ff(['-i',src,'-i',ASSETS/'logo.png','-filter_complex',
-                   f"[0:v:0]fps=25,scale={w}:{h}:flags=fast_bilinear,setsar=1[m];[1:v]scale={size}:{size}[l];[m][l]overlay=W-w-{gap}:{gap}[v]",
+        gap=int(min(w,h)*.045)
+        mark=open_logo(extra or ASSETS/'logo.png')
+        # wide logos may be longer, tall and square ones stay small
+        z=min(min(w,h)*.32/mark.width,min(w,h)*.17/mark.height)
+        lw,lh=max(2,round(mark.width*z)),max(2,round(mark.height*z))
+        mark.resize((lw,lh)).save(src.parent/'mark.png')
+        return ff(['-i',src,'-i',src.parent/'mark.png','-filter_complex',
+                   f"[0:v:0]fps=25,scale={w}:{h}:flags=fast_bilinear,setsar=1[m];[m][1:v]overlay=W-w-{gap}:{gap}[v]",
                    '-map','[v]','-map','0:a:0?',*settings(src)],out)
     if action=='mute':
         if not sound:raise Notice("Bu videoda ovoz yo‘q.")
@@ -76,6 +81,18 @@ def run(src,action,extra=None):
     if action=='round':
         return ff(['-i',src,'-t',59,'-map','0:v:0','-map','0:a:0?','-vf',"crop='min(iw,ih)':'min(iw,ih)',scale=480:480:flags=fast_bilinear,setsar=1,fps=25",*settings(src)],out,12_000_000)
     raise Notice("Bu amal topilmadi.")
+
+def open_logo(path):
+    from PIL import Image,ImageOps
+    try:
+        with Image.open(path) as im:
+            if im.width*im.height>25_000_000:raise Notice("Logo juda katta. Kichikroq rasm yuboring.")
+            im=ImageOps.exif_transpose(im).convert('RGBA')
+    except (OSError,ValueError,Image.DecompressionBombError):raise Notice("Bu rasm ochilmadi. PNG yoki JPG yuboring.")
+    box=im.getchannel('A').getbbox()      # drop empty transparent edges
+    if not box:raise Notice("Bu rasm butunlay shaffof. Boshqa logo yuboring.")
+    im=im.crop(box);im.thumbnail((800,800))
+    return im
 
 def join(sources):
     if len(sources)<2:raise Notice("Kamida 2 ta video kerak.")

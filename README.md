@@ -8,6 +8,10 @@ Ochiq havola yoki Telegram faylini yuboring. Tugmalar orqali video sifati, MP3, 
 
 Render’da bot har 10 daqiqada o‘z manziliga so‘rov yuborib, uyquga ketmaydi. Zaxira sifatida `main` tarmog‘idagi `keepalive.yml` ham uni uyg‘otadi.
 
+## Statistika va logolar
+
+`OWNER_ID` ga bot egasining Telegram raqamini (`/id`) yozing: unga `/stat` ochiladi. Hisob va foydalanuvchi logolari egasining bot bilan suhbatida qadab qo‘yilgan `yukla-hisob.json` faylida saqlanadi, odamlar faqat xesh ko‘rinishida yoziladi. `OWNER_ID` bo‘lmasa, bular qayta ishga tushganda o‘chadi.
+
 ## Render orqali ishga tushirish
 
 1. [@BotFather](https://t.me/BotFather) → /mybots → @YuklaKliplarBot → API Token. Kalitni faqat server sozlamasiga kiriting. Bot faqat nomi «Yukla» bilan boshlanadigan bot kaliti bilan ishga tushadi.

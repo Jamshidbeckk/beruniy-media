@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libstdc+
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && /usr/local/bin/deno --version && python -c "import yt_dlp_ejs"
-COPY setup.py bot.py media.py fetch.py preview.py ai.py studio.py profile.py ./
+COPY setup.py bot.py media.py fetch.py preview.py ai.py studio.py profile.py store.py ./
 COPY assets ./assets
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 10001:10001
