@@ -15,7 +15,7 @@ def retrieve(folder,url,quality):
         platform=social(url)[0] or 'Sayt'
         print('Download failed',platform,'status',result.returncode,flush=True)
         if result.returncode==5:
-            raise Notice(platform+' qo‘shimcha tasdiq so‘radi. Bot bu videoni ololmadi.')
+            raise Notice(platform+' tasdiq so‘radi. Bot bu videoni havola orqali ololmadi. Boshqa ochiq havolani yoki videofaylni yuboring.')
         if result.returncode==6:
             raise Notice(platform+' so‘rovlar sonini vaqtincha chekladi. Keyinroq urinib ko‘ring.')
         if result.returncode==7:

@@ -80,16 +80,21 @@ async def read(client,uid,mid,url,folder,status=None):
                       'link_match',bool(page and social(getattr(page,'url','') or '')[1]==url),
                       'peer_match',getattr(getattr(message,'peer_id',None),'user_id',None)==uid,
                       'embedded',bool(getattr(page,'embed_url',None)),flush=True)
-        if result.messages and all(isinstance(getattr(getattr(m,'media',None),'webpage',None),types.WebPageEmpty) for m in result.messages):
-            print('Preview empty',flush=True)
+        # An empty incoming preview does not describe the bot's own reply.
+        if attempt and all(any(m.id==i and isinstance(
+                getattr(getattr(m,'media',None),'webpage',None),types.WebPageEmpty)
+                for m in result.messages) for i in ids):
+            print('Preview empty after retry',flush=True)
             return
         if attempt==0 and status is not None:
             from telegram import LinkPreviewOptions
             from telegram.error import TelegramError
             try:
-                await status.edit_text("⏳ Video tekshirilmoqda…\n"+url,
-                    link_preview_options=LinkPreviewOptions(url=url,prefer_large_media=True))
+                short_url='https://youtu.be/'+url.rsplit('=',1)[1]
+                await status.edit_text("⏳ Video tekshirilmoqda…\n"+short_url,
+                    link_preview_options=LinkPreviewOptions(url=short_url,prefer_large_media=True))
                 ids.append(status.message_id)
+                print("Requested Telegram video preview",flush=True)
             except TelegramError:
                 pass
         if attempt<3:

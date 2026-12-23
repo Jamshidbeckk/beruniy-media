@@ -113,7 +113,7 @@ class Youtube(unittest.TestCase):
 
     def test_failure_notice(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for code,word in [(3,'chekladi'),(4,'format')]:
+            for code,word in [(3,'chekladi'),(4,'format'),(5,'tasdiq')]:
                 with patch.object(subprocess,'run',return_value=NS(returncode=code)):
                     with self.assertRaisesRegex(media.Notice,'YouTube.*'+word):
                         media.retrieve(Path(tmp),'https://youtu.be/1234567890a','720')
@@ -163,7 +163,9 @@ class Automatic(unittest.IsolatedAsyncioTestCase):
         page=types.WebPage(1,url,url,1,document=doc)
         msg=types.Message(62,types.PeerUser(54),out=True,media=types.MessageMediaWebPage(page))
         self.assertIsNone(preview.matching(msg,54,62,url))
-        client=AsyncMock(side_effect=[NS(messages=[]),NS(messages=[msg])])
+        empty=types.Message(61,types.PeerUser(54),media=types.MessageMediaWebPage(types.WebPageEmpty(1,url=url)))
+        page.url='https://youtu.be/1234567890a'
+        client=AsyncMock(side_effect=[NS(messages=[empty]),NS(messages=[empty,msg])])
         async def save(document,file,file_size):
             Path(file).write_bytes(b'file')
         client.download_file=save
@@ -183,8 +185,9 @@ class Automatic(unittest.IsolatedAsyncioTestCase):
         status=NS(message_id=62,edit_text=AsyncMock())
         with patch.object(asyncio,'sleep',AsyncMock()) as delay:
             self.assertIsNone(await preview.read(client,54,61,url,None,status))
-            delay.assert_not_awaited()
-            status.edit_text.assert_not_awaited()
+            self.assertEqual(delay.await_count,3)
+            status.edit_text.assert_awaited_once()
+            self.assertEqual(status.edit_text.call_args.kwargs['link_preview_options'].url,'https://youtu.be/1234567890a')
         msg=NS(text=url,message_id=61,video=None,animation=None,audio=None,photo=None,voice=None,
                document=None,reply_text=AsyncMock(),reply_video=AsyncMock())
         up=NS(effective_chat=NS(type='private'),effective_message=msg,effective_user=NS(id=54),callback_query=None)
