@@ -106,3 +106,69 @@ def readqr(src):
         value=zxingcpp.read_barcode(im.convert('RGB'),formats=zxingcpp.BarcodeFormat.QRCode)
         if not value:raise Notice("QR-kod topilmadi. Tiniqroq surat yuboring.")
         return value.text[:3500]
+
+
+def trial_enabled(uid,owner,url):
+    import re
+    return bool(owner and uid==owner and os.getenv('VIDEOSCALE_USER') and
+                os.getenv('VIDEOSCALE_PASSWORD') and
+                re.fullmatch(r'https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}',url))
+
+async def scale_video(folder,url,transport=None):
+    """Free trial: only the combined YouTube MP4 stream, never a paid upgrade."""
+    import httpx,asyncio,re
+    from fetch import LIMIT
+    from urllib.parse import urlsplit
+    if not re.fullmatch(r'https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}',url):
+        raise ValueError()
+    auth=(os.environ['VIDEOSCALE_USER'],os.environ['VIDEOSCALE_PASSWORD'])
+    base='https://gate.apiscrape.net:16262/api/'
+    def field(data,*names):
+        if not isinstance(data,dict):return None
+        fields={str(k).lower():v for k,v in data.items()}
+        for name in names:
+            if fields.get(name)!=None:return fields[name]
+        for key in ('data','result','task'):
+            if isinstance(fields.get(key),dict):
+                v=field(fields[key],*names)
+                if v is not None:return v
+    async with httpx.AsyncClient(timeout=40,trust_env=False,transport=transport) as client:
+        async def api(method,path,**kw):
+            resp=await client.request(method,base+path,auth=auth,**kw)
+            print('VideoScale',path.split('/')[0],resp.status_code,flush=True)
+            resp.raise_for_status()
+            return resp.json()
+        formats=await api('GET','formats',params={'video_url':url})
+        rows=formats if isinstance(formats,list) else field(formats,'formats','video_formats','data')
+        if isinstance(rows,dict):rows=rows.get('formats',list(rows.values()))
+        if not any(str(field(row,'format_id','id'))=='18' for row in rows or []):
+            raise Notice('VideoScale bu video uchun ovozli 360p MP4 topmadi.')
+        task=await api('POST','download',json={'url':url,'format_id':'18'})
+        tid=str(field(task,'task_id','id','taskid') or '')
+        if not re.fullmatch('[a-zA-Z0-9_-]{1,128}',tid):raise ValueError()
+        for _ in range(40):
+            state=await api('GET','status/'+tid)
+            s=str(field(state,'status','state','task_status')).lower()
+            if s in ('completed','complete','success','finished','done','ready'):break
+            if s in ('failed','failure','error','cancelled','none'):raise ValueError()
+            await asyncio.sleep(3)
+        else:raise TimeoutError()
+        data=await api('GET','download/'+tid)
+        link=data if isinstance(data,str) else field(data,'download_url','url','download_link','link','file_url')
+        u=urlsplit(link or '')
+        if u.scheme!='https' or u.netloc!='s3.fr-par.scw.cloud' or not u.path.startswith('/youtube-download/downloads/'):
+            raise ValueError()
+        dst=folder/'videoscale.mp4'
+        async with client.stream('GET',link) as response:
+            response.raise_for_status()
+            size=int(response.headers.get('content-length','0'))
+            with dst.open('wb') as f:
+                async for chunk in response.aiter_bytes(65536):
+                    if max(size,f.tell()+len(chunk))>LIMIT:
+                        raise Notice('Video 95 MB dan katta.')
+                    f.write(chunk)
+            if size and dst.stat().st_size!=size:raise ValueError()
+    _,streams=await asyncio.to_thread(probe,dst)
+    if not {'audio','video'}.issubset({s['codec_type'] for s in streams}):raise ValueError()
+    print('VideoScale MP4 verified',flush=True)
+    return dst

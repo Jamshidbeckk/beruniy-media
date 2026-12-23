@@ -153,7 +153,19 @@ async def process(ctx,msg,uid,item,action,start=0,length=0,extra=None,markup=Non
                             except media.Notice:
                                 src=None
                     if not src:
-                        src=await asyncio.to_thread(media.retrieve,folder,value,quality)
+                        try:
+                            src=await asyncio.to_thread(media.retrieve,folder,value,quality)
+                        except media.Notice as err:
+                            if (not media.trial_enabled(uid,store.owner,value) or action not in ('720','360')
+                                    or 'tasdiq' not in str(err)):raise
+                            await status.edit_text("⏳ VideoScale orqali ovozli 360p MP4 tekshirilmoqda…")
+                            try:
+                                src=await asyncio.wait_for(media.scale_video(folder,value),190)
+                            except media.Notice:raise
+                            except Exception as exc:
+                                print('VideoScale error',type(exc).__name__,flush=True)
+                                raise media.Notice('VideoScale video ololmadi. API sozlamalari va trafikni tekshiring.') from None
+                            action='360'
                 else:
                     src=await download(ctx,value,folder/'source.media')
                 if action=='qr':

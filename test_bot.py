@@ -328,4 +328,30 @@ class Profile(unittest.IsolatedAsyncioTestCase):
         same.set_my_short_description.assert_not_awaited();same.set_my_description.assert_awaited_once()
         self.assertIsInstance(same.set_my_profile_photo.call_args.args[0],InputProfilePhotoStatic)
 
+class ScaleTrial(unittest.IsolatedAsyncioTestCase):
+    async def test_scale(self):
+        import httpx,os
+        url='https://www.youtube.com/watch?v=NvIrbtocIU8'
+        calls=[]
+        def handler(req):
+            calls.append(req.url.path)
+            if req.url.host=='s3.fr-par.scw.cloud':
+                self.assertNotIn('authorization',req.headers)
+                return httpx.Response(200,content=b'mp4')
+            self.assertEqual(req.url.host,'gate.apiscrape.net')
+            self.assertIn('authorization',req.headers)
+            return httpx.Response(200,json=[{'formats':[{'format_id':'18'}]},
+                 {'task_id':'test1'},{'status':'complete'},
+                 {'download_url':'https://s3.fr-par.scw.cloud/youtube-download/downloads/test1.mp4'}][len(calls)-1])
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(os.environ,VIDEOSCALE_USER='demo',VIDEOSCALE_PASSWORD='demo'),patch.object(media,'probe',return_value=(2,[{'codec_type':'audio'},{'codec_type':'video'}])):
+            self.assertTrue(media.trial_enabled(1,1,url))
+            self.assertFalse(media.trial_enabled(2,1,url))
+            self.assertFalse(media.trial_enabled(1,1,url+'&list=a'))
+            result=await media.scale_video(Path(tmp),url,httpx.MockTransport(handler))
+            self.assertEqual(result.read_bytes(),b'mp4')
+            self.assertEqual(calls[:4],['/api/formats','/api/download','/api/status/test1','/api/download/test1'])
+            calls.clear()
+            with self.assertRaises(media.Notice):
+                await media.scale_video(Path(tmp),url,httpx.MockTransport(lambda r:httpx.Response(200,json=[])))
+
 if __name__=='__main__':unittest.main()
