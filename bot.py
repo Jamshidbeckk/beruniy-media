@@ -374,6 +374,81 @@ async def init(app):
         print('Keep-awake on',flush=True)
 async def error(update,ctx):
     logging.error("Telegram: %s",type(ctx.error).__name__)
+def install_klip_api():
+    """Extend the pinned PTB 22.8 Tornado application on its existing port."""
+    from telegram.ext import _updater
+    from tornado.web import RequestHandler
+    from tornado.iostream import StreamClosedError
+    from collections import deque
+    if getattr(_updater.WebhookAppClass, 'klip_api', False):
+        return
+    calls = deque()
+    active = asyncio.Semaphore(1)
+
+    class Klip(RequestHandler):
+        def set_default_headers(self):
+            self.set_header("Cache-Control", "private, no-store")
+            self.set_header("X-Content-Type-Options","nosniff")
+
+        async def post(self):
+            key = self.request.headers.get('X-Klip-Client','')
+            if not secrets.compare_digest(sha256(key.encode()).hexdigest(),
+                    'ac8a86ab2fc3e931a34d052349835e12eb5ed7ff3d801fdc42f9ea2609e730a6'):
+                self.send_error(403)
+                return
+            if not re.fullmatch(rb'[a-zA-Z0-9_-]{5,30}', self.request.body):
+                self.send_error(400)
+                return
+            now=time.monotonic()
+            while calls and calls[0]<now-60:
+                calls.popleft()
+            if len(calls)>=8 or active.locked() or slots.locked():
+                self.set_header('Retry-After','8')
+                self.set_status(429)
+                self.finish('busy')
+                return
+            calls.append(now)
+            url='https://www.instagram.com/reel/'+self.request.body.decode('ascii')+'/'
+            async with active:
+                try:
+                    with tempfile.TemporaryDirectory(prefix='klip-') as tmp:
+                        async with slots:
+                            src=await asyncio.to_thread(media.retrieve,Path(tmp),url,'720')
+                            out=await asyncio.to_thread(media.convert,src,'720')
+                        size=out.stat().st_size
+                        if size<=0 or size>media.CAP:
+                            self.send_error(413)
+                            return
+                        self.set_header('Content-Type','video/mp4')
+                        self.set_header('Content-Disposition','attachment; filename="Klip.mp4"')
+                        self.set_header('Content-Length',str(size))
+                        with out.open('rb') as stream:
+                            while chunk:=stream.read(131072):
+                                self.write(chunk)
+                                await asyncio.wait_for(self.flush(),30)
+                        self.finish()
+                        print('Klip MP4 delivered',flush=True)
+                except StreamClosedError:
+                    return
+                except media.Notice as exc:
+                    self.set_status(422)
+                    self.set_header('Content-Type','text/plain; charset=utf-8')
+                    self.finish(str(exc).split('. ')[0][:155])
+                except Exception as exc:
+                    print('Klip error',type(exc).__name__,flush=True)
+                    if not self._headers_written:
+                        self.send_error(502)
+                    else:
+                        self.request.connection.close()
+
+    class KlipApp(_updater.WebhookAppClass):
+        klip_api=True
+        def __init__(self,*args,**kwargs):
+            super().__init__(*args,**kwargs)
+            self.add_handlers(r'.*',[(r'/klip/v1/reel',Klip)])
+            print('Klip API ready',flush=True)
+    _updater.WebhookAppClass=KlipApp
+
 def main():
     token=os.environ.get('BOT_TOKEN')
     if not token and os.getenv("RENDER_EXTERNAL_URL"):
@@ -388,6 +463,7 @@ def main():
     if url:
         secret=os.getenv('WEBHOOK_SECRET') or secrets.token_urlsafe(36)
         if not re.fullmatch('[A-Za-z0-9_-]{32,128}',secret) or not url.startswith('https://'):raise SystemExit('Webhook sozlamasini tekshiring.')
+        install_klip_api()
         app.run_webhook(listen='0.0.0.0',port=int(os.getenv('PORT','10000')),url_path='telegram',webhook_url=url.rstrip('/')+'/telegram',secret_token=secret,allowed_updates=['message','callback_query'])
     else:app.run_polling(allowed_updates=['message','callback_query'])
 if __name__=='__main__':
@@ -395,3 +471,4 @@ if __name__=='__main__':
         main()
     except Exception as exc:
         raise SystemExit('Start failed: '+type(exc).__name__) from None
+
