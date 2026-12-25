@@ -1,65 +1,92 @@
 import asyncio,logging,os,re,secrets,tempfile,time,subprocess
 from pathlib import Path
 from hashlib import sha256
-from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, Update
+from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, InputMediaPhoto, Update
 from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
 from fetch import valid,social
 from urllib.parse import quote
-import media,ai,preview,studio,profile,store
+import media,ai,preview,studio,photo,profile,store
 
 WELCOME="""🎬 <b>Yukla — video studiya</b>
 
 📥 <b>Instagram’dan yuklash</b>
 Reels havolasini tashlang, videosi darrov keladi.
 
-✂️ <b>Videoni tayyorlash</b>
-Video yoki rasm yuboring (20 MB gacha) va kerakli tugmani bosing."""
+✂️ <b>Video va rasm tayyorlash</b>
+Video, rasm yoki audio yuboring (20 MB gacha) va kerakli tugmani bosing.
+
+⚽️ <b>O‘yin hisobi posteri</b>
+/hisob buyrug‘ini bosing."""
 HELP="""📖 <b>Tugmalar haqida</b>
 
 <b>Instagram’dan yuklash</b>
-📥 Havolani yuboring, video o‘zi keladi. Akkaunt ochiq bo‘lishi kerak.
-MP3 va boshqa amallar video ostidagi tugmalarda.
+📥 Reels yoki post havolasini yuboring. Akkaunt ochiq bo‘lishi kerak. Rasmli postlarni Instagram ba’zan bermaydi.
 
-<b>Reels uchun</b>
-📱 <b>9:16</b> — vertikal formatga o‘tkazadi
-🏷 <b>Logo</b> — o‘z logongizni qo‘yadi
-🖼 <b>Muqova</b> — kadrga sarlavha yozadi
+<b>Video ko‘rinishi</b>
+📱 <b>9:16</b> — vertikal format
+🏷 <b>Logo</b> — o‘z logongiz
+🔤 <b>Matn</b> — tepa, o‘rta yoki pastga yozuv
+💬 <b>Subtitr</b> — SRT fayldagi yozuvlarni videoga tushiradi
+🎨 <b>Filtr</b> — kino, oq-qora, yorqin va boshqalar
+🔄 <b>Burish</b> — burish, ko‘zgu, teskari o‘ynatish
+🖼 <b>Muqova</b> — kadrga sarlavha
 
 <b>Montaj</b>
-✂️ <b>Kesish</b> — kerakli parchani oladi
-🔗 <b>Ulash</b> — 2–5 ta videoni birlashtiradi
+✂️ <b>Kesish</b> — kerakli parcha
+🔗 <b>Ulash</b> — 2–5 ta video
 ⏩ <b>Tezlik</b> — 0.5x, 1.5x yoki 2x
 
 <b>Ovoz</b>
 🎵 <b>Musiqa</b> — asl ovozga musiqa qo‘shadi
 🎶 <b>Faqat musiqa</b> — asl ovozni almashtiradi
-🔇 <b>Ovozsiz</b> — ovozni olib tashlaydi
-🎧 <b>MP3</b> — videodan ovozni ajratadi
+🎚 <b>Effekt</b> — balandlatish, shovqinni kamaytirish, yo‘g‘on, ingichka, aks-sado
+🔇 <b>Ovozsiz</b>, 🎧 <b>MP3</b>
+
+<b>Rasm</b>
+🏷 Logo, 🔤 Matn, 📐 Instagram o‘lchamlari
+🧩 <b>Kollaj</b> — 2–4 rasm bitta rasmda
+🎞 <b>Slayd-shou</b> — 2–10 rasmdan video, xohlasangiz musiqa bilan
+⚽️ <b>Hisob</b> — shu rasm fonida o‘yin posteri
+Bir nechta rasmni birdan yuborsangiz ham bo‘ladi.
 
 <b>Telegram uchun</b>
-⭕️ <b>Dumaloq</b> — dumaloq video, 59 soniyagacha
-😀 <b>Stiker</b> — rasm yoki 3 soniyalik videodan
-📦 <b>Siqish</b> — fayl hajmini kichraytiradi
+⭕️ Dumaloq video, 😀 Stiker, 📦 Siqish
 
 <b>Buyruqlar</b>
+/hisob — o‘yin hisobi posteri
 /logo — logongizni saqlash yoki almashtirish
 /qr — havoladan QR-kod yasash
 /cancel — tanlovni bekor qilish
 
-<blockquote>9:16, logo va ulash 90 soniyagacha videoga ishlaydi, 1–2 daqiqa kutish mumkin.
+<blockquote>Video ko‘rinishini o‘zgartirish va ulash 90 soniyagacha, teskari o‘ynatish 30 soniyagacha videoga ishlaydi. 1–2 daqiqa kutish mumkin.
 YouTube havolasi ko‘pincha ochilmaydi, faylning o‘zini yuboring.
-Faqat foydalanishga ruxsatingiz bor videolarni yuboring.</blockquote>"""
+Faqat foydalanishga ruxsatingiz bor fayllarni yuboring.</blockquote>"""
 AI={'subs','translate','dub','summary'}
 LABELS={'360':'360p','720':'📥 720p','1080':'1080p','mp3':'🎧 MP3','cut':'✂️ Kesish','gif':'GIF','frame':'📷 Kadr','small':'📦 Siqish','qr':'QR o‘qish','subs':'💬 SRT','translate':'SRT → O‘zbekcha','dub':'🎙 Ovoz UZ','summary':'📝 Mazmun',
  'reels':'📱 9:16','logo':'🏷 Logo','join':'🔗 Ulash','music':'🎵 Musiqa','musiconly':'🎶 Faqat musiqa','mute':'🔇 Ovozsiz','cover':'🖼 Muqova','round':'⭕️ Dumaloq',
- 'sticker':'😀 Stiker','speed':'⏩ Tezlik','s05':'0.5x','s15':'1.5x','s20':'2x','qrmake':'🔳 QR yasash','joindone':'✅ Ulash','more':'✂️ Boshqa amallar'}
-ROWS={'video':[['reels','logo','cover'],['join','speed','round'],['music','musiconly','mute'],['cut','gif','frame'],['mp3','small','sticker'],['subs','dub','summary']],'audio':[['mp3','subs','summary']],'photo':[['sticker','qr']],'srt':[['translate']]}
+ 'sticker':'😀 Stiker','speed':'⏩ Tezlik','s05':'0.5x','s15':'1.5x','s20':'2x','qrmake':'🔳 QR yasash','joindone':'✅ Ulash','more':'✂️ Boshqa amallar',
+ 'text':'🔤 Matn','ttop':'⬆️ Tepada','tmid':'⏺ O‘rtada','tbot':'⬇️ Pastda','burn':'💬 Subtitr',
+ 'look':'🎨 Filtr','cine':'🎬 Kino','bw':'⚫️ Oq-qora','vivid':'🌈 Yorqin','warm':'🌅 Iliq','cool':'❄️ Sovuq','retro':'📼 Retro',
+ 'turn':'🔄 Burish','right':'↪️ O‘ngga','left':'↩️ Chapga','over':'🙃 180°','mirror':'🪞 Ko‘zgu','back':'⏪ Teskari',
+ 'voice':'🎚 Effekt','loud':'🔊 Balandroq','clean':'🧹 Shovqinsiz','deep':'🐻 Yo‘g‘on','high':'🐿 Ingichka','echo':'🏔 Aks-sado',
+ 'size':'📐 O‘lcham','p11':'1:1','p45':'4:5','p916':'9:16','collage':'🧩 Kollaj','collagedone':'✅ Kollaj','slides':'🎞 Slayd-shou','slidesdone':'✅ Musiqasiz tayyorlash',
+ 'poster':'⚽️ Hisob','photos':'🖼 Rasmlar'}
+ROWS={'video':[['reels','logo','text'],['look','turn','burn'],['cover','cut','join'],['speed','voice','mute'],['music','musiconly'],['round','gif','frame'],['mp3','small','sticker'],['subs','dub','summary']],'audio':[['voice','mp3'],['subs','summary']],'photo':[['logo','text','size'],['collage','slides'],['poster','sticker','qr']],'srt':[['translate']],'poster':[]}
 ROWS['url']=[['360','720','1080']]+ROWS['video']+[['qrmake']]
-SUB={'speed':['s05','s15','s20'],'join':['joindone']}
-ASK={'cover':'Soniya va sarlavhani yozing. Masalan:\n5 Chiroq o‘chdi!','music':'🎵 Endi MP3 yoki audio fayl yuboring (20 MB gacha). Asl ovoz ham qoladi.','musiconly':'🎶 Endi MP3 yoki audio fayl yuboring (20 MB gacha). Asl ovoz o‘rniga shu musiqa qo‘yiladi.','join':'🔗 Endi qolgan videolarni ketma-ket yuboring (jami 5 tagacha). Tugagach, «✅ Ulash»ni bosing.'}
+SUB={'speed':['s05','s15','s20'],'join':['joindone'],'collage':['collagedone'],'slides':['slidesdone'],
+ 'text':['ttop','tmid','tbot'],'look':['cine','bw','vivid','warm','cool','retro'],'turn':['right','left','over','mirror','back'],
+ 'voice':['loud','clean','deep','high','echo'],'size':['p11','p45','p916']}
+CHOOSE={'speed':'⏩ Tezlikni tanlang','text':'🔤 Yozuv qayerda tursin?','look':'🎨 Filtrni tanlang','turn':'🔄 Qanday buramiz?','voice':'🎚 Ovoz effektini tanlang','size':'📐 O‘lchamni tanlang. Rasm kesilmaydi, bo‘sh joy xira fon bilan to‘ladi.'}
+POSTER_ASK='⚽️ Hisobni shunday yozing (3 va 4-qatorlar ixtiyoriy, bo‘sh qatorga - qo‘ying):\n\nBeruniy FC 3:1 Paxtakor\nKarimov 12, Aliyev 45, Karimov 80\nSodiqov 60\nSuperliga, 5-tur'
+TEXT_ASK='🔤 Yozuv matnini yuboring (120 belgigacha). Yangi qator ham mumkin.'
+ASK={'cover':'Soniya va sarlavhani yozing. Masalan:\n5 Chiroq o‘chdi!','music':'🎵 Endi MP3 yoki audio fayl yuboring (20 MB gacha). Asl ovoz ham qoladi.','musiconly':'🎶 Endi MP3 yoki audio fayl yuboring (20 MB gacha). Asl ovoz o‘rniga shu musiqa qo‘yiladi.','join':'🔗 Endi qolgan videolarni ketma-ket yuboring (jami 5 tagacha). Tugagach, «✅ Ulash»ni bosing.',
+ 'burn':'💬 Endi .srt fayl yuboring.','ttop':TEXT_ASK,'tmid':TEXT_ASK,'tbot':TEXT_ASK,'poster':POSTER_ASK,
+ 'collage':'🧩 Endi qolgan rasmlarni yuboring (jami 4 tagacha).','slides':'🎞 Endi qolgan rasmlarni yuboring (jami 10 tagacha).'}
+MANY={'join':studio.JOIN_MAX,'collage':photo.COLLAGE_MAX,'slides':photo.SLIDES_MAX}   # actions that collect several files
 LARGE=10**12
 items={}
+albums={}   # user -> (media group, item, further photos of the same album)
 recent={}
 logo_wait={}   # user -> the item that waits for a logo, or None after /logo
 def cache_key(uid,item,action):
@@ -77,11 +104,20 @@ def cleanup():
         if now>=value[0]:recent.pop(key,None)
     for uid in list(items):
         if now-items[uid][0]>1200:
-            items.pop(uid,None);pending.pop(uid,None)
+            items.pop(uid,None);pending.pop(uid,None);albums.pop(uid,None)
 def keyboard(kind,ident,skip=()):
     ready=kind=='srt' or os.getenv('GEMINI_API_KEY')
     rows=[[k for k in row if k not in skip and (ready or k not in AI)] for row in ROWS[kind]]
     return Keys([[Button(LABELS[k],callback_data=ident+':'+k) for k in row] for row in rows if row])
+def choices(ident,action):
+    keys=SUB[action]
+    return Keys([[Button(LABELS[k],callback_data=ident+':'+k) for k in keys[n:n+3]] for n in range(0,len(keys),3)])
+def collected(ident,action,count):
+    """What to say while several files are being collected, and the button that finishes."""
+    if count<2:return ASK[action],None
+    text=f"{count} ta {'video' if action=='join' else 'rasm'} tayyor. "
+    text+='Musiqa qo‘shish uchun audio fayl yuboring yoki tugmani bosing.' if action=='slides' else 'Yana yuboring yoki tugating.' if count<MANY[action] else 'Tugmani bosing.'
+    return text,choices(ident,action)
 def share():
     text='Instagram’dan video yuklaydi, Reels, MP3 va stiker qiladi. Bepul!'
     return [Button('📤 Do‘stga ulashish',url='https://t.me/share/url?url='+quote(f'https://t.me/{username}',safe='')+'&text='+quote(text))]
@@ -104,11 +140,16 @@ async def deliver(msg,path,action,markup=None):
     if action=='sticker':return await msg.reply_sticker(path,**kw)
     kw.update(reply_markup=markup or Keys([share()]),
         caption='📥 @'+username if action.isdigit() else LABELS[action]+(' • AI ovozi' if action=='dub' else '')+' • @'+username)
-    if action=='cover':return await msg.reply_document(path,**kw)  # a photo message would lose quality
+    if action=='cover' or path.suffix=='.jpg' and action in photo.ACTIONS:return await msg.reply_document(path,**kw)  # a photo message would lose quality
     if path.suffix=='.mp4':return await msg.reply_video(path,supports_streaming=True,**kw)
     if path.suffix=='.mp3':return await msg.reply_audio(path,**kw)
     if path.suffix in ('.jpg','.png'):return await msg.reply_photo(path,**kw)
     return await msg.reply_document(path,**kw)
+async def send_photos(msg,files):
+    note='🖼 @'+username
+    kw=dict(write_timeout=150,read_timeout=150)
+    if len(files)==1:return await msg.reply_photo(files[0],caption=note,reply_markup=Keys([share()]),**kw)
+    await msg.reply_media_group([InputMediaPhoto(f.read_bytes(),caption=None if n else note) for n,f in enumerate(files)],**kw)
 async def download(ctx,file_id,path):
     data=await ctx.bot.get_file(file_id)
     if (data.file_size or 0)>20_000_000:raise media.Notice("Fayl 20 MB dan katta.")
@@ -135,6 +176,13 @@ async def process(ctx,msg,uid,item,action,start=0,length=0,extra=None,markup=Non
 
             with tempfile.TemporaryDirectory(prefix='yukla-') as tmp:
                 folder=Path(tmp)
+                if kind=='url' and action=='720' and markup and '/p/' in value and social(value)[0]=='Instagram':
+                    files=await asyncio.to_thread(media.photos,folder,value)
+                    if files:
+                        await send_photos(msg,files)
+                        if not (folder/'has-video').exists():
+                            store.done('photos','Instagram')
+                            return True
                 if kind=='url':
                     quality=action if action.isdigit() else 'audio' if action in ('mp3','summary','subs') else '720'
                     src=None
@@ -167,8 +215,18 @@ async def process(ctx,msg,uid,item,action,start=0,length=0,extra=None,markup=Non
                                 raise media.Notice('VideoScale video ololmadi. API sozlamalari va trafikni tekshiring.') from None
                             action='360'
                 else:
-                    src=await download(ctx,value,folder/'source.media')
-                if action=='qr':
+                    src=await download(ctx,value,folder/'source.media') if value else None
+                if kind in ('photo','poster') and action in photo.ACTIONS:
+                    paths=[src] if src else [];music=logo=None;more,song=extra if action in MANY else ([],None)
+                    for n,file_id in enumerate(more):paths.append(await download(ctx,file_id,folder/f'more{n}.media'))
+                    if song:music=await download(ctx,song,folder/'music.media')
+                    mark=extra if action=='logo' else store.logo(uid) if action=='poster' else None
+                    if mark:logo=await download(ctx,mark,folder/'logo.media')
+                    elif action=='poster' and uid==store.owner:logo=studio.ASSETS/'logo.png'
+                    out=await asyncio.to_thread(photo.run,folder,action,paths,extra if isinstance(extra,str) else None,logo,music)
+                elif action=='burn':
+                    out=await asyncio.to_thread(studio.run,src,action,await download(ctx,extra,folder/'subs.srt'))
+                elif action=='qr':
                     out=await asyncio.to_thread(media.readqr,src)
                 elif action=='join':
                     clips=[src]
@@ -228,7 +286,7 @@ async def got_logo(ctx,msg,uid,file):
     if ident and item and item[1]==ident:
         await msg.reply_text("✅ Logo saqlandi. Keyingi safar so‘ramayman, almashtirish: /logo")
         return await process(ctx,msg,uid,item,'logo',extra=file.file_id)
-    await msg.reply_text("✅ Logo saqlandi. Endi video yuborib, 🏷 Logo tugmasini bosing.")
+    await msg.reply_text("✅ Logo saqlandi. Endi video yoki rasm yuborib, 🏷 Logo tugmasini bosing.")
 async def send_qr(msg,text):
     if not text:return await msg.reply_text("QR uchun matn yoki havola yozing. Masalan:\n/qr https://instagram.com/beruniyfcc")
     try:
@@ -236,6 +294,16 @@ async def send_qr(msg,text):
             out=await asyncio.to_thread(studio.make_qr,Path(tmp),text)
             return await msg.reply_photo(out,caption="Yukla • 🔳 QR")
     except media.Notice as e:await msg.reply_text(str(e))
+
+async def start_poster(ctx,msg,uid,text):
+    items[uid]=item=(time.monotonic(),secrets.token_hex(5),'poster',None)
+    pending.pop(uid,None);logo_wait.pop(uid,None);albums.pop(uid,None)
+    if text:
+        try:photo.parse_match(text)
+        except media.Notice as e:await msg.reply_text(str(e))
+        else:return await process(ctx,msg,uid,item,'poster',extra=text)
+    pending[uid]=(item[1],'poster',[])
+    await msg.reply_text(POSTER_ASK+('' if text else '\n\nO‘yin rasmi fonida chiqsin desangiz, avval rasmni yuborib, ⚽️ Hisob tugmasini bosing.'))
 
 async def handle(update:Update,ctx):
     cleanup()
@@ -248,11 +316,13 @@ async def handle(update:Update,ctx):
     text=(msg.text or getattr(msg,'caption',None) or '').strip()
     if text in ('/start','/help','/cancel','/id'):
         if text=='/id':return await msg.reply_text(str(uid))
-        if text!='/help':items.pop(uid,None);pending.pop(uid,None);logo_wait.pop(uid,None)
+        if text!='/help':items.pop(uid,None);albums.pop(uid,None);pending.pop(uid,None);logo_wait.pop(uid,None)
         if text=='/cancel':return await msg.reply_text("Bekor qilindi. Yangi video yuborishingiz mumkin.")
         return await (guide(msg) if text=='/help' else welcome(msg))
     if text=='/stat' and store.owner and uid==store.owner:
         return await msg.reply_text(store.report(LABELS),parse_mode='HTML')
+    if text=='/hisob' or re.match(r'/hisob\s',text) and not msg.photo:
+        return await start_poster(ctx,msg,uid,text[6:].strip())
     if text=='/logo':
         logo_wait[uid]=None;pending.pop(uid,None)
         return await msg.reply_text(LOGO_ASK)
@@ -269,11 +339,11 @@ async def handle(update:Update,ctx):
         action=action.removeprefix('yes-')
         base=next((k for k,v in SUB.items() if action in v),action)
         if not any(base in row for row in ROWS[item[2]]):return
-        if action=='joindone':
+        if action.endswith('done'):
             wait=pending.get(uid)
-            if not wait or wait[:2]!=(ident,'join') or not wait[2]:return await msg.reply_text("Avval yana kamida 1 ta video yuboring.")
+            if not wait or wait[:2]!=(ident,base) or not wait[2]:return await msg.reply_text(f"Avval yana kamida 1 ta {'video' if base=='join' else 'rasm'} yuboring.")
             pending.pop(uid,None)
-            return await process(ctx,msg,uid,item,'join',extra=wait[2])
+            return await process(ctx,msg,uid,item,base,extra=wait[2] if base=='join' else (wait[2],None))
         pending.pop(uid,None)
         if action=='logo':
             mine=store.logo(uid)
@@ -281,8 +351,14 @@ async def handle(update:Update,ctx):
             logo_wait[uid]=ident
             return await msg.reply_text(LOGO_ASK)
         if action=='qrmake':return await send_qr(msg,item[3])
-        if action=='speed':
-            return await msg.reply_text("⏩ Tezlikni tanlang",reply_markup=Keys([[Button(LABELS[k],callback_data=ident+':'+k) for k in SUB['speed']]]))
+        if action in CHOOSE:return await msg.reply_text(CHOOSE[action],reply_markup=choices(ident,action))
+        if action in MANY:
+            album=albums.get(uid)
+            more=album[2][:MANY[action]-1] if album and album[1]==ident else []
+            if action=='collage' and more:return await process(ctx,msg,uid,item,action,extra=(more,None))
+            pending[uid]=(ident,action,list(more))
+            words,keys=collected(ident,action,len(more)+1)
+            return await msg.reply_text(words,reply_markup=keys)
         if action in ASK:
             pending[uid]=(ident,action,[])
             return await msg.reply_text(ASK[action])
@@ -299,19 +375,37 @@ async def handle(update:Update,ctx):
         if msg.photo or (getattr(file,'mime_type','') or '').startswith('image/') and not msg.animation:return await got_logo(ctx,msg,uid,file)
         logo_wait.pop(uid)   # something else was sent: go on with that
     wait=pending.get(uid) if uid in items else None
-    if file and wait and wait[1] in ('join','music','musiconly'):
+    group=getattr(msg,'media_group_id',None)
+    if file and wait and wait[1] in ('music','musiconly','burn',*MANY):
         if (file.file_size or 0)>20_000_000:return await msg.reply_text("Fayl 20 MB dan oshmasin.")
+        ident,act,got=wait
         mime=getattr(file,'mime_type','') or ''
         sound=bool(msg.audio or msg.voice or mime.startswith('audio/'))
-        if wait[1]!='join':
+        if act=='burn':
+            if not (getattr(file,'file_name','') or '').lower().endswith('.srt'):return await msg.reply_text("Subtitr uchun .srt fayl yuboring. Bekor qilish: /cancel")
+            pending.pop(uid,None)
+            return await process(ctx,msg,uid,items[uid],act,extra=file.file_id)
+        if act in ('music','musiconly'):
             if not sound:return await msg.reply_text("Musiqa uchun MP3 yoki audio fayl yuboring. Bekor qilish: /cancel")
             pending.pop(uid,None)
-            return await process(ctx,msg,uid,items[uid],wait[1],extra=file.file_id)
-        if not (msg.video or msg.animation or mime.startswith('video/')):return await msg.reply_text("Ulash uchun video yuboring. Bekor qilish: /cancel")
-        if len(wait[2])>=studio.JOIN_MAX-1:return await msg.reply_text("5 tagacha video ulanadi. «✅ Ulash»ni bosing.")
-        wait[2].append(file.file_id)
+            return await process(ctx,msg,uid,items[uid],act,extra=file.file_id)
+        if act=='slides' and sound:
+            if not got:return await msg.reply_text("Avval yana kamida 1 ta rasm yuboring.")
+            pending.pop(uid,None)
+            return await process(ctx,msg,uid,items[uid],act,extra=(got,file.file_id))
+        if act=='join':
+            if not (msg.video or msg.animation or mime.startswith('video/')):return await msg.reply_text("Ulash uchun video yuboring. Bekor qilish: /cancel")
+        elif not msg.photo and (msg.animation or not mime.startswith('image/')):return await msg.reply_text("Rasm yuboring. Bekor qilish: /cancel")
+        if len(got)>=MANY[act]-1:
+            return None if group else await msg.reply_text(f"{MANY[act]} tagacha fayl olinadi. Pastdagi tugmani bosing.",reply_markup=choices(ident,act))
+        got.append(file.file_id)
         items[uid]=(time.monotonic(),)+items[uid][1:]
-        return await msg.reply_text(f"🔗 {len(wait[2])+1} ta video tayyor. Yana yuboring yoki tugating.",reply_markup=Keys([[Button(LABELS['joindone'],callback_data=wait[0]+':joindone')]]))
+        if group:     # one answer for a whole album, after its last file
+            count=len(got)
+            await asyncio.sleep(1.2)
+            if len(got)!=count or pending.get(uid) is not wait:return
+        words,keys=collected(ident,act,len(got)+1)
+        return await msg.reply_text(words,reply_markup=keys)
     link=re.search(r'https?://[^\s<>"]+',text)
     if file:
         if (file.file_size or 0)>20_000_000:return await msg.reply_text("20 MB gacha fayl yoki ochiq havola yuboring.")
@@ -319,12 +413,24 @@ async def handle(update:Update,ctx):
         name=(getattr(file,'file_name','') or '').lower()
         kind='srt' if name.endswith('.srt') else 'photo' if msg.photo or mime.startswith("image/") and not msg.animation else 'audio' if msg.audio or msg.voice or mime.startswith('audio/') else 'video'
         value=file.file_id
+        album=albums.get(uid)
+        if group and kind=='photo' and album and album[0]==group and uid in items and items[uid][1]==album[1]:
+            if len(album[2])<photo.SLIDES_MAX-1:album[2].append(value)
+            return     # the first photo of the album already has the buttons
     elif link and valid(link.group()):
         kind='url'
         platform,value=social(link.group().rstrip(".,!)]»"))
     elif uid in pending and uid in items:
         ident,act=pending[uid][:2]
-        if act in ('join','music','musiconly'):return await msg.reply_text(ASK[act])
+        if act in ('music','musiconly','burn',*MANY):return await msg.reply_text(ASK[act])
+        if act in photo.PLACES or act=='poster':
+            try:
+                if act=='poster':photo.parse_match(text)
+                elif len(text)>photo.TEXT_MAX:raise media.Notice("Matn 120 belgidan oshmasin.")
+                else:photo.clean(text)
+            except media.Notice as e:return await msg.reply_text(str(e))
+            pending.pop(uid,None)
+            return await process(ctx,msg,uid,items[uid],act,extra=text)
         if act=='cover':
             match=re.fullmatch(r'(\d{1,4})\s+(\S.{0,79})',text,re.S)
             if not match:return await msg.reply_text("Avval soniya, keyin sarlavha (80 belgigacha). Masalan:\n5 Chiroq o‘chdi!")
@@ -337,7 +443,8 @@ async def handle(update:Update,ctx):
     else:return await welcome(msg)
     ident=secrets.token_hex(5)
     pending.pop(uid,None);items[uid]=(time.monotonic(),ident,kind,value)
-    logo_wait.pop(uid,None)
+    logo_wait.pop(uid,None);albums.pop(uid,None)
+    if group and kind=='photo':albums[uid]=(group,ident,[])
     if kind=='url' and (platform in ('Instagram','TikTok') or platform=='YouTube' and 'youtube.com/watch?v=' in value):
         item=items[uid]+(msg.message_id,)
         items[uid]=item

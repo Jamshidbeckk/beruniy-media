@@ -110,12 +110,57 @@ def get(url,quality):
             if used>LIMIT:
                 raise OverflowError()
 
+def pictures(post):
+    """Largest version of every picture in an Instagram post, without its videos."""
+    nodes=post.get('carousel_media') or [post]
+    out=[]
+    for node in nodes:
+        if not isinstance(node,dict) or node.get('video_versions') or node.get('video_dash_manifest') or node.get('media_type')==2:continue
+        options=[c for c in (node.get('image_versions2') or {}).get('candidates') or [] if isinstance(c,dict) and c.get('url')]
+        if options:out.append(max(options,key=lambda c:(c.get('width') or 0)*(c.get('height') or 0))['url'])
+    return out[:10]
+def embedded(page):
+    """The embed page of a post shows its first picture; a video post is left to yt-dlp."""
+    import html
+    if not re.search(r'data-media-type="Graph(?:Image|Sidecar)"',page):return []
+    tag=re.search(r'<img[^>]*class="[^"]*EmbeddedMediaImage[^"]*"[^>]*>',page)
+    src=tag and re.search(r'\bsrc="([^"]+)"',tag.group())
+    return [html.unescape(src[1])] if src else []
+def picture_host(url):
+    host=urlsplit(url).hostname or ''
+    return valid(url) and url.startswith('https://') and host.endswith(('.cdninstagram.com','.fbcdn.net'))
+def get_photos(url):
+    platform,url=social(url)
+    match=re.fullmatch(r'https://www\.instagram\.com/p/([\w-]+)/',url)
+    if platform!='Instagram' or not match:raise ValueError()
+    import yt_dlp
+    from yt_dlp.extractor.instagram import InstagramIE
+    guard()
+    found=[]
+    original=getattr(InstagramIE,'_extract_product',None)
+    if original:
+        def spy(self,post,*args,**kw):
+            if isinstance(post,dict):found.append(post)
+            return original(self,post,*args,**kw)
+        InstagramIE._extract_product=spy
+    with yt_dlp.YoutubeDL({'quiet':True,'no_warnings':True,'socket_timeout':12,'retries':1,'extractor_retries':1,'proxy':'','cachedir':False,'remote_components':[]}) as dl:
+        # A post without videos ends in an error, but its description has been seen by then.
+        try:dl.extract_info(url,download=False,process=False)
+        except Exception:pass
+        if found and len(pictures(found[0]))<min(10,len(found[0].get('carousel_media') or [0])):Path('has-video').touch()
+        links=pictures(found[0]) if found else embedded(dl.urlopen(url+'embed/captioned/').read(3_000_000).decode('utf-8','replace'))
+        for n,link in enumerate(links):
+            if not picture_host(link):continue
+            raw=dl.urlopen(link).read(15_000_001)
+            if len(raw)<=15_000_000:Path(f'photo{n}.media').write_bytes(raw)
+
 if __name__=='__main__':
     import resource,json
     resource.setrlimit(resource.RLIMIT_FSIZE,(LIMIT,LIMIT))
     resource.setrlimit(resource.RLIMIT_CPU,(80,85))
     try:
-        get(*json.load(sys.stdin))
+        url,quality=json.load(sys.stdin)
+        get_photos(url) if quality=='photos' else get(url,quality)
     except OverflowError:
         sys.exit(2)
     except Exception as exc:

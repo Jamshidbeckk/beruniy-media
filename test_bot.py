@@ -316,6 +316,89 @@ class Studio(unittest.IsolatedAsyncioTestCase):
                 for key in row:self.assertIn(key,bot.LABELS)
 
 
+class More(Studio):
+    """Text, filters, turning, voice, subtitles, pictures and the match poster."""
+    def setUp(self):
+        super().setUp();bot.albums.clear()
+        from PIL import Image
+        self.pic=self.p/'p.jpg';Image.new('RGB',(640,480),(40,120,200)).save(self.pic)
+        self.srt=self.p/'s.srt';self.srt.write_text('1\n00:00:00,200 --> 00:00:01,000\n<i>Gʻalaba</i> 🎉\n\n2\n00:00:01,200 --> 00:00:09,000\nIkkinchi',encoding='utf-8')
+        old=self.ctx.bot.get_file
+        async def get(file_id):
+            path={'pic':self.pic,'srt':self.srt}.get(file_id)
+            if not path:return await old(file_id)
+            async def save(custom_path,**kw):shutil.copyfile(path,custom_path)
+            return NS(file_size=1000,download_to_drive=save)
+        self.ctx.bot.get_file=get
+        async def take(path,**kw):
+            size=None
+            if path.suffix=='.jpg':
+                with Image.open(path) as im:size=im.size
+            self.sent.append((path.suffix,size or media.probe(path)));return NS(video=None)
+        for k in ('reply_video','reply_document','reply_audio'):setattr(self.m,k,AsyncMock(side_effect=take))
+        self.m.edit_reply_markup=AsyncMock()
+    async def picture(self,group=None):
+        self.m.photo=[NS(file_size=1000,file_id='pic')];self.m.media_group_id=group
+        await self.send();self.m.photo=None;self.m.media_group_id=None
+    async def test_video_effects(self):
+        import studio
+        await self.send(video=NS(file_size=1000,file_id='clip'))
+        for action in ('cine','retro','right','mirror','back','clean','deep','high','echo'):
+            before=len(self.sent);await self.press(action)
+            self.assertEqual(len(self.sent),before+1,(action,self.m.reply_text.call_args))
+            dur,tracks=self.sent[-1][1]
+            self.assertAlmostEqual(dur,2,delta=.25,msg=action)
+            self.assertEqual({t['codec_type'] for t in tracks},{'video','audio'})
+            if action=='right':self.assertGreater(tracks[0]['height'],tracks[0]['width'])
+        for action in ('look','turn','voice','text'):
+            await self.press(action);self.assertIn('reply_markup',self.m.reply_text.call_args.kwargs)
+    async def test_text_and_subtitles(self):
+        import photo
+        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('tbot')
+        await self.send(text='🎉');self.assertFalse(self.sent)
+        await self.send(text='Oʻyin boshlandi! 🎉');self.assertEqual(self.sent[-1][0],'.mp4')
+        await self.press('burn')
+        self.m.document=NS(file_size=100,file_id='srt',mime_type='application/x-subrip',file_name='A.SRT')
+        await self.send();self.m.document=None
+        self.assertEqual(len(self.sent),2);self.assertAlmostEqual(self.sent[-1][1][0],2,delta=.25)
+        self.assertEqual([c[2] for c in photo.read_srt(self.srt,2)],['G‘alaba','Ikkinchi'])
+    async def test_audio_effect(self):
+        await self.send(audio=NS(file_size=1000,file_id='song'));await self.press('loud')
+        self.assertEqual(self.sent[-1][0],'.mp3')
+    async def test_photo_actions(self):
+        await self.picture()
+        for action,size in (('p11',(1080,1080)),('p45',(1080,1350)),('p916',(1080,1920))):
+            await self.press(action);self.assertEqual(self.sent[-1],('.jpg',size))
+        await self.press('ttop');await self.send(text='Salom');self.assertEqual(len(self.sent),4)
+        await self.press('collage');await self.press('collagedone');self.assertEqual(len(self.sent),4)
+        await self.picture();await self.press('collagedone');self.assertEqual(self.sent[-1],('.jpg',(1080,1350)))
+    async def test_album(self):
+        for _ in range(3):await self.picture('g1')
+        self.assertEqual(self.m.reply_text.await_count,1)
+        await self.press('collage');self.assertEqual(len(self.sent),1)
+        await self.press('slides');await self.send(audio=NS(file_size=1000,file_id='song'))
+        self.assertEqual(self.sent[-1][0],'.mp4');self.assertAlmostEqual(self.sent[-1][1][0],9,delta=.2)
+        self.assertEqual({t['codec_type'] for t in self.sent[-1][1][1]},{'video','audio'})
+        await self.press('slides');await self.press('slidesdone');self.assertEqual(len(self.sent),3)
+    async def test_poster(self):
+        await self.send(text='/hisob');await self.send(text='3:1');self.assertFalse(self.sent)
+        await self.send(text='Beruniy FC 3:1 Paxtakor\nKarimov 12, Aliyev 45\n-\nSuperliga')
+        self.assertEqual(self.sent[-1],('.jpg',(1080,1350)))
+        await self.send(text='/hisob Beruniy 0-0 Nasaf');self.assertEqual(len(self.sent),2)
+        await self.picture();await self.press('poster');await self.send(text='A 1:0 B');self.assertEqual(len(self.sent),3)
+    async def test_instagram_photos(self):
+        post={'carousel_media':[{'image_versions2':{'candidates':[{'url':'s','width':1,'height':1},{'url':'b','width':9,'height':9}]}},{'media_type':2,'image_versions2':{'candidates':[{'url':'v'}]}}]}
+        self.assertEqual(fetch.pictures(post),['b'])
+        self.assertEqual(fetch.embedded('<div data-media-type="GraphImage"><img class="EmbeddedMediaImage" src="https://a.fbcdn.net/x?a=1&amp;b=2">'),['https://a.fbcdn.net/x?a=1&b=2'])
+        self.assertEqual(fetch.embedded('<div data-media-type="GraphVideo"><img class="EmbeddedMediaImage" src="x">'),[])
+        self.assertTrue(fetch.picture_host('https://scontent.cdninstagram.com/a.jpg'))
+        self.assertFalse(fetch.picture_host('https://cdninstagram.com.example.org/a.jpg'))
+        self.m.reply_media_group=AsyncMock();self.m.message_id=5
+        with patch.object(media,'photos',return_value=[self.pic,self.pic]),patch.object(media,'retrieve') as get:
+            await self.send(text='https://www.instagram.com/p/Abc123/')
+            get.assert_not_called();self.assertEqual(len(self.m.reply_media_group.call_args.args[0]),2)
+for name in [n for n in dir(Studio) if n.startswith('test_')]:setattr(More,name,None)     # run the inherited tests once
+
 class Profile(unittest.IsolatedAsyncioTestCase):
     async def test_profile(self):
         import profile

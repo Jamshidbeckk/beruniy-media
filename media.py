@@ -37,6 +37,25 @@ def retrieve(folder,url,quality):
         return join(src,audio)
     return src
 
+def photos(folder,url):
+    """Pictures of a public Instagram post; an empty list when there are none or the site refuses."""
+    env={'PATH':os.defpath,'PYTHONIOENCODING':'utf-8','HOME':str(folder)}
+    if os.environ.get("PYTHONPATH"):
+        env['PYTHONPATH']=os.pathsep.join(str(Path(p).absolute()) for p in os.environ["PYTHONPATH"].split(os.pathsep))
+    try:
+        result=subprocess.run([sys.executable,str(Path(__file__).with_name('fetch.py').absolute())],
+            cwd=folder,env=env,input=json.dumps([url,'photos']).encode(),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=70)
+    except subprocess.TimeoutExpired:return []
+    import photo
+    out=[]
+    for n in range(10):
+        src=folder/f'photo{n}.media'
+        if not src.is_file():continue
+        try:out.append(photo.save(photo.load(src),folder,f'photo{n}.jpg'))
+        except Notice:pass
+    print('Instagram photos',len(out),'status',result.returncode,flush=True)
+    return out
+
 def join(src,audio):
     probe(src)
     probe(audio)
@@ -55,9 +74,9 @@ def probe(src):
     return dur,streams
 
 FORMATS='mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,flv,ogg,mp3,wav,aac,mpeg,asf,flac,gif'
-def ff(args,out,cap=CAP,concat=False):
-    # concat is only used with a list of parts that the bot itself made.
-    cmd=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-filter_threads','1','-threads','2','-protocol_whitelist','file,pipe','-format_whitelist',FORMATS+(',concat' if concat else '')]
+def ff(args,out,cap=CAP,concat=False,pictures=False):
+    # concat and pictures are only used with files that the bot itself made.
+    cmd=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-filter_threads','1','-threads','2','-protocol_whitelist','file,pipe','-format_whitelist',FORMATS+(',concat' if concat else '')+(',image2,jpeg_pipe,png_pipe' if pictures else '')]
     r=subprocess.run(cmd+list(map(str,args))+['-threads','2','-fs',str(cap+500000),str(out)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=900)
     if r.returncode or not out.exists() or not out.stat().st_size:raise Notice("Faylni tayyorlab bo‘lmadi. Vaqt va formatni tekshiring.")
     if out.stat().st_size>cap:raise Notice("Natija katta. Qisqaroq parcha yoki pastroq sifatni tanlang.")

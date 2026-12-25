@@ -6,6 +6,8 @@ Ochiq havola yoki Telegram faylini yuboring. Tugmalar orqali video sifati, MP3, 
 
 9:16 format, Beruniy FC logosi (`assets/logo.png`), muqova, videolarni ulash, musiqa, ovozsiz, tezlik, dumaloq video, stiker va `/qr`. Bepul server sekin bo‘lgani uchun yangi videolar 720p da tayyorlanadi. Chegaralar `studio.py` boshida.
 
+Videoga matn, SRT yozuvlari, rang filtrlari, burish, teskari o‘ynatish va ovoz effektlari ham `studio.py` da. Rasm amallari (matn, logo, o‘lcham, kollaj, slayd-shou) va `/hisob` posteri `photo.py` da. Instagram’ning rasmli postlari `fetch.py` dagi `get_photos` orqali olinadi; Instagram cheklasa, bot buni aytadi.
+
 Render’da bot har 10 daqiqada o‘z manziliga so‘rov yuborib, uyquga ketmaydi. Zaxira sifatida `main` tarmog‘idagi `keepalive.yml` ham uni uyg‘otadi.
 
 ## Statistika va logolar
