@@ -8,12 +8,18 @@ Render’da bot har 10 daqiqada o‘z manziliga so‘rov yuborib, uyquga ketmayd
 
 `OWNER_ID` ga bot egasining Telegram raqamini (`/id`) yozing: unga `/stat` ochiladi. Hisob egasining bot bilan suhbatida qadab qo‘yilgan `yukla-hisob.json` faylida saqlanadi, odamlar faqat xesh ko‘rinishida yoziladi. `OWNER_ID` bo‘lmasa, bular qayta ishga tushganda o‘chadi.
 
+Manbani bilish uchun havolani `https://t.me/YuklaKliplarBot?start=insta` ko‘rinishida ulashing (`insta` o‘rniga istalgan lotincha nom). `/stat` har bir manbadan kelgan yangi odamlarni ko‘rsatadi.
+
+## Guruhlar
+
+Bot guruhdagi Instagram va TikTok havolalariga videosini yuboradi, boshqa xabarlarga tegmaydi. Havolalarni ko‘rishi uchun u admin bo‘lishi yoki @BotFather → /setprivacy → Disable qilinishi kerak. Har guruhda 10 daqiqada 10 ta yuklash.
+
 ## Render orqali ishga tushirish
 
 1. [@BotFather](https://t.me/BotFather) → /mybots → @YuklaKliplarBot → API Token. Kalitni faqat server sozlamasiga kiriting. Bot faqat nomi «Yukla» bilan boshlanadigan bot kaliti bilan ishga tushadi.
 2. ZIP ichidagi loyiha fayllarini yangi yopiq GitHub repozitoriysining ildiziga yuklang. `render.yaml` va `Dockerfile` ichki papkada qolmasin. Token yoki .env faylini yuklamang.
 3. [Render](https://dashboard.render.com/) ichida New → Blueprint ni tanlang va repozitoriyni ulang. `BOT_TOKEN` uchun BotFather bergan tokenni maxfiy maydonga kiriting. `WEBHOOK_SECRET` avtomatik yaratiladi. Narxni tekshiring. Loyiha free rejaga moslangan.
-4. Holat Live bo‘lgach, botga `/start` va Instagram havolasini yuboring. `/id` orqali o‘z Telegram ID raqamingizni oling. Kirishni cheklamoqchi bo‘lsangiz, Environment ichida `ALLOWED_USERS` ga raqamlarni vergul bilan ajratib yozing. Bu o‘zgaruvchi bo‘lmasa, bot barcha shaxsiy chatlar uchun ochiq. Guruhlarda ishlamaydi.
+4. Holat Live bo‘lgach, botga `/start` va Instagram havolasini yuboring. `/id` orqali o‘z Telegram ID raqamingizni oling. Kirishni cheklamoqchi bo‘lsangiz, Environment ichida `ALLOWED_USERS` ga raqamlarni vergul bilan ajratib yozing. Bu o‘zgaruvchi bo‘lmasa, bot barcha shaxsiy chatlar uchun ochiq.
 5. Bepul xizmat uyquga ketganda birinchi javob kechikishi mumkin. Bir token bilan faqat bir nusxa ishlating. Webhook manzili Render manziliga /telegram qo‘shish orqali avtomatik sozlanadi. Unga oddiy brauzer bilan kirish test hisoblanmaydi.
 
 ## Kompyuterda ishga tushirish

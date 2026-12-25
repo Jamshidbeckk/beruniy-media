@@ -35,7 +35,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_only_links(self):
         for text in ('/start','/help'):
             m,up=self.message(text=text);await bot.handle(up,None)
-            self.assertEqual(m.reply_text.call_args.args[0],bot.WELCOME);self.assertNotIn('reply_markup',m.reply_text.call_args.kwargs)
+            self.assertEqual(m.reply_text.call_args.args[0],bot.WELCOME)
         for text in ('/hisob','/logo','/qr salom','salom',None):
             m,up=self.message(text=text);await bot.handle(up,None)
             m.reply_text.assert_awaited_once_with(bot.ASK_LINK)
@@ -67,6 +67,37 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         with patch.object(media,'photos',return_value=[pic,pic]),patch.object(media,'retrieve') as get:
             await bot.handle(up,None)
             get.assert_not_called();self.assertEqual(len(m.reply_media_group.call_args.args[0]),2)
+    async def test_groups(self):
+        import store
+        bot.group_calls.clear()
+        def get(folder,url,quality):return Path(shutil.copyfile(self.src,folder/'source.media'))
+        async def say(text,patcher):
+            m,up=self.message(text=text,chat_id=-5);up.effective_chat.type='supergroup'
+            with patcher:await bot.handle(up,None)
+            return m
+        with patch.object(store,'data',store.empty()):
+            for text in ('salom','/start','https://example.com/a.mp4','https://youtu.be/1234567890a'):
+                m=await say(text,patch.object(media,'retrieve'))
+                m.reply_text.assert_not_awaited();m.reply_video.assert_not_awaited()
+            self.assertFalse(store.data['users']);self.assertFalse(store.data['groups'])
+            m=await say('https://www.instagram.com/reel/Abc/',patch.object(media,'retrieve',side_effect=media.Notice('yopiq')))
+            self.assertNotIn('yopiq',str(m.reply_text.call_args_list))
+            m=await say('qarang https://www.instagram.com/reel/Abc/',patch.object(media,'retrieve',side_effect=get))
+            m.reply_video.assert_awaited_once();self.assertEqual(len(store.data['groups']),1)
+            bot.group_calls[-5]=[bot.time.monotonic()]*bot.GROUP_LIMIT
+            m=await say('https://www.instagram.com/reel/New/',patch.object(media,'retrieve',side_effect=get));m.reply_video.assert_not_awaited()
+            m=await say('/help@'+bot.username,patch.object(media,'retrieve'));self.assertIn('admin',m.reply_text.call_args.args[0])
+            m,up=self.message(chat_id=-6,new_chat_members=[NS(id=1)]);await bot.joined(up,NS(bot=NS(id=1)));m.reply_text.assert_awaited_once()
+            m,up=self.message(chat_id=-6,new_chat_members=[NS(id=2)]);await bot.joined(up,NS(bot=NS(id=1)));m.reply_text.assert_not_awaited()
+        bot.group_calls.clear();bot.recent.clear()
+    async def test_sources(self):
+        import store
+        with patch.object(store,'data',store.empty()):
+            for text in ('/start Insta','/start kanal'):
+                m,up=self.message(text=text);await bot.handle(up,None);self.assertEqual(m.reply_text.call_args.args[0],bot.WELCOME)
+            self.assertEqual(store.data['from'],{'insta':1})     # the first link counts
+            up.effective_user.id=35;m.text='salom';await bot.handle(up,None)
+            self.assertEqual(store.data['from'],{'insta':1,'havolasiz':1});self.assertIn('insta — 1',store.report())
     async def test_statistics(self):
         import store,json
         with patch.object(store,'data',store.empty()),patch.object(store,'owner',34),patch.object(store,'ready',False),patch.object(store,'message_id',None):

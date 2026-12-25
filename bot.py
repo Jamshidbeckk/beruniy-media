@@ -15,9 +15,15 @@ Instagram yoki TikTok havolasini yuboring, videosi darrov keladi.
 <blockquote>Akkaunt ochiq bo‘lishi kerak. Video 30 daqiqagacha.
 YouTube havolasi ko‘pincha ochilmaydi.
 Faqat foydalanishga ruxsatingiz bor videolarni yuklang.</blockquote>"""
+GROUP_HELLO="""👋 Salom! Guruhga Instagram yoki TikTok havolasi tashlansa, videosini shu yerga yuboraman.
+
+Boshqa xabarlarga javob bermayman va ularni saqlamayman."""
+NEED_ADMIN="\n\n⚠️ Havolalarni ko‘rishim uchun meni guruhda admin qiling. Hech qanday qo‘shimcha huquq shart emas."
 ASK_LINK="📥 Bu bot faqat havoladan yuklaydi. Instagram yoki TikTok havolasini yuboring."
 recent={}
 active=set()
+group_calls={}   # group -> times of its latest downloads
+GROUP_LIMIT=10   # downloads in a group per 10 minutes; the free server is small
 slots=asyncio.Semaphore(1)  # the free server has too little memory for two encodes
 allowed={int(i) for i in os.getenv('ALLOWED_USERS','').split(',') if i.strip()}
 username='YuklaKliplarBot'
@@ -27,15 +33,19 @@ def cleanup():
     now=time.monotonic()
     for key,value in list(recent.items()):
         if now>=value[0]:recent.pop(key,None)
-def share():
+    for chat,times in list(group_calls.items()):
+        if now-times[-1]>600:group_calls.pop(chat,None)
+def link_to(source,kind='start'):return f'https://t.me/{username}?{kind}={source}'
+def share(group=False):
+    if group:return Keys([[Button('📥 Menga ham kerak',url=link_to('guruh'))]])
     text='Instagram’dan video yuklaydi. Bepul!'
-    return Keys([[Button('📤 Do‘stga ulashish',url='https://t.me/share/url?url='+quote(f'https://t.me/{username}',safe='')+'&text='+quote(text))]])
-async def send_video(msg,video):
-    return await msg.reply_video(video,supports_streaming=True,caption='📥 @'+username,reply_markup=share(),write_timeout=150,read_timeout=150)
-async def send_photos(msg,files):
+    return Keys([[Button('📤 Do‘stga ulashish',url='https://t.me/share/url?url='+quote(link_to('dost'),safe='')+'&text='+quote(text))]])
+async def send_video(msg,video,group=False):
+    return await msg.reply_video(video,supports_streaming=True,caption='📥 @'+username,reply_markup=share(group),write_timeout=150,read_timeout=150)
+async def send_photos(msg,files,group=False):
     note='📥 @'+username
     kw=dict(write_timeout=150,read_timeout=150)
-    if len(files)==1:return await msg.reply_photo(files[0],caption=note,reply_markup=share(),**kw)
+    if len(files)==1:return await msg.reply_photo(files[0],caption=note,reply_markup=share(group),**kw)
     await msg.reply_media_group([InputMediaPhoto(f.read_bytes(),caption=None if n else note) for n,f in enumerate(files)],**kw)
 
 async def obtain(uid,mid,url,folder,status):
@@ -57,16 +67,19 @@ async def obtain(uid,mid,url,folder,status):
         print('VideoScale error',type(exc).__name__,flush=True)
         raise media.Notice('VideoScale video ololmadi. API sozlamalari va trafikni tekshiring.') from None
 
-async def process(msg,uid,url):
-    if uid in active:return await msg.reply_text("Oldingi video tayyorlanmoqda.")
-    if len(active)>=6:return await msg.reply_text("Navbat band. Birozdan keyin urining.")
+async def process(msg,uid,url,group=False):
+    """In a group the bot only sends the video: problems are not announced to everybody."""
+    async def say(text):
+        if not group:await msg.reply_text(text)
+    if uid in active:return await say("Oldingi video tayyorlanmoqda.")
+    if len(active)>=6:return await say("Navbat band. Birozdan keyin urining.")
     active.add(uid)
     status=None;site=social(url)[0]
     try:
         key=cache_key(uid,url)
         if key in recent:
             try:
-                await send_video(msg,recent[key][1])
+                await send_video(msg,recent[key][1],group)
                 store.done('720',site)
                 return
             except TelegramError:recent.pop(key,None)
@@ -78,13 +91,13 @@ async def process(msg,uid,url):
                 if site=='Instagram' and '/p/' in url:
                     files=await asyncio.to_thread(media.photos,folder,url)
                     if files:
-                        await send_photos(msg,files)
+                        await send_photos(msg,files,group)
                         store.done('photos',site)
                         if not (folder/'has-video').exists():return
                 src,quality=await obtain(uid,msg.message_id,url,folder,status)
                 out=await asyncio.to_thread(media.convert,src,quality)
                 print('Prepared',quality,round(time.monotonic()-began),'s',flush=True)
-                sent=await send_video(msg,out)
+                sent=await send_video(msg,out,group)
                 print('Video delivered',site,flush=True)
                 if key and sent.video:
                     if len(recent)>=512:recent.pop(next(iter(recent)))
@@ -92,33 +105,63 @@ async def process(msg,uid,url):
         store.done(quality,site)
     except media.Notice as e:
         store.add('failed',site or 'url')
-        await msg.reply_text(str(e))
-    except subprocess.TimeoutExpired:await msg.reply_text("Vaqt tugadi. Qisqaroq video havolasini yuboring.")
+        await say(str(e))
+    except subprocess.TimeoutExpired:await say("Vaqt tugadi. Qisqaroq video havolasini yuboring.")
     except Exception as e:
         logging.warning("Job failed: %s",type(e).__name__)
-        await msg.reply_text("Video yuklanmadi. Havolani tekshirib, qayta yuboring.")
+        await say("Video yuklanmadi. Havolani tekshirib, qayta yuboring.")
     finally:
         active.discard(uid)
         if status:
             try:await status.delete()
             except TelegramError:pass
 
+async def handle_group(msg,uid,text):
+    """Only Instagram and TikTok links are looked at; every other message is ignored and not counted."""
+    command=text.casefold().removesuffix('@'+username.casefold())
+    if command in ('/start','/help') and command!=text.casefold():return await greet(msg)
+    link=re.search(r'https?://[^\s<>"]+',text)
+    if not link or not valid(link.group()):return
+    site,url=social(link.group().rstrip(".,!)]»"))
+    if site not in ('Instagram','TikTok'):return
+    now=time.monotonic();chat=msg.chat_id
+    times=[t for t in group_calls.get(chat,[]) if now-t<600]
+    if len(times)>=GROUP_LIMIT:return
+    group_calls[chat]=times+[now]
+    store.group(chat)
+    await process(msg,uid,url,True)
+async def greet(msg):
+    await msg.reply_text(GROUP_HELLO+('' if reads_groups else NEED_ADMIN))
+reads_groups=False
+async def joined(update:Update,ctx):
+    msg=update.effective_message
+    if not any(u.id==ctx.bot.id for u in msg.new_chat_members or ()):return
+    store.group(msg.chat_id)
+    await greet(msg)
+
 async def handle(update:Update,ctx):
     cleanup()
-    msg=update.effective_message;uid=update.effective_user.id;q=update.callback_query
+    msg=update.effective_message;q=update.callback_query
     if q:await q.answer()
-    if update.effective_chat.type!='private':return
+    if not msg or not update.effective_user:return
+    uid=update.effective_user.id
+    if update.effective_chat.type!='private':
+        if update.effective_chat.type in ('group','supergroup') and not q and (not allowed or uid in allowed):
+            await handle_group(msg,uid,(msg.text or getattr(msg,'caption',None) or '').strip())
+        return
     if allowed and uid not in allowed:return await msg.reply_text("Bu bot yopiq. Telegram ID "+str(uid))
-    store.seen(uid)
-    if q:return await msg.reply_text(ASK_LINK)     # a button under an old message
     text=(msg.text or getattr(msg,'caption',None) or '').strip()
+    source=re.fullmatch(r'/start ([A-Za-z0-9_-]{1,32})',text)     # t.me/<bot>?start=<source>
+    store.seen(uid,source[1].lower() if source else '')
+    if q:return await msg.reply_text(ASK_LINK)     # a button under an old message
     if text=='/id':return await msg.reply_text(str(uid))
     if text=='/stat' and store.owner and uid==store.owner:
         return await msg.reply_text(store.report(),parse_mode='HTML')
     link=re.search(r'https?://[^\s<>"]+',text)
     if link and valid(link.group()):
         return await process(msg,uid,social(link.group().rstrip(".,!)]»"))[1])
-    if text in ('/start','/help'):return await msg.reply_text(WELCOME,parse_mode='HTML')
+    if source or text in ('/start','/help'):
+        return await msg.reply_text(WELCOME,parse_mode='HTML',reply_markup=Keys([[Button('➕ Guruhga qo‘shish',url=link_to('guruh','startgroup'))]]))
     group=getattr(msg,'media_group_id',None)
     if group and recent.get(('album',uid),(0,None))[1]==group:return     # answer an album once
     if group:recent['album',uid]=(time.monotonic()+60,group)
@@ -140,12 +183,14 @@ async def close(app):
     except Exception as e:logging.warning('Statistics: %s',type(e).__name__)
     await preview.close(app)
 async def init(app):
-    global username
+    global username,reads_groups
+    reads_groups=bool(getattr(app.bot,'can_read_all_group_messages',False))
     username=app.bot.username or username
     if not (app.bot.username or "").casefold().startswith(EXPECTED):
         raise SystemExit("BOT_TOKEN Yukla boti uchun emas. Telegram sozlamalari o‘zgartirilmadi.")
     print("Verified Telegram account @"+app.bot.username)
     print('Telegram preview configured' if preview.configured() else 'Telegram preview not configured',flush=True)
+    print('Group messages',('all' if reads_groups else 'only as admin'),'| can join',getattr(app.bot,'can_join_groups',None),flush=True)
     await app.bot.set_my_commands(profile.COMMANDS)
     await profile.apply(app.bot)
     if store.owner:tasks.add(asyncio.create_task(store.keep(app.bot)))
@@ -237,7 +282,8 @@ def main():
     if not token:raise SystemExit("BOT_TOKEN muhit o‘zgaruvchisi kerak.")
     app=Application.builder().token(token).concurrent_updates(8).post_init(init).post_stop(close).build()
     app.add_handler(CallbackQueryHandler(handle))
-    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.UpdateType.EDITED_MESSAGE & ~filters.StatusUpdate.ALL,handle))
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.StatusUpdate.NEW_CHAT_MEMBERS,joined))
+    app.add_handler(MessageHandler((filters.ChatType.PRIVATE | filters.ChatType.GROUPS) & ~filters.UpdateType.EDITED_MESSAGE & ~filters.StatusUpdate.ALL,handle))
     app.add_error_handler(error)
     url=os.getenv('RENDER_EXTERNAL_URL') or os.getenv('WEBHOOK_URL')
     if url:

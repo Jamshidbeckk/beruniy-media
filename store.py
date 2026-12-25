@@ -5,7 +5,7 @@ from io import BytesIO
 
 NAME='yukla-hisob.json'
 owner=int(os.getenv('OWNER_ID') or 0)
-def empty():return {'users':{},'done':{},'sites':{},'failed':{},'days':{},'logos':{}}
+def empty():return {'users':{},'done':{},'sites':{},'failed':{},'days':{},'logos':{},'from':{},'groups':{}}
 data=empty()
 ready=False      # nothing is written before the saved file has been read, or it would be lost
 dirty=False
@@ -16,17 +16,25 @@ def key(uid):return hmac.new(os.getenv('BOT_TOKEN','test').encode(),str(uid).enc
 def add(group,name,n=1):
     global dirty
     data[group][name]=data[group].get(name,0)+n;dirty=True
-def seen(uid):
+def seen(uid,source=''):
+    """Count a new person once, together with the link that brought them."""
     global dirty
-    if key(uid) not in data['users']:data['users'][key(uid)]=today();dirty=True
+    if key(uid) in data['users']:return
+    data['users'][key(uid)]=today();dirty=True
+    if source and source not in data['from'] and len(data['from'])>=40:source='boshqa'    # anybody can invent names
+    add('from',source or 'havolasiz')
+def group(chat):
+    global dirty
+    if key(chat) not in data['groups']:data['groups'][key(chat)]=today();dirty=True
 def done(action,site=''):
     add('done',action);add('days',today())
     if site:add('sites',site)
 
 def merge(saved):
-    for group in ('done','sites','failed','days'):
+    for group in ('done','sites','failed','days','from'):
         for name,n in saved.get(group,{}).items():data[group][name]=data[group].get(name,0)+n
     data['users']={**data['users'],**saved.get('users',{})}
+    data['groups']={**data['groups'],**saved.get('groups',{})}
     data['logos']={**saved.get('logos',{}),**data['logos']}
     for day in sorted(data['days'])[:-60]:data['days'].pop(day)
 
@@ -72,11 +80,13 @@ def report():
     day=today()
     lines=['📊 <b>Yukla statistikasi</b>','',
         f"👥 Odamlar: <b>{len(data['users'])}</b> (bugun yangi: {sum(d==day for d in data['users'].values())})",
+        f"💬 Guruhlar: <b>{len(data['groups'])}</b>",
         f"✅ Tayyorlangan: <b>{sum(data['done'].values())}</b> (bugun: {data['days'].get(day,0)})",
         f"⚠️ Bajarilmagan: {sum(data['failed'].values())}"]
     def top(title,group,name):
         rows=sorted(data[group].items(),key=lambda x:-x[1])[:8]
         if rows:lines.extend(['',f'<b>{title}</b>',*(f'{name(k)} — {n}' for k,n in rows)])
+    top('Qayerdan kelgan','from',str)
     top('Yuklangan saytlar','sites',str)
     if len(data['days'])>1:lines.extend(['','<b>Oxirgi 7 kun</b>',*(f'{d[8:]}.{d[5:7]} — {data["days"][d]}' for d in sorted(data['days'])[-7:])])
     return '\n'.join(lines)
