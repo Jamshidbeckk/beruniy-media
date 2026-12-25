@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="uz"><head><meta charset="utf-8">
-<title>Jamshid Zaripov</title>
-<meta name="claude:search" content="Jamshid Zaripovning shaxsiy sayti ishlaydigan 3D telefon ko‘rinishida. Qulf ekranini ochib, ilovalarga kiriladi: Yukla bot chati, Instagram profili va QR, o‘yin, musiqa, chizish, kalkulyator, soat, sozlamalar. Atrofida uchar orollari bor fantastik shahar. Interaktiv telefon, vizitka sayt, portfolio.">
-<meta name="description" content="Jamshid Zaripovning ishlaydigan 3D telefon ichidagi shaxsiy sayti va Yukla bot.">
-<meta property="og:title" content="Jamshid Zaripov"><meta property="og:description" content="Ishlaydigan 3D telefon ichidagi sayt. Qulfni oching."><meta property="og:type" content="website"><meta property="og:image" content="https://z4ripov.onrender.com/preview.jpg">
+<title>Yukla bot</title>
+<meta name="claude:search" content="Yukla: Instagram va TikTok videolarini Telegram orqali yuklash uchun bot, muallifi Jamshid Zaripov. Sayt ishlaydigan 3D telefon ko‘rinishida: bosh ekranda havola maydoni, yonida Instagram profili va QR, o‘yin, musiqa, chizish, kalkulyator, soat, sozlamalar. Atrofida uchar orollari bor fantastik shahar. Interaktiv telefon, vizitka sayt, portfolio.">
+<meta name="description" content="Yukla: Instagram yoki TikTok havolasini tashlang, videosini Telegram’da oling. Bepul.">
+<meta property="og:title" content="Yukla: video yuklovchi bot"><meta property="og:description" content="Havolani tashlang, videosini Telegram’da oling. Bepul."><meta property="og:type" content="website"><meta property="og:image" content="https://z4ripov.onrender.com/preview.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%234a1fd6'/%3E%3Cpath d='M13 6h6v9h5l-8 8-8-8h5zM8 25h16v2.500H8z' fill='%23ffc62e'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,7 +37,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 .sd::before{content:"";position:absolute;inset:-.7em -1.1em}
 #pow{right:-.26em;top:12em;height:4.4em}#vu{left:-.26em;top:9.4em;height:2.8em}#vd{left:-.26em;top:12.9em;height:2.8em}
 .bk{position:absolute;inset:.1em;border-radius:3.5em;backface-visibility:hidden;background:radial-gradient(120% 60% at 20% 0,#8c6bff,#0000),linear-gradient(160deg,#5b34e6,#2a0f8a 60%,#1c0a5e);color:#e2d8ff}
-.bk b{position:absolute;left:0;right:0;top:54%;text-align:center;font:800 3.4em Unbounded,sans-serif;color:#d9ccff;text-shadow:0 -.02em 0 #1c0a5e}
+.bk b{position:absolute;left:0;right:0;top:44%;text-align:center;font:800 3.4em Unbounded,sans-serif;color:#d9ccff;text-shadow:0 -.02em 0 #1c0a5e}
 .bk small{position:absolute;left:0;right:0;bottom:3.4em;text-align:center;font-size:1em}
 .cam{position:absolute;left:1.3em;top:1.4em;width:10em;height:10.4em;border-radius:2.7em;background:linear-gradient(140deg,#7a59f2,#3b1bb0);box-shadow:0 .3em .9em #12063f90,inset 0 0 0 .1em #a58cff80}
 .cam i{position:absolute;width:4.2em;height:4.2em;border-radius:50%;background:radial-gradient(circle at 36% 30%,#cfe3ff 0 6%,#fff0 9%),radial-gradient(circle,#0b1030 0 22%,#27408c 26%,#0a0c1c 46%,#15131d 58%,#d5d1dc 61%,#77737f 70%)}
@@ -49,7 +49,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="ph">
 <div id="edge" aria-hidden="true"></div>
-<div class="bk" aria-hidden="true"><div class="cam"><i></i><i></i><i></i><u></u></div><b>JZ</b><small>@z4ripov</small></div>
+<div class="bk" aria-hidden="true"><div class="cam"><i></i><i></i><i></i><u></u></div><b><span class="lg" style="font-size:.4em;margin:0 auto .5em;box-shadow:0 .3em 1em #12063f90"><svg viewBox="0 0 24 24"><path class="m" d="M9 2.500h6V10h5l-8 8-8-8h5z"/><path d="M4 20h16v2H4z"/></svg></span>Yukla</b><small>Jamshid Zaripov, @z4ripov</small></div>
 <button class="sd" id="vu" aria-label="Ovozni balandlatish"></button><button class="sd" id="vd" aria-label="Ovozni pasaytirish"></button><button class="sd" id="pow" aria-label="Ekranni qulflash"></button>
 <div class="fr"></div>
 
@@ -62,15 +62,19 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 #lock{z-index:10;text-align:center;touch-action:none}
 #lock .t{position:absolute;top:4.6em;left:0;right:0;font-weight:500;font-size:1.15em;text-shadow:0 .05em .7em #1a0f3d80}
 #lock .t b{display:block;font:600 4.3em/1.05 Unbounded,sans-serif;letter-spacing:-.04em}
-#lock .n{position:absolute;left:1em;right:1em;bottom:6.6em;padding:.85em;border-radius:1.4em;background:#ffffffe6;color:var(--d);display:flex;gap:.8em;align-items:center;text-align:left;line-height:1.3;width:auto}
+#lock .n{position:absolute;left:1em;right:1em;bottom:6.6em;padding:.85em;border-radius:1.4em;background:var(--y);color:var(--d);display:flex;gap:.8em;align-items:center;text-align:left;line-height:1.3;width:auto}
 #lock .n .ic{width:2.7em;height:2.7em;flex:none}#lock .n b{display:block}
 #lock .u{position:absolute;bottom:1.9em;left:0;right:0;height:3em;font-weight:500;animation:nud 2s ease-in-out infinite}
 @keyframes nud{50%{transform:translateY(-.5em)}}
 #scr.open #lock{transform:translateY(-105%);opacity:0}
 #home{transform:scale(1.12);opacity:0}#scr.open #home{transform:none;opacity:1}#scr.inapp #home{transform:scale(.9);opacity:.3}
-#home .h{position:absolute;left:1.35em;right:1.35em;top:4em;padding:1em 1.1em;border-radius:1.6em;background:#160b36b8}
-#home .h h1{font:800 1.42em/1.12 Unbounded,sans-serif}#home .h p{margin-top:.45em;font-size:1em;line-height:1.35}
-.gr{position:absolute;left:.8em;right:.8em;top:13.8em;padding:.9em .2em;border-radius:2em;background:#160b3680;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2em .3em}
+#home .h{position:absolute;left:.8em;right:.8em;top:3.5em;padding:1.1em 1.1em 1em;border-radius:2em;background:var(--v);box-shadow:0 .8em 1.8em #12063f80,inset 0 .08em 0 #ffffff50;display:grid;gap:.75em}
+#home .h header{display:flex;align-items:center;gap:.8em}#home .h h1{font:800 2.1em/1 Unbounded,sans-serif}#home .h header p{margin-top:.3em;line-height:1.25}
+.lg{width:4.3em;height:4.3em;border-radius:1.2em;background:var(--y);display:grid;place-items:center;flex:none;overflow:hidden}.lg svg{width:62%;fill:var(--v)}.lg .m{animation:dn 1.7s ease-in-out infinite}@keyframes dn{50%{transform:translateY(2.5px)}}
+#home input{width:100%;height:3em;border:0;border-radius:1em;background:#fff;color:var(--d);padding:0 1em;font-size:16px;user-select:text;-webkit-user-select:text}
+#home form{display:grid;gap:.6em}#home form .bt{width:100%;min-height:3.1em;font-size:1.08em;border-radius:1em}
+#hm{font-size:.95em;line-height:1.35;min-height:2.7em}
+.gr{position:absolute;left:.8em;right:.8em;top:22.6em;padding:.9em .2em;border-radius:2em;background:#160b3680;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2em .3em}
 .dk4{position:absolute;left:.8em;right:.8em;bottom:1.9em;padding:.8em .2em;border-radius:2em;background:#ffffff4d;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .ap{display:grid;justify-items:center;gap:.35em;font-size:max(.8em,12px);font-weight:500;text-shadow:0 0 .5em #170c38,0 0 .3em #170c38;transition:transform .15s}.ap:active{transform:scale(.88)}
 .ic{width:3.85em;height:3.85em;border-radius:1.05em;display:grid;place-items:center;box-shadow:0 .25em .6em #1a0f3d55,inset 0 .06em 0 #ffffff70}
@@ -89,7 +93,7 @@ button,input{font:inherit;color:inherit}button{border:0;background:none;padding:
 <svg class="wp" id="wall" viewBox="0 0 360 780" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
 <div id="bar"><span id="ck"></span><span><svg id="wf" viewBox="0 0 20 15"><path d="M10 15 7 11.600a4.500 4.500 0 0 1 6 0zM4.300 8.600a8.500 8.500 0 0 1 11.400 0l-1.500 1.800a6.200 6.200 0 0 0-8.400 0zM.5 4.500a14 14 0 0 1 19 0l-1.700 1.900a11.500 11.500 0 0 0-15.600 0z"/></svg><span id="bat" hidden><i id="bp" style="font-style:normal"></i></span></span></div><div id="pun"></div>
 <div id="lock"><div class="t"><span id="dt"></span><b id="lt"></b></div><button class="n" id="note"></button><button class="u" id="unl">Ochish uchun tepaga suring</button></div>
-<div id="home"><div class="h"><h1>Jamshid Zaripov</h1><p>Yukla botini yaratganman. Ilovani tanlang.</p></div><div class="gr" id="gr"></div><div class="dk4" id="dk"></div></div>
+<div id="home"><div class="h"><header><span class="lg" aria-hidden="true"><svg viewBox="0 0 24 24"><path class="m" d="M9 2.500h6V10h5l-8 8-8-8h5z"/><path d="M4 20h16v2H4z"/></svg></span><div><h1>Yukla</h1><p>Instagram va TikTok videolarini yuklang</p></div></header><form id="hf"><input id="hl" inputmode="url" autocomplete="off" placeholder="Video havolasi" aria-label="Video havolasi"><button class="bt y" id="hb">Havolani qo‘yish</button></form><p id="hm" aria-live="polite">Video Telegram’dagi botda keladi. Bepul.</p></div><div class="gr" id="gr"></div><div class="dk4" id="dk"></div></div>
 
 <style>
 #yu{background:#d5c8ff;padding-top:0}
@@ -148,7 +152,7 @@ const A=[['yu','Yukla','#ffc62e','M9 3h6v8h5l-8 8-8-8h5zM4 20h16v2H4z','#4a1fd6'
 const ico=a=>`<span class="ic" style="background:${a[2]}"><svg viewBox="0 0 24 24" style="fill:${a[4]||'#fff'};fill-rule:evenodd"><path d="${a[3]}"/></svg></span>`;
 const btn=a=>`<button class="ap" data-a="${a[0]}">${ico(a)}${a[1]}</button>`,dock=['yu','pr','mu','ga'];
 $('dk').innerHTML=dock.map(k=>btn(A.find(a=>a[0]===k))).join('');$('gr').innerHTML=A.filter(a=>!dock.includes(a[0])).map(btn).join('');
-$('note').innerHTML=ico(A[0])+'<span><b>Yukla</b>Havolani tashlang, video keladi</span>';
+$('note').innerHTML=ico([0,0,'#4a1fd6',A[0][3],'#ffc62e'])+'<span><b>Yukla</b>Video yuklash uchun bosing</span>';
 const scr=$('scr');let app=null;const enter={},leave={},light={dr:1,se:1};
 const inert=()=>{$('home').inert=!!app||!scr.classList.contains('open');$('lock').inert=scr.classList.contains('open');for(const a of A)$(a[0]).inert=app!==a[0]};
 function tint(){const l=!!light[app];$('bar').classList.toggle('dk',l);$('gh').classList.toggle('dk',l||app==='yu');$('gh').hidden=!scr.classList.contains('open')}
@@ -156,7 +160,7 @@ function open(k,from){if(app)close();scr.classList.add('open','inapp');const e=$
 function close(){if(!app)return;leave[app]?.();$(app).classList.remove('on');app=null;scr.classList.remove('inapp');inert();tint()}
 const unlock=()=>{scr.classList.add('open');inert();tint()},lock=()=>{close();scr.classList.remove('open');inert();tint()};
 scr.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)open(b.dataset.a,b)});
-$('unl').onclick=unlock;$('note').onclick=()=>open('yu',$('note'));$('gh').onclick=close;
+$('unl').onclick=unlock;$('note').onclick=unlock;$('gh').onclick=close;
 $('pow').onclick=()=>{$('off').classList.toggle('on');lock()};$('off').onclick=()=>$('off').classList.remove('on');
 let ly=null;$('lock').addEventListener('pointerdown',e=>ly=e.clientY);$('lock').addEventListener('pointermove',e=>{if(ly!==null&&ly-e.clientY>40){ly=null;unlock()}});addEventListener('pointerup',()=>ly=null);
 let hy=null;$('gh').addEventListener('pointerdown',e=>{hy=e.clientY;$('gh').setPointerCapture(e.pointerId)});$('gh').addEventListener('pointermove',e=>{if(hy!==null&&hy-e.clientY>24){hy=null;close()}});
@@ -175,8 +179,15 @@ const net=()=>$('wf').style.opacity=navigator.onLine?1:.3;net();addEventListener
 const say=(t,me,link)=>{const d=document.createElement('div');d.textContent=t;if(me)d.className='me';if(link){const a=document.createElement('a');a.className='bt y';a.href=link[1];a.target='_blank';a.rel='noopener';a.textContent=link[0];d.append(a)}$('log').append(d);$('log').scrollTop=1e6};
 const BOT='https://t.me/YuklaKliplarBot';
 enter.yu=()=>{if(!$('log').children.length){say('Salom! Instagram yoki TikTok havolasini tashlang.');say('Men bepulman va guruhlarda ham ishlayman.',0,['Guruhga qo‘shish',BOT+'?startgroup=guruh'])}};
-$('yf').onsubmit=e=>{e.preventDefault();const v=$('yl').value.trim();if(!v)return;say(v,1);$('yl').value='';const m=v.match(/https?:\/\/[^\s]+/);let ok=0;try{ok=m&&/(^|\.)(instagram\.com|instagr\.am|tiktok\.com)$/.test(new URL(m[0]).hostname)}catch{}
- setTimeout(()=>ok?say('Havola to‘g‘ri! Videoni Telegram’da beraman: tugmani bosing va xabarni yuboring.',0,['Telegram’da olish',BOT+'?text='+encodeURIComponent(m[0])]):say('Bu havola emasga o‘xshaydi. Instagram yoki TikTok’dan nusxalab tashlang.',0,['Botni ochish',BOT+'?start=portfolio']),650)};
+const find=v=>{const m=v.match(/https?:\/\/[^\s]+/);try{return m&&/(^|\.)(instagram\.com|instagr\.am|tiktok\.com)$/.test(new URL(m[0]).hostname)?m[0]:''}catch{return''}},tg=u=>BOT+'?text='+encodeURIComponent(u);
+$('yf').onsubmit=e=>{e.preventDefault();const v=$('yl').value.trim();if(!v)return;say(v,1);$('yl').value='';const u=find(v);
+ setTimeout(()=>u?say('Havola to‘g‘ri! Videoni Telegram’da beraman: tugmani bosing va xabarni yuboring.',0,['Telegram’da olish',tg(u)]):say('Bu havola emasga o‘xshaydi. Instagram yoki TikTok’dan nusxalab tashlang.',0,['Botni ochish',BOT+'?start=portfolio']),650)};
+/* the big widget: paste first, then straight to the bot */
+const lab=()=>{$('hb').textContent=$('hl').value.trim()?'Videoni olish':'Havolani qo‘yish'};$('hl').oninput=()=>{lab();$('hm').textContent=find($('hl').value)?'Havola tayyor. Endi «Videoni olish»ni bosing.':'Video Telegram’dagi botda keladi. Bepul.'};
+$('hf').onsubmit=async e=>{e.preventDefault();let v=$('hl').value.trim();
+ if(!v){try{v=(await navigator.clipboard.readText()).trim()}catch{}if(!v){$('hl').focus();$('hm').textContent='Havolani shu maydonga qo‘ying.';return}$('hl').value=v.slice(0,500);lab();$('hm').textContent=find(v)?'Havola tayyor. Endi «Videoni olish»ni bosing.':'Bu Instagram yoki TikTok havolasi emas.';return}
+ const u=find(v);if(!u){$('hm').textContent='Bu Instagram yoki TikTok havolasi emas. Qayta nusxalang.';return}
+ $('hm').textContent='Telegram ochildi: xabarni yuboring, video keladi.';const a=document.createElement('a');a.href=tg(u);a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();enter.yu();say(u,1);say('Telegram ochilmagan bo‘lsa, shu tugmani bosing.',0,['Telegram’da olish',tg(u)])};
 /* ---- sound ---- */
 let ac,gain,an,vol=+load('vol',.6),song=0,playing=false,step=0,nt=0,tm=0;
 const SG=[['Tungi shahar',92,[0,3,7,10,12,10,7,3],[-24,-24,-28,-26],'triangle'],['Uchar orollar',74,[0,4,7,11,14,11,7,4],[-24,-19,-15,-17],'sine'],['O‘yin vaqti',132,[0,7,12,7,3,10,15,10],[-24,-21,-26,-22],'square']];
@@ -254,7 +265,8 @@ for(const[x,y,z,q]of[[-62,66,-30,15],[58,84,-52,19],[-88,96,-78,24],[84,52,6,11]
  for(let k=0;k<5;k++){const a=k/5*2*PI+o*6,w=q*(.16+.05*(k%3)),h=q*(.6+.3*(k%3)),X=x+Math.cos(a)*q*.45,Z=z+Math.sin(a)*q*.45;box(X,y,Z,w,h,w,white,2,o,5);for(let c=0;c<4;c++){const A=[[-1,-1],[1,-1],[1,1],[-1,1]],m=A[c],v=A[(c+1)%4];tri([X+m[0]*w*.65,y+h,Z+m[1]*w*.65],[X+v[0]*w*.65,y+h,Z+v[1]*w*.65],[X,y+h+w*1.7,Z],[(m[0]+v[0])/2.4,.55,(m[1]+v[1])/2.4],[1,.72,.2],0,o,5)}}}
 // falling video tiles: normal space of the tile, order = phase
 const TC=[[1,.36,.42],[1,.78,.18],[.16,.72,.66],[.48,.3,1],[.2,.6,.95]];
-for(let i=0;i<12;i++){const c=TC[i%5],o=i/12,s=D.length;box(0,-7,0,11,14,1.1,c,10,o,2);for(const z of[.62,-.62])tri([-2.2,-3,z],[-2.2,3,z],[3.2,0,z],[0,0,Math.sign(z)],[1,1,1],10,o,2)}
+ for(let i=0;i<14;i++){const o=i/14;if(i%2){const c=TC[(i>>1)%5];box(0,-7,0,11,14,1.1,c,10,o,2);for(const z of[.62,-.62])tri([-2.2,-3,z],[-2.2,3,z],[3.2,0,z],[0,0,Math.sign(z)],[1,1,1],10,o,2)}
+ else{const y=[1,.76,.14],k=[.86,.56,.05];box(0,0,0,5,8,3,y,10,o,2);for(const z of[1.5,-1.5])tri([-7,0,z],[7,0,z],[0,-8,z],[0,0,Math.sign(z)],y,10,o,2);quad([-7,0,1.5],[0,-8,1.5],[0,-8,-1.5],[-7,0,-1.5],k,10,o,2);quad([7,0,1.5],[7,0,-1.5],[0,-8,-1.5],[0,-8,1.5],k,10,o,2);quad([-7,0,1.5],[-7,0,-1.5],[7,0,-1.5],[7,0,1.5],y,10,o,2)}}
 // cars on the streets
 for(let i=0;i<44;i++){const l=(i%2?1:-1)*(3+i%7),x=-7.5+15*l+(i%4<2?1.7:-1.7),c=TC[(i*3)%5],o=rnd();for(const[y,h,w,q]of[[.5,1.3,2.4,5],[1.8,1.1,2,2.6]]){const s=D.length;box(x,y,0,w,h,q,c,12,o,i%4<2?3:4)}}
 for(let gx=-15;gx<=15;gx++)for(let gz=-15;gz<=15;gz++){const x=gx*15+rnd()*3,z=gz*15+rnd()*3,r=Math.hypot(x/1.14,z);if(Math.hypot(x,z)<46||r>225)continue;
