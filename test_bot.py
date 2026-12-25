@@ -5,7 +5,7 @@ from pathlib import Path
 import bot,media,fetch
 class Tests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        bot.allowed.clear();bot.pending.clear();bot.items.clear()
+        bot.allowed.clear();bot.recent.clear();bot.active.clear()
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.p=Path(self.temp.name)
@@ -16,48 +16,66 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             out=media.convert(self.src,'720')
             self.assertIn('copy',ff.call_args.args[0])
             self.assertEqual([t['codec_name'] for t in media.probe(out)[1]],['h264','aac'])
-    def test_actions(self):
-        for a in ['mp3','cut','gif','frame','small','360','speech']:
-            file=media.convert(self.src,a,0,1)
-            self.assertGreater(file.stat().st_size,100)
-        with self.assertRaises(media.Notice):media.convert(self.src,'gif',1,15)
+    def test_smaller(self):
+        big=self.p/'big.mp4'
+        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','testsrc2=size=1080x1920:duration=1:rate=10','-pix_fmt','yuv420p',str(big)],check=True)
+        self.assertEqual([(t['width'],t['height']) for t in media.probe(media.convert(big))[1]],[(720,1280)])
+        sound=self.p/'a.mp3';subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','sine=duration=1',str(sound)],check=True)
+        with self.assertRaises(media.Notice):media.convert(sound)
     def test_safety(self):
         self.assertTrue(fetch.valid('https://example.org/film.mp4'))
         for u in ['file:///x','http://user:pass@example.com','https://foo:9000/']:
             self.assertFalse(fetch.valid(u))
         for ip in ['127.0.0.1','::1','169.254.169.254','10.0.0.1','::ffff:192.168.1.1']:
             self.assertFalse(fetch.public(ip))
-        self.assertEqual(bot.parse_time('cut','1 2'),(1,2))
-        with self.assertRaises(media.Notice):bot.parse_time('gif','0 16')
-    def test_qr(self):
-        import zxingcpp
+    def message(self,**kw):
+        m=NS(**{**dict(text=None,caption=None,message_id=5,media_group_id=None),**kw},reply_text=AsyncMock(),reply_photo=AsyncMock(),reply_media_group=AsyncMock(),
+            reply_video=AsyncMock(return_value=NS(video=NS(file_id='tg'))))
+        return m,NS(effective_chat=NS(type='private'),effective_message=m,effective_user=NS(id=34),callback_query=None)
+    async def test_only_links(self):
+        for text in ('/start','/help'):
+            m,up=self.message(text=text);await bot.handle(up,None)
+            self.assertEqual(m.reply_text.call_args.args[0],bot.WELCOME);self.assertNotIn('reply_markup',m.reply_text.call_args.kwargs)
+        for text in ('/hisob','/logo','/qr salom','salom',None):
+            m,up=self.message(text=text);await bot.handle(up,None)
+            m.reply_text.assert_awaited_once_with(bot.ASK_LINK)
+        m,up=self.message();up.callback_query=NS(answer=AsyncMock(),data='abc:reels')
+        await bot.handle(up,None);m.reply_text.assert_awaited_once_with(bot.ASK_LINK)
+        m,up=self.message(media_group_id='g')
+        for _ in range(3):await bot.handle(up,None)
+        m.reply_text.assert_awaited_once()
+    async def test_links(self):
+        def get(folder,url,quality):return Path(shutil.copyfile(self.src,folder/'source.media'))
+        for url in ('https://www.instagram.com/reel/Abc123/?igsh=1','https://vt.tiktok.com/abc/','https://example.com/video.mp4'):
+            m,up=self.message(text='Mana: '+url)
+            with patch.object(media,'retrieve',side_effect=get):await bot.handle(up,None)
+            m.reply_video.assert_awaited_once();self.assertFalse(m.reply_video.call_args.args[0].exists())
+            self.assertFalse(bot.active)
+    async def test_instagram_photos(self):
         from PIL import Image
-        file=self.p/'x.png'
-        img=zxingcpp.write_barcode_to_image(zxingcpp.create_barcode('Yukla',zxingcpp.BarcodeFormat.QRCode),scale=5)
-        Image.frombytes('L',(img.shape[1],img.shape[0]),bytes(img)).save(file)
-        self.assertEqual(media.readqr(file),'Yukla')
-    async def test_chat(self):
-        async def download(custom_path,**kw):shutil.copyfile(self.src,custom_path)
-        ctx=NS(bot=NS(get_file=AsyncMock(return_value=NS(file_size=1000,download_to_drive=download))))
-        m=NS(text='/start',video=None,animation=None,document=None,photo=None,audio=None,voice=None,reply_text=AsyncMock(),reply_video=AsyncMock())
-        up=NS(effective_chat=NS(type='private'),effective_message=m,effective_user=NS(id=34),callback_query=None)
-        await bot.handle(up,ctx)
-        m.text=None;m.video=NS(file_size=1000,file_id='fake')
-        await bot.handle(up,ctx)
-        ident=bot.items[34][1]
-        up.callback_query=NS(answer=AsyncMock(),data=ident+':cut')
-        await bot.handle(up,ctx)
-        m.video=None;m.text='1 1';up.callback_query=None
-        await bot.handle(up,ctx)
-        m.reply_video.assert_awaited_once()
-        self.assertFalse(m.reply_video.call_args.args[0].exists())
-        self.assertFalse(bot.active)
-        m.text='https://example.com/video.mp4'
-        await bot.handle(up,ctx)
-        self.assertEqual(bot.items[34][2],'url')
-        up.callback_query=NS(answer=AsyncMock(),data=ident+':mp3')
-        await bot.handle(up,ctx)
-        self.assertIn("eskirdi",m.reply_text.call_args.args[0])
+        pic=self.p/'p.jpg';Image.new('RGB',(64,48)).save(pic)
+        post={'carousel_media':[{'image_versions2':{'candidates':[{'url':'s','width':1,'height':1},{'url':'b','width':9,'height':9}]}},{'media_type':2,'image_versions2':{'candidates':[{'url':'v'}]}}]}
+        self.assertEqual(fetch.pictures(post),['b'])
+        self.assertEqual(fetch.embedded('<div data-media-type="GraphImage"><img class="EmbeddedMediaImage" src="https://a.fbcdn.net/x?a=1&amp;b=2">'),['https://a.fbcdn.net/x?a=1&b=2'])
+        self.assertEqual(fetch.embedded('<div data-media-type="GraphVideo"><img class="EmbeddedMediaImage" src="x">'),[])
+        self.assertTrue(fetch.picture_host('https://scontent.cdninstagram.com/a.jpg'))
+        self.assertFalse(fetch.picture_host('https://cdninstagram.com.example.org/a.jpg'))
+        def saved(*a,**kw):
+            shutil.copyfile(pic,self.p/'photo0.media');(self.p/'photo1.media').write_bytes(b'bad');return NS(returncode=0)
+        with patch.object(subprocess,'run',side_effect=saved):self.assertEqual([f.name for f in media.photos(self.p,'x')],['photo0.jpg'])
+        m,up=self.message(text='https://www.instagram.com/p/Abc123/')
+        with patch.object(media,'photos',return_value=[pic,pic]),patch.object(media,'retrieve') as get:
+            await bot.handle(up,None)
+            get.assert_not_called();self.assertEqual(len(m.reply_media_group.call_args.args[0]),2)
+    async def test_statistics(self):
+        import store,json
+        with patch.object(store,'data',store.empty()),patch.object(store,'owner',34),patch.object(store,'ready',False),patch.object(store,'message_id',None):
+            m,up=self.message(text='/stat');await bot.handle(up,None);self.assertIn('Odamlar: <b>1</b>',m.reply_text.call_args.args[0])
+            saved=json.dumps({**store.empty(),'users':{'a':'2026-01-01'},'done':{'mute':4},'logos':{'a':'f'}}).encode()
+            tg=NS(id=1,get_chat=AsyncMock(return_value=NS(pinned_message=NS(message_id=9,from_user=NS(id=1),document=NS(file_name=store.NAME,file_id='f')))),
+                get_file=AsyncMock(return_value=NS(download_as_bytearray=AsyncMock(return_value=bytearray(saved)))))
+            await store.load(tg)
+            self.assertEqual(store.data['done']['mute'],4);self.assertEqual(len(store.data['users']),2);self.assertEqual(store.data['logos'],{'a':'f'})
 
 class Identity(unittest.IsolatedAsyncioTestCase):
     async def test_match(self):
@@ -92,15 +110,14 @@ class Social(unittest.TestCase):
 class Speed(unittest.IsolatedAsyncioTestCase):
     async def test_repeat(self):
         bot.recent.clear()
-        item=(0,'abc','url','https://www.instagram.com/reel/Example/')
-        msg=NS(reply_text=AsyncMock(),reply_video=AsyncMock(return_value=NS(video=NS(file_id="saved"))))
+        url='https://www.instagram.com/reel/Example/'
+        msg=NS(message_id=1,reply_text=AsyncMock(),reply_video=AsyncMock(return_value=NS(video=NS(file_id="saved"))))
         with patch.object(media,'retrieve',return_value=Path('test.mp4')) as get, patch.object(media,'convert',return_value=Path('test.mp4')):
-            await bot.process(None,msg,10,item,'720')
-            await bot.process(None,msg,10,item,'720')
+            await bot.process(msg,10,url)
+            await bot.process(msg,10,url)
             get.assert_called_once()
             self.assertEqual(msg.reply_video.call_args.args[0],"saved")
-            self.assertNotIn(bot.cache_key(11,item,'720'),bot.recent)
-            self.assertNotIn(bot.cache_key(10,item,'360'),bot.recent)
+            self.assertNotIn(bot.cache_key(11,url),bot.recent)
         bot.recent.clear()
 
 class Youtube(unittest.TestCase):
@@ -153,7 +170,6 @@ class Automatic(unittest.IsolatedAsyncioTestCase):
             direct.assert_not_called()
             client.assert_awaited_once()
         bot.recent.clear()
-        bot.items.clear()
 
     async def test_generated_preview(self):
         import preview
@@ -196,208 +212,6 @@ class Automatic(unittest.IsolatedAsyncioTestCase):
             await bot.handle(up,None)
         self.assertEqual(msg.reply_text.call_args.args[0],'unavailable')
         self.assertFalse(any('reply_markup' in c.kwargs for c in msg.reply_text.call_args_list))
-
-class Studio(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        bot.allowed.clear();bot.pending.clear();bot.items.clear();bot.active.clear()
-        temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup);self.p=Path(temp.name)
-        self.src=self.p/'v.mp4';self.song=self.p/'m.mp3'
-        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','testsrc2=size=480x320:duration=2:rate=25','-f','lavfi','-i','sine=duration=2','-vcodec','libx264','-pix_fmt','yuv420p','-acodec','aac',str(self.src)],check=True)
-        subprocess.run(['ffmpeg','-loglevel','error','-f','lavfi','-i','sine=440:duration=1',str(self.song)],check=True)
-        async def get(file_id):
-            async def save(custom_path,**kw):shutil.copyfile(self.song if file_id=='song' else self.src,custom_path)
-            return NS(file_size=1000,download_to_drive=save)
-        self.ctx=NS(bot=NS(get_file=get))
-        self.sent=[]
-        async def take(path,**kw):
-            self.sent.append((path.suffix,None if path.suffix in ('.jpg','.png','.webp') else media.probe(path)))
-            return NS(video=None)
-        self.m=NS(text=None,video=None,animation=None,document=None,photo=None,audio=None,voice=None,reply_text=AsyncMock(),
-            **{k:AsyncMock(side_effect=take) for k in ('reply_video','reply_document','reply_photo','reply_sticker','reply_video_note','reply_audio')})
-        self.up=NS(effective_chat=NS(type='private'),effective_message=self.m,effective_user=NS(id=7),callback_query=None)
-    async def send(self,**kw):
-        self.up.callback_query=None
-        for k in ('text','video','audio'):setattr(self.m,k,kw.get(k))
-        await bot.handle(self.up,self.ctx)
-    async def press(self,action):
-        self.up.callback_query=NS(answer=AsyncMock(),data=bot.items[7][1]+':'+action)
-        await bot.handle(self.up,self.ctx)
-    async def test_buttons(self):
-        await self.send(video=NS(file_size=1000,file_id='clip'))
-        for action in ('reels','mute','round','sticker','s05','s15','s20'):
-            before=len(self.sent);await self.press(action)
-            self.assertEqual(len(self.sent),before+1,(action,self.m.reply_text.call_args))
-        self.m.reply_video_note.assert_awaited_once();self.m.reply_sticker.assert_awaited_once()
-        await self.press('speed');self.assertIn('reply_markup',self.m.reply_text.call_args.kwargs)
-        self.assertFalse(bot.active)
-    async def test_music(self):
-        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('music')
-        await self.send(text='salom');self.assertIn('MP3',self.m.reply_text.call_args.args[0])
-        await self.send(audio=NS(file_size=1000,file_id='song'))
-        self.assertEqual([s['codec_type'] for s in self.sent[-1][1][1]],['video','audio'])
-        self.assertAlmostEqual(self.sent[-1][1][0],2,delta=.2)
-    async def test_join(self):
-        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('join')
-        await self.press('joindone');self.assertFalse(self.sent)
-        for _ in range(2):await self.send(video=NS(file_size=1000,file_id='clip'))
-        await self.press('joindone')
-        self.assertAlmostEqual(self.sent[-1][1][0],6,delta=.3)
-        self.assertNotIn(7,bot.pending)
-    async def test_cover(self):
-        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('cover')
-        await self.send(text='sarlavha');self.assertFalse(self.sent)
-        await self.send(text='1 Chiroq o‘chdi!');self.assertEqual(self.sent[-1][0],'.jpg')
-    async def test_qr(self):
-        import studio
-        out=studio.make_qr(self.p,'https://instagram.com/beruniyfcc')
-        self.assertEqual(media.readqr(out),'https://instagram.com/beruniyfcc')
-        await self.send(text='/qr salom');self.assertEqual(self.sent[-1][0],'.png')
-    async def test_texts(self):
-        from html.parser import HTMLParser
-        await self.send(text='/start')
-        self.assertEqual(self.m.reply_text.call_args.kwargs['parse_mode'],'HTML')
-        self.up.callback_query=NS(answer=AsyncMock(),data='help')
-        await bot.handle(self.up,self.ctx)
-        self.assertEqual(self.m.reply_text.call_args.args[0],bot.HELP)
-        for text in (bot.WELCOME,bot.HELP):
-            stack=[]
-            class Check(HTMLParser):
-                def handle_starttag(self,tag,attrs):stack.append(tag)
-                def handle_endtag(self,tag):assert stack.pop()==tag
-            Check().feed(text);self.assertFalse(stack);self.assertLess(len(text),4096)
-    async def test_instagram_is_sent_at_once(self):
-        bot.recent.clear()
-        async def video(path,**kw):
-            self.sent.append((getattr(path,'suffix',path),kw));return NS(video=NS(file_id='tg',file_size=1000))
-        self.m.reply_video=AsyncMock(side_effect=video);self.m.message_id=5;self.m.edit_reply_markup=AsyncMock()
-        def fetch_it(folder,url,quality):
-            return Path(shutil.copyfile(self.src,folder/'source.media'))
-        with patch.object(media,'retrieve',side_effect=fetch_it) as get:
-            await self.send(text='https://www.instagram.com/reel/Abc123/?igsh=1')
-            self.assertEqual(len(self.sent),1);self.assertIn('@',self.sent[0][1]['caption'])
-            self.assertIsNotNone(self.sent[0][1]['reply_markup'])
-            await self.press('more');self.m.edit_reply_markup.assert_awaited_once()
-            self.sent.clear();await self.press('mute')
-            self.assertEqual(len(self.sent),1);get.assert_called_once()     # the saved copy was used
-        bot.recent.clear()
-    async def test_own_logo(self):
-        import store
-        from PIL import Image
-        png=self.p/'l.png';im=Image.new('RGBA',(300,100),(0,0,0,0));im.paste((255,0,0,255),(50,20,250,80));im.save(png)
-        old=self.ctx.bot.get_file
-        async def get(file_id):
-            if file_id!='mark':return await old(file_id)
-            async def save(custom_path,**kw):shutil.copyfile(png,custom_path)
-            return NS(file_size=1000,download_to_drive=save)
-        self.ctx.bot.get_file=get
-        with patch.object(store,'data',store.empty()):
-            await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('logo')
-            self.assertFalse(self.sent)
-            self.m.document=NS(file_size=1000,file_id='mark',mime_type='image/png',file_name='l.png')
-            await self.send();self.assertEqual(len(self.sent),1);self.assertEqual(store.logo(7),'mark')
-            self.m.document=None
-            await self.press('logo');self.assertEqual(len(self.sent),2)
-            self.assertNotIn(7,bot.logo_wait)
-    async def test_statistics(self):
-        import store,json
-        with patch.object(store,'data',store.empty()),patch.object(store,'owner',7),patch.object(store,'ready',False),patch.object(store,'message_id',None):
-            await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('mute')
-            await self.send(text='/stat');text=self.m.reply_text.call_args.args[0]
-            self.assertIn('Odamlar: <b>1</b>',text);self.assertNotIn('"7"',json.dumps(store.data))
-            saved=json.dumps({**store.empty(),'users':{'a':'2026-01-01'},'done':{'mute':4}}).encode()
-            tg=NS(id=1,get_chat=AsyncMock(return_value=NS(pinned_message=NS(message_id=9,from_user=NS(id=1),document=NS(file_name=store.NAME,file_id='f')))),
-                get_file=AsyncMock(return_value=NS(download_as_bytearray=AsyncMock(return_value=bytearray(saved)))))
-            await store.load(tg)
-            self.assertEqual(store.data['done']['mute'],5);self.assertEqual(len(store.data['users']),2);self.assertEqual(store.message_id,9)
-        await self.send(text='/stat');self.assertIn('Yukla',self.m.reply_text.call_args.args[0])
-    def test_labels(self):
-        for rows in bot.ROWS.values():
-            for row in rows:
-                for key in row:self.assertIn(key,bot.LABELS)
-
-
-class More(Studio):
-    """Text, filters, turning, voice, subtitles, pictures and the match poster."""
-    def setUp(self):
-        super().setUp();bot.albums.clear()
-        from PIL import Image
-        self.pic=self.p/'p.jpg';Image.new('RGB',(640,480),(40,120,200)).save(self.pic)
-        self.srt=self.p/'s.srt';self.srt.write_text('1\n00:00:00,200 --> 00:00:01,000\n<i>Gʻalaba</i> 🎉\n\n2\n00:00:01,200 --> 00:00:09,000\nIkkinchi',encoding='utf-8')
-        old=self.ctx.bot.get_file
-        async def get(file_id):
-            path={'pic':self.pic,'srt':self.srt}.get(file_id)
-            if not path:return await old(file_id)
-            async def save(custom_path,**kw):shutil.copyfile(path,custom_path)
-            return NS(file_size=1000,download_to_drive=save)
-        self.ctx.bot.get_file=get
-        async def take(path,**kw):
-            size=None
-            if path.suffix=='.jpg':
-                with Image.open(path) as im:size=im.size
-            self.sent.append((path.suffix,size or media.probe(path)));return NS(video=None)
-        for k in ('reply_video','reply_document','reply_audio'):setattr(self.m,k,AsyncMock(side_effect=take))
-        self.m.edit_reply_markup=AsyncMock()
-    async def picture(self,group=None):
-        self.m.photo=[NS(file_size=1000,file_id='pic')];self.m.media_group_id=group
-        await self.send();self.m.photo=None;self.m.media_group_id=None
-    async def test_video_effects(self):
-        import studio
-        await self.send(video=NS(file_size=1000,file_id='clip'))
-        for action in ('cine','retro','right','mirror','back','clean','deep','high','echo'):
-            before=len(self.sent);await self.press(action)
-            self.assertEqual(len(self.sent),before+1,(action,self.m.reply_text.call_args))
-            dur,tracks=self.sent[-1][1]
-            self.assertAlmostEqual(dur,2,delta=.25,msg=action)
-            self.assertEqual({t['codec_type'] for t in tracks},{'video','audio'})
-            if action=='right':self.assertGreater(tracks[0]['height'],tracks[0]['width'])
-        for action in ('look','turn','voice','text'):
-            await self.press(action);self.assertIn('reply_markup',self.m.reply_text.call_args.kwargs)
-    async def test_text_and_subtitles(self):
-        import photo
-        await self.send(video=NS(file_size=1000,file_id='clip'));await self.press('tbot')
-        await self.send(text='🎉');self.assertFalse(self.sent)
-        await self.send(text='Oʻyin boshlandi! 🎉');self.assertEqual(self.sent[-1][0],'.mp4')
-        await self.press('burn')
-        self.m.document=NS(file_size=100,file_id='srt',mime_type='application/x-subrip',file_name='A.SRT')
-        await self.send();self.m.document=None
-        self.assertEqual(len(self.sent),2);self.assertAlmostEqual(self.sent[-1][1][0],2,delta=.25)
-        self.assertEqual([c[2] for c in photo.read_srt(self.srt,2)],['G‘alaba','Ikkinchi'])
-    async def test_audio_effect(self):
-        await self.send(audio=NS(file_size=1000,file_id='song'));await self.press('loud')
-        self.assertEqual(self.sent[-1][0],'.mp3')
-    async def test_photo_actions(self):
-        await self.picture()
-        for action,size in (('p11',(1080,1080)),('p45',(1080,1350)),('p916',(1080,1920))):
-            await self.press(action);self.assertEqual(self.sent[-1],('.jpg',size))
-        await self.press('ttop');await self.send(text='Salom');self.assertEqual(len(self.sent),4)
-        await self.press('collage');await self.press('collagedone');self.assertEqual(len(self.sent),4)
-        await self.picture();await self.press('collagedone');self.assertEqual(self.sent[-1],('.jpg',(1080,1350)))
-    async def test_album(self):
-        for _ in range(3):await self.picture('g1')
-        self.assertEqual(self.m.reply_text.await_count,1)
-        await self.press('collage');self.assertEqual(len(self.sent),1)
-        await self.press('slides');await self.send(audio=NS(file_size=1000,file_id='song'))
-        self.assertEqual(self.sent[-1][0],'.mp4');self.assertAlmostEqual(self.sent[-1][1][0],9,delta=.2)
-        self.assertEqual({t['codec_type'] for t in self.sent[-1][1][1]},{'video','audio'})
-        await self.press('slides');await self.press('slidesdone');self.assertEqual(len(self.sent),3)
-    async def test_poster(self):
-        await self.send(text='/hisob');await self.send(text='3:1');self.assertFalse(self.sent)
-        await self.send(text='Beruniy FC 3:1 Paxtakor\nKarimov 12, Aliyev 45\n-\nSuperliga')
-        self.assertEqual(self.sent[-1],('.jpg',(1080,1350)))
-        await self.send(text='/hisob Beruniy 0-0 Nasaf');self.assertEqual(len(self.sent),2)
-        await self.picture();await self.press('poster');await self.send(text='A 1:0 B');self.assertEqual(len(self.sent),3)
-    async def test_instagram_photos(self):
-        post={'carousel_media':[{'image_versions2':{'candidates':[{'url':'s','width':1,'height':1},{'url':'b','width':9,'height':9}]}},{'media_type':2,'image_versions2':{'candidates':[{'url':'v'}]}}]}
-        self.assertEqual(fetch.pictures(post),['b'])
-        self.assertEqual(fetch.embedded('<div data-media-type="GraphImage"><img class="EmbeddedMediaImage" src="https://a.fbcdn.net/x?a=1&amp;b=2">'),['https://a.fbcdn.net/x?a=1&b=2'])
-        self.assertEqual(fetch.embedded('<div data-media-type="GraphVideo"><img class="EmbeddedMediaImage" src="x">'),[])
-        self.assertTrue(fetch.picture_host('https://scontent.cdninstagram.com/a.jpg'))
-        self.assertFalse(fetch.picture_host('https://cdninstagram.com.example.org/a.jpg'))
-        self.m.reply_media_group=AsyncMock();self.m.message_id=5
-        with patch.object(media,'photos',return_value=[self.pic,self.pic]),patch.object(media,'retrieve') as get:
-            await self.send(text='https://www.instagram.com/p/Abc123/')
-            get.assert_not_called();self.assertEqual(len(self.m.reply_media_group.call_args.args[0]),2)
-for name in [n for n in dir(Studio) if n.startswith('test_')]:setattr(More,name,None)     # run the inherited tests once
 
 class Profile(unittest.IsolatedAsyncioTestCase):
     async def test_profile(self):

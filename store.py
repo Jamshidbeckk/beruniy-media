@@ -1,4 +1,4 @@
-"""Counters and saved logos. The free server has no permanent disk, so the data is kept
+"""Counters (and logos saved by an earlier version, kept untouched). The free server has no permanent disk, so the data is kept
 as a pinned file in the owner's own chat with the bot. People are stored only as keyed hashes."""
 import asyncio,hmac,json,logging,os,time
 from io import BytesIO
@@ -22,10 +22,6 @@ def seen(uid):
 def done(action,site=''):
     add('done',action);add('days',today())
     if site:add('sites',site)
-def logo(uid):return data['logos'].get(key(uid))
-def set_logo(uid,file_id):
-    global dirty
-    data['logos'][key(uid)]=file_id;dirty=True
 
 def merge(saved):
     for group in ('done','sites','failed','days'):
@@ -62,7 +58,7 @@ async def save(bot):
     except Exception:
         dirty=True
         raise
-CAPTION='📊 Botning hisob fayli. O‘chirmang: statistika va logolar shu yerda saqlanadi.'
+CAPTION='📊 Botning hisob fayli. O‘chirmang: statistika shu yerda saqlanadi.'
 
 async def keep(bot):
     while owner:
@@ -72,17 +68,15 @@ async def keep(bot):
         except Exception as e:logging.warning('Statistics: %s %s',type(e).__name__,str(e)[:100])
         await asyncio.sleep(120)
 
-def report(labels):
+def report():
     day=today()
     lines=['📊 <b>Yukla statistikasi</b>','',
         f"👥 Odamlar: <b>{len(data['users'])}</b> (bugun yangi: {sum(d==day for d in data['users'].values())})",
         f"✅ Tayyorlangan: <b>{sum(data['done'].values())}</b> (bugun: {data['days'].get(day,0)})",
-        f"⚠️ Bajarilmagan: {sum(data['failed'].values())}",
-        f"🏷 O‘z logosini qo‘shganlar: {len(data['logos'])}"]
+        f"⚠️ Bajarilmagan: {sum(data['failed'].values())}"]
     def top(title,group,name):
         rows=sorted(data[group].items(),key=lambda x:-x[1])[:8]
         if rows:lines.extend(['',f'<b>{title}</b>',*(f'{name(k)} — {n}' for k,n in rows)])
-    top('Ko‘p bosilganlar','done',lambda k:labels.get(k,k))
     top('Yuklangan saytlar','sites',str)
     if len(data['days'])>1:lines.extend(['','<b>Oxirgi 7 kun</b>',*(f'{d[8:]}.{d[5:7]} — {data["days"][d]}' for d in sorted(data['days'])[-7:])])
     return '\n'.join(lines)
