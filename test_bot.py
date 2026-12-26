@@ -108,6 +108,68 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             await store.load(tg)
             self.assertEqual(store.data['done']['mute'],4);self.assertEqual(len(store.data['users']),2);self.assertEqual(store.data['logos'],{'a':'f'})
 
+class Saver(unittest.IsolatedAsyncioTestCase):
+    """Real Telegram updates go through the real handlers; only sending is replaced."""
+    async def asyncSetUp(self):
+        import saver
+        from telegram import User
+        from telegram.ext import Application
+        self.saver=saver;saver.owners.clear();saver.messages.clear();bot.allowed.clear()
+        self.sent=[]
+        async def send(chat,what,**kw):self.sent.append((chat,what))
+        self.tg=NS(send_message=send,send_photo=send,get_me=AsyncMock(return_value=User(9,'Y',True,username='YuklaBot',can_connect_to_business=False)),
+            get_business_connection=AsyncMock(return_value=NS(id='c',user=NS(id=1),user_chat_id=1,is_enabled=True)))
+        self.app=Application.builder().token('1:x').build()
+        bot.add_handlers(self.app)
+    async def feed(self,**kw):
+        from telegram import Update
+        self.sent.clear()
+        up=Update.de_json({'update_id':1,**kw},self.app.bot)
+        for handler in self.app.handlers[0]:
+            check=handler.check_update(up)
+            if check is not None and check is not False:
+                await handler.callback(up,NS(bot=self.tg));return handler.callback
+    def msg(self,number,person=5,**kw):
+        who={'id':person,'is_bot':False,'first_name':'Ali<b>'}
+        return {'message_id':number,'date':1,'chat':{'id':5,'type':'private'},'from':who,'business_connection_id':'c',**kw}
+    async def delete(self,*ids):
+        await self.feed(deleted_business_messages={'business_connection_id':'c','chat':{'id':5,'type':'private'},'message_ids':list(ids)})
+        return list(self.sent)
+    async def test_flow(self):
+        # a link in somebody's chat must reach only the saver, never the downloader
+        self.assertIs(await self.feed(business_message=self.msg(1,text='https://www.instagram.com/reel/Abc123/')),self.saver.received)
+        self.assertEqual(self.sent,[])
+        self.assertIs(await self.feed(edited_business_message=self.msg(1,text='<x>',edit_date=2)),self.saver.received)
+        self.assertEqual([c for c,_ in self.sent],[1,1]);self.assertIn('instagram',self.sent[0][1]);self.assertIn('&lt;x&gt;',self.sent[1][1])
+        sent=await self.delete(1);self.assertEqual(len(sent),1);self.assertIn('Ali&lt;b&gt;',sent[0][1])
+        self.assertEqual(await self.delete(1),[])
+        size={'width':1,'height':1}
+        photo=[{'file_id':'s','file_unique_id':'s',**size},{'file_id':'L','file_unique_id':'L',**size}]
+        await self.feed(business_message=self.msg(2,photo=photo));self.assertEqual((await self.delete(2))[1],(1,'L'))
+        await self.feed(business_message=self.msg(3,person=1,text='meniki'));self.assertEqual(await self.delete(3),[])
+        await self.feed(business_message=self.msg(4,text='r',reply_to_message=self.msg(8,photo=photo)));self.assertEqual(await self.delete(8),[])
+        await self.feed(business_message=self.msg(5,text='a'*4096));self.assertEqual(len(await self.delete(5)),2)
+    async def test_connection(self):
+        def link(on):return {'id':'c','user':{'id':1,'is_bot':False,'first_name':'E'},'user_chat_id':1,'date':1,'is_enabled':on}
+        self.assertIs(await self.feed(business_connection=link(True)),self.saver.connected);self.assertEqual(len(self.sent),1)
+        await self.feed(business_message=self.msg(1,text='a'));self.assertTrue(self.saver.messages)
+        await self.feed(business_connection=link(False));self.assertFalse(self.saver.messages);self.assertFalse(self.saver.owners)
+    async def test_limit(self):
+        with patch.object(self.saver,'LIMIT',2):
+            for n in range(5):await self.feed(business_message=self.msg(n+1,text='a'))
+            self.assertEqual([k[2] for k in self.saver.messages],[4,5])
+        with patch.object(self.saver,'KEEP',-1):self.saver.cleanup()
+        self.assertFalse(self.saver.messages)
+    async def test_commands(self):
+        def say(text):
+            m=self.msg(1,person=1,text=text,entities=[{'type':'bot_command','offset':0,'length':len(text)}]);del m['business_connection_id'];return m
+        from telegram import User
+        self.app.bot._bot_user=User(9,'Y',True,username='YuklaBot')
+        self.assertIs(await self.feed(message=say('/ochirilgan')),self.saver.guide)
+        self.assertIn('BotFather',self.sent[0][1]);self.assertIn('@YuklaBot',self.sent[0][1])
+        self.saver.owners['c']=(1,1);self.saver.messages['c',5,1]=(9e9,'a','b',None,None)
+        self.assertIs(await self.feed(message=say('/tozala')),self.saver.clear);self.assertFalse(self.saver.messages)
+
 class Identity(unittest.IsolatedAsyncioTestCase):
     async def test_match(self):
         app=NS(bot=NS(username="yuklaaaaaa_bot",set_my_commands=AsyncMock()))

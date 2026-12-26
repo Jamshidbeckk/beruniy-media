@@ -5,7 +5,7 @@ from pathlib import Path
 ABOUT="Instagram va TikTok havolasidan video yuklaydi. Bepul."   # up to 120 characters
 # Telegram shows this as one paragraph (line breaks are lost), so keep it to a sentence or two.
 DESCRIPTION="Instagram yoki TikTok havolasini yuboring, videosini darrov yuklab beraman."
-COMMANDS=[('start','Boshlash'),('id','Mening Telegram ID raqamim')]
+COMMANDS=[('start','Boshlash'),('ochirilgan','O‘chirilgan xabarlarni ko‘rish'),('id','Mening Telegram ID raqamim')]
 
 async def about(bot):
     if (await bot.get_my_short_description()).short_description!=ABOUT:

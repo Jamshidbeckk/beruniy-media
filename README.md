@@ -1,6 +1,6 @@
 # Yukla • [@YuklaKliplarBot](https://t.me/YuklaKliplarBot)
 
-Ochiq Instagram yoki TikTok havolasini yuboring, bot videosini (rasmli postda rasmlarini) qaytaradi. Boshqa funksiya yo‘q. Oldingi montaj tugmalari `b1d5589` commitida saqlangan.
+Ochiq Instagram yoki TikTok havolasini yuboring, bot videosini (rasmli postda rasmlarini) qaytaradi. Alohida bo‘lim: o‘chirilgan xabarlar (pastda). Oldingi montaj tugmalari `b1d5589` commitida saqlangan.
 
 Render’da bot har 10 daqiqada o‘z manziliga so‘rov yuborib, uyquga ketmaydi. Zaxira sifatida `main` tarmog‘idagi `keepalive.yml` ham uni uyg‘otadi.
 
@@ -13,6 +13,10 @@ Manbani bilish uchun havolani `https://t.me/YuklaKliplarBot?start=insta` ko‘ri
 ## Guruhlar
 
 Bot guruhdagi Instagram va TikTok havolalariga videosini yuboradi, boshqa xabarlarga tegmaydi. Havolalarni ko‘rishi uchun u admin bo‘lishi yoki @BotFather → /setprivacy → Disable qilinishi kerak. Har guruhda 10 daqiqada 10 ta yuklash.
+
+## O‘chirilgan xabarlar
+
+`saver.py` yuklashdan mustaqil ishlaydi. Botni profilidagi Chat Automation orqali ulagan odamga suhbatdoshi o‘chirgan yoki tahrirlagan xabarning asl nusxasi keladi. Avval @BotFather’da Business Mode’ni yoqing. Xabarlar faqat xotirada, 7 kungacha turadi va qayta ishga tushganda o‘chadi. Bir martalik media ataylab saqlanmaydi. Buyruqlar: `/ochirilgan`, `/tozala`.
 
 ## Render orqali ishga tushirish
 

@@ -6,7 +6,7 @@ from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
 from fetch import valid,social
 from urllib.parse import quote
-import media,preview,profile,store
+import media,preview,profile,saver,store
 
 WELCOME="""📥 <b>Yukla — video yuklovchi</b>
 
@@ -161,7 +161,7 @@ async def handle(update:Update,ctx):
     if link and valid(link.group()):
         return await process(msg,uid,social(link.group().rstrip(".,!)]»"))[1])
     if source or text in ('/start','/help'):
-        return await msg.reply_text(WELCOME,parse_mode='HTML',reply_markup=Keys([[Button('➕ Guruhga qo‘shish',url=link_to('guruh','startgroup'))]]))
+        return await msg.reply_text(WELCOME,parse_mode='HTML',reply_markup=Keys([[Button('➕ Guruhga qo‘shish',url=link_to('guruh','startgroup'))],[saver.BUTTON]]))
     group=getattr(msg,'media_group_id',None)
     if group and recent.get(('album',uid),(0,None))[1]==group:return     # answer an album once
     if group:recent['album',uid]=(time.monotonic()+60,group)
@@ -191,6 +191,7 @@ async def init(app):
     print("Verified Telegram account @"+app.bot.username)
     print('Telegram preview configured' if preview.configured() else 'Telegram preview not configured',flush=True)
     print('Group messages',('all' if reads_groups else 'only as admin'),'| can join',getattr(app.bot,'can_join_groups',None),flush=True)
+    print('Business mode',getattr(app.bot.bot,'can_connect_to_business',None) if hasattr(app.bot,'bot') else None,flush=True)
     await app.bot.set_my_commands(profile.COMMANDS)
     await profile.apply(app.bot)
     if store.owner:tasks.add(asyncio.create_task(store.keep(app.bot)))
@@ -274,6 +275,14 @@ def install_klip_api():
             print('Klip API ready',flush=True)
     _updater.WebhookAppClass=KlipApp
 
+def add_handlers(app):
+    saver.install(app,allowed)
+    # UpdateType.MESSAGE: people's own chats (business messages) must never get an answer from the downloader.
+    app.add_handler(CallbackQueryHandler(handle))
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.StatusUpdate.NEW_CHAT_MEMBERS,joined))
+    app.add_handler(MessageHandler((filters.ChatType.PRIVATE | filters.ChatType.GROUPS) & filters.UpdateType.MESSAGE & ~filters.StatusUpdate.ALL,handle))
+
+UPDATES=['message','callback_query',*saver.UPDATES]
 def main():
     token=os.environ.get('BOT_TOKEN')
     if not token and os.getenv("RENDER_EXTERNAL_URL"):
@@ -281,17 +290,15 @@ def main():
         return wait_for_config()
     if not token:raise SystemExit("BOT_TOKEN muhit o‘zgaruvchisi kerak.")
     app=Application.builder().token(token).concurrent_updates(8).post_init(init).post_stop(close).build()
-    app.add_handler(CallbackQueryHandler(handle))
-    app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.StatusUpdate.NEW_CHAT_MEMBERS,joined))
-    app.add_handler(MessageHandler((filters.ChatType.PRIVATE | filters.ChatType.GROUPS) & ~filters.UpdateType.EDITED_MESSAGE & ~filters.StatusUpdate.ALL,handle))
+    add_handlers(app)
     app.add_error_handler(error)
     url=os.getenv('RENDER_EXTERNAL_URL') or os.getenv('WEBHOOK_URL')
     if url:
         secret=os.getenv('WEBHOOK_SECRET') or secrets.token_urlsafe(36)
         if not re.fullmatch('[A-Za-z0-9_-]{32,128}',secret) or not url.startswith('https://'):raise SystemExit('Webhook sozlamasini tekshiring.')
         install_klip_api()
-        app.run_webhook(listen='0.0.0.0',port=int(os.getenv('PORT','10000')),url_path='telegram',webhook_url=url.rstrip('/')+'/telegram',secret_token=secret,allowed_updates=['message','callback_query'])
-    else:app.run_polling(allowed_updates=['message','callback_query'])
+        app.run_webhook(listen='0.0.0.0',port=int(os.getenv('PORT','10000')),url_path='telegram',webhook_url=url.rstrip('/')+'/telegram',secret_token=secret,allowed_updates=UPDATES)
+    else:app.run_polling(allowed_updates=UPDATES)
 if __name__=='__main__':
     try:
         main()
