@@ -97,7 +97,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 m,up=self.message(text=text);await bot.handle(up,None);self.assertEqual(m.reply_text.call_args.args[0],bot.WELCOME)
             self.assertEqual(store.data['from'],{'insta':1})     # the first link counts
             up.effective_user.id=35;m.text='salom';await bot.handle(up,None)
-            self.assertEqual(store.data['from'],{'insta':1,'havolasiz':1});self.assertIn('insta — 1',store.report())
+            self.assertEqual(store.data['from'],{'insta':1,'havolasiz':1});self.assertIn('insta: 1',store.report())
     async def test_statistics(self):
         import store,json
         with patch.object(store,'data',store.empty()),patch.object(store,'owner',34),patch.object(store,'ready',False),patch.object(store,'message_id',None):
@@ -107,6 +107,24 @@ class Tests(unittest.IsolatedAsyncioTestCase):
                 get_file=AsyncMock(return_value=NS(download_as_bytearray=AsyncMock(return_value=bytearray(saved)))))
             await store.load(tg)
             self.assertEqual(store.data['done']['mute'],4);self.assertEqual(len(store.data['users']),2);self.assertEqual(store.data['logos'],{'a':'f'})
+
+    async def test_daily_report(self):
+        import store,time
+        old={'users':{'a':'2026-12-23'},'done':{'720':14,'mp3':1},'sites':{'Instagram':14},'failed':{'YouTube':5,'Instagram':2,'url':1},'days':{'2026-12-26':10},'from':{'havolasiz':3}}
+        tg=NS(send_message=AsyncMock())
+        evening=1798329600+16*3600+1800     # 2026-12-27 21:30 in Tashkent
+        with patch.object(store,'data',store.empty()),patch.object(store,'owner',34),patch.object(store,'ready',True),patch.object(store,'dirty',False):
+            store.merge(old)
+            with patch.object(store.time,'time',return_value=evening-3600):await store.daily(tg)
+            tg.send_message.assert_not_awaited()
+            with patch.object(store.time,'time',return_value=evening):
+                store.used(5);store.used(5)
+                await store.daily(tg);await store.daily(tg)
+                store.merge({'active':{store.today():[store.key(5),'b']},'reported':'2026-12-26'})
+                text=store.report()
+            tg.send_message.assert_awaited_once()
+            for line in ('Yuklangan: <b>14</b>','Instagram: 14 ✅ / 2 ❌','YouTube: 0 ✅ / 5 ❌','Kecha: 10','Bugun video olgan: 2'):self.assertIn(line,text)
+            self.assertEqual(store.data['reported'],'2026-12-27')
 
 class Saver(unittest.IsolatedAsyncioTestCase):
     """Real Telegram updates go through the real handlers; only sending is replaced."""

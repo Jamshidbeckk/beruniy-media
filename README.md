@@ -8,7 +8,7 @@ Render’da bot har 10 daqiqada o‘z manziliga so‘rov yuborib, uyquga ketmayd
 
 `OWNER_ID` ga bot egasining Telegram raqamini (`/id`) yozing: unga `/stat` ochiladi. Hisob egasining bot bilan suhbatida qadab qo‘yilgan `yukla-hisob.json` faylida saqlanadi, odamlar faqat xesh ko‘rinishida yoziladi. `OWNER_ID` bo‘lmasa, bular qayta ishga tushganda o‘chadi.
 
-Manbani bilish uchun havolani `https://t.me/YuklaKliplarBot?start=insta` ko‘rinishida ulashing (`insta` o‘rniga istalgan lotincha nom). `/stat` har bir manbadan kelgan yangi odamlarni ko‘rsatadi.
+Manbani bilish uchun havolani `https://t.me/YuklaKliplarBot?start=insta` ko‘rinishida ulashing (`insta` o‘rniga istalgan lotincha nom). Har kuni soat 21:00 da (Toshkent) hisobot egasiga o‘zi keladi. `/stat` har bir manbadan kelgan yangi odamlarni ko‘rsatadi.
 
 ## Guruhlar
 

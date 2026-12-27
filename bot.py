@@ -1,7 +1,7 @@
 import asyncio,logging,os,re,secrets,tempfile,time,subprocess
 from pathlib import Path
 from hashlib import sha256
-from telegram import InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, InputMediaPhoto, Update
+from telegram import BotCommandScopeChat, InlineKeyboardButton as Button, InlineKeyboardMarkup as Keys, InputMediaPhoto, Update
 from telegram.ext import Application,MessageHandler,CallbackQueryHandler,filters
 from telegram.error import TelegramError
 from fetch import valid,social
@@ -75,12 +75,15 @@ async def process(msg,uid,url,group=False):
     if len(active)>=6:return await say("Navbat band. Birozdan keyin urining.")
     active.add(uid)
     status=None;site=social(url)[0]
+    def count(what):
+        store.done(what,site)
+        if not group:store.used(uid)     # people in groups are not recorded
     try:
         key=cache_key(uid,url)
         if key in recent:
             try:
                 await send_video(msg,recent[key][1],group)
-                store.done('720',site)
+                count('720')
                 return
             except TelegramError:recent.pop(key,None)
         status=await msg.reply_text("⏳ Navbatga qo‘shildi" if slots.locked() else "⏳ Yuklanmoqda…")
@@ -92,7 +95,7 @@ async def process(msg,uid,url,group=False):
                     files=await asyncio.to_thread(media.photos,folder,url)
                     if files:
                         await send_photos(msg,files,group)
-                        store.done('photos',site)
+                        count('photos')
                         if not (folder/'has-video').exists():return
                 src,quality=await obtain(uid,msg.message_id,url,folder,status)
                 out=await asyncio.to_thread(media.convert,src,quality)
@@ -102,7 +105,7 @@ async def process(msg,uid,url,group=False):
                 if key and sent.video:
                     if len(recent)>=512:recent.pop(next(iter(recent)))
                     recent[key]=(time.monotonic()+1200,sent.video.file_id)
-        store.done(quality,site)
+        count(quality)
     except media.Notice as e:
         store.add('failed',site or 'url')
         await say(str(e))
@@ -193,6 +196,9 @@ async def init(app):
     print('Group messages',('all' if reads_groups else 'only as admin'),'| can join',getattr(app.bot,'can_join_groups',None),flush=True)
     print('Business mode',getattr(app.bot.bot,'can_connect_to_business',None) if hasattr(app.bot,'bot') else None,flush=True)
     await app.bot.set_my_commands(profile.COMMANDS)
+    if store.owner:
+        try:await app.bot.set_my_commands([('stat','Statistika'),*profile.COMMANDS],scope=BotCommandScopeChat(store.owner))
+        except TelegramError as e:logging.warning('Owner commands: %s',type(e).__name__)
     await profile.apply(app.bot)
     if store.owner:tasks.add(asyncio.create_task(store.keep(app.bot)))
     if os.getenv('RENDER_EXTERNAL_URL'):

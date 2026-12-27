@@ -5,7 +5,7 @@ from io import BytesIO
 
 NAME='yukla-hisob.json'
 owner=int(os.getenv('OWNER_ID') or 0)
-def empty():return {'users':{},'done':{},'sites':{},'failed':{},'days':{},'logos':{},'from':{},'groups':{}}
+def empty():return {'users':{},'done':{},'sites':{},'failed':{},'days':{},'logos':{},'from':{},'groups':{},'active':{},'reported':''}
 data=empty()
 ready=False      # nothing is written before the saved file has been read, or it would be lost
 dirty=False
@@ -30,13 +30,22 @@ def done(action,site=''):
     add('done',action);add('days',today())
     if site:add('sites',site)
 
+def used(uid):
+    """Somebody got a video in a private chat today; only a week is kept."""
+    global dirty
+    people=data['active'].setdefault(today(),[])
+    if key(uid) not in people:people.append(key(uid));dirty=True
+
 def merge(saved):
     for group in ('done','sites','failed','days','from'):
         for name,n in saved.get(group,{}).items():data[group][name]=data[group].get(name,0)+n
     data['users']={**data['users'],**saved.get('users',{})}
     data['groups']={**data['groups'],**saved.get('groups',{})}
     data['logos']={**saved.get('logos',{}),**data['logos']}
+    for day,people in saved.get('active',{}).items():data['active'][day]=sorted({*people,*data['active'].get(day,[])})
+    data['reported']=max(data['reported'],saved.get('reported',''))
     for day in sorted(data['days'])[:-60]:data['days'].pop(day)
+    for day in sorted(data['active'])[:-7]:data['active'].pop(day)
 
 async def load(bot):
     global ready,message_id
@@ -68,25 +77,38 @@ async def save(bot):
         raise
 CAPTION='📊 Botning hisob fayli. O‘chirmang: statistika shu yerda saqlanadi.'
 
+REPORT_HOUR=21   # Tashkent
+async def daily(bot):
+    """One report every evening. The date is saved, so a restart does not send it again."""
+    global dirty
+    if not ready or data['reported']==today() or time.gmtime(time.time()+5*3600).tm_hour<REPORT_HOUR:return
+    await bot.send_message(owner,report(),parse_mode='HTML')
+    data['reported']=today();dirty=True
+
 async def keep(bot):
     while owner:
         try:
             if not ready:await load(bot)
+            await daily(bot)
             await save(bot)
         except Exception as e:logging.warning('Statistics: %s %s',type(e).__name__,str(e)[:100])
         await asyncio.sleep(120)
 
 def report():
-    day=today()
-    lines=['📊 <b>Yukla statistikasi</b>','',
-        f"👥 Odamlar: <b>{len(data['users'])}</b> (bugun yangi: {sum(d==day for d in data['users'].values())})",
-        f"💬 Guruhlar: <b>{len(data['groups'])}</b>",
-        f"✅ Tayyorlangan: <b>{sum(data['done'].values())}</b> (bugun: {data['days'].get(day,0)})",
-        f"⚠️ Bajarilmagan: {sum(data['failed'].values())}"]
-    def top(title,group,name):
-        rows=sorted(data[group].items(),key=lambda x:-x[1])[:8]
-        if rows:lines.extend(['',f'<b>{title}</b>',*(f'{name(k)} — {n}' for k,n in rows)])
-    top('Qayerdan kelgan','from',str)
-    top('Yuklangan saytlar','sites',str)
-    if len(data['days'])>1:lines.extend(['','<b>Oxirgi 7 kun</b>',*(f'{d[8:]}.{d[5:7]} — {data["days"][d]}' for d in sorted(data['days'])[-7:])])
+    day=today();yesterday=time.strftime('%Y-%m-%d',time.gmtime(time.time()-19*3600))
+    videos=sum(data['done'].get(k,0) for k in ('720','360','photos'))     # the removed editing functions are left out
+    fails={('Boshqa havola' if k=='url' else k):n for k,n in data['failed'].items()}
+    good=dict(data['sites'])
+    if videos>sum(good.values()):good['Boshqa havola']=videos-sum(good.values())
+    lines=[f'📊 <b>Yukla statistikasi</b>, {day[8:]}.{day[5:7]}','',
+        f"👥 Odamlar: <b>{len(data['users'])}</b>",
+        f"• Bugun yangi: {sum(d==day for d in data['users'].values())}",
+        f"• Bugun video olgan: {len(data['active'].get(day,[]))}",
+        f"💬 Guruhlar: <b>{len(data['groups'])}</b>",'',
+        f"📥 Yuklangan: <b>{sum(good.values())}</b>",
+        *(f'• {k}: {good.get(k,0)} ✅ / {fails.get(k,0)} ❌' for k in sorted({*good,*fails},key=lambda k:(-good.get(k,0),k))),'',
+        '📅 <b>Kunlar bo‘yicha</b>',f"• Bugun: {data['days'].get(day,0)}",f"• Kecha: {data['days'].get(yesterday,0)}",
+        f"• Oxirgi 7 kun: {sum(n for d,n in data['days'].items() if d>time.strftime('%Y-%m-%d',time.gmtime(time.time()+5*3600-7*86400)))}"]
+    sources=sorted(data['from'].items(),key=lambda x:-x[1])[:8]
+    if sources:lines.extend(['','🔗 <b>Qayerdan kelgan</b>',*(f'• {k}: {n}' for k,n in sources)])
     return '\n'.join(lines)
