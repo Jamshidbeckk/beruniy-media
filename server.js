@@ -6,7 +6,7 @@ const rooms=new Map(),ips=new Map();let all=0,nid=1;const top=new Map();
 const num=(v,a,b,d=2)=>typeof v==='number'&&isFinite(v)?+Math.min(b,Math.max(a,v)).toFixed(d):0;
 const nom=v=>typeof v==='string'?v.replace(/[^\p{L}\p{N} _.‘’'-]/gu,'').trim().slice(0,16):'';
 const kod=v=>typeof v==='string'&&/^[a-z0-9]{3,12}$/.test(v)?v:null;
-const toza=q=>{const o={x:num(q.x,-1000,1000),z:num(q.z,-1000,1000),h:num(q.h,-999,999,3),v:num(q.v,-70,70,1),c:num(q.c,0,30,0),k:num(q.k,0,20,0),n:nom(q.n)};
+const toza=q=>{const o={x:num(q.x,-9000,9000),z:num(q.z,-9000,9000),h:num(q.h,-999,999,3),v:num(q.v,-70,70,1),c:num(q.c,0,30,0),k:num(q.k,0,20,0),n:nom(q.n)};
  if(typeof q.r==='string'&&/^[0-9A-Z]{8}$/.test(q.r))o.r=q.r;
  if(Array.isArray(q.s))o.s=[num(q.s[0],0,20,0),num(q.s[1],0,1e6,0)];
  if(q.u&&typeof q.u==='object')o.u={id:num(q.u.id,1,1e9,0),t:q.u.t==='q'?'q':'p',i:num(q.u.i,0,20,0),q:num(q.u.q,-999,60,1)};
