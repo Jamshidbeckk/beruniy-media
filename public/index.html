@@ -129,9 +129,97 @@ svg{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-l
 <div id="rep" hidden><b id="rp-t"></b><div><button id="rp-x">Yopish</button><button id="rp-q">Qayta</button><button id="rp-v">Videoga yozish</button><button id="rp-s" class="a" hidden>Videoni saqlash</button></div></div><div id="tur" hidden role="dialog" aria-label="Qo‘llanma"><i></i><div><p id="tut"></p><b id="tun"></b><button id="tub">Keyingi</button></div></div><div id="foto" hidden><div class="fb"><button id="f-x">Yopish</button><button id="f-t">Kun</button><button id="f-f">Filtr</button></div><button id="f-o" aria-label="Suratga olish"></button><div id="f-r" hidden role="dialog" aria-label="Tayyor surat"><img id="f-i" alt="Olingan surat"><div class="fb"><button id="f-q">Yana olish</button><button id="f-s" class="a">Saqlash yoki ulashish</button></div></div></div><div id="modes" hidden role="dialog" aria-label="Poyga va drift"><div><h2 id="md-h">Poyga va drift</h2><div id="mlist" class="pn"></div><button id="md-x">Yopish</button></div></div>
 <div id="big" hidden role="dialog" aria-label="Beruniy xaritasi"><canvas id="bc"></canvas><div id="mt"><b>Beruniy tumani</b><span id="ms"></span></div><div id="ma">© OpenStreetMap</div>
 <div id="mfl"></div><button id="m-g" hidden>Yo‘lga chiqish</button><button id="m-x" aria-label="Xaritani yopish"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button><button id="m-p" aria-label="Yaqinlashtirish"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button id="m-m" aria-label="Uzoqlashtirish"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button id="m-me" aria-label="Mening joyim"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button id="m-c" hidden>Belgini olish</button></div>
+<style id="neon-menu">#menu{--ac:#42fff4;--ti:#10182bf2;--pad:2.4vw;--box:linear-gradient(120deg,#202847f7,#0d1029f7);display:block;background:linear-gradient(90deg,#060923ea,transparent 49%),linear-gradient(#060821f5,transparent 41%,transparent 60%,#070820fc)}
+#menu .pl,#menu #ls{display:contents}
+#menu .tb,#menu .nm,#menu .driver,#menu .tools,#menu .jobs,#menu .activeJob,#menu .dock,#menu #b-fs{position:absolute;left:var(--pad);padding:0;margin:0}
+#menu .tb{top:4%;display:block}
+#menu h1{font:1000 3.05vw/1 system-ui;letter-spacing:-.045em}
+#menu h1 i{color:white;font-style:normal}
+#menu .lg{display:none}
+#menu h1:before{content:"";width:.65em;height:.76em;transform:skew(-20deg);background:linear-gradient(90deg,#18f6ff 39%,transparent 39% 58%,#ae63ff 58%)}
+#menu #rek{background:none;color:var(--ac);border:none;padding:4px 0;font-size:clamp(11px,1.55vw,21px);display:block}
+#menu #b-fs{inset:3vh 2vw auto auto;width:5vw;height:5vw;max-height:10vh;justify-content:center;padding:0}
+#menu #b-fs span{display:none}
+#menu .tools{right:8vw;left:auto;top:3%;display:flex;gap:1vw;height:10%}
+#menu .driver{top:calc(6% + 4.8vw);width:26%;height:min(13%,6.8vw)}
+#menu #b-prof{width:100%;height:100%;align-content:center;gap:2px;border-radius:10px;padding:0 .9vw;background:#0a1131da}
+#menu #b-prof b,#menu #b-prof small,#menu #gs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+#menu #b-prof b{font-size:clamp(10px,1.5vw,22px)}
+#menu #b-prof small{font-size:clamp(9px,1.16vw,17px)}
+#menu #b-prof i{height:3px}
+#menu .nm{top:15%;left:64%;transform:translateX(-50%);gap:0;width:max-content;max-width:56%;justify-items:center}
+#menu .gp{background:#080d27dc;border-radius:40px;border:1px solid #c7ceff99;gap:0}
+#menu .gp button{background:none;border:none;height:clamp(35px,11vh,72px);min-width:4vw;padding:0 1vw}
+#menu #t-tyun svg{display:none}
+#menu #mn{font:850 clamp(15px,2.5vw,40px)/1 system-ui;text-transform:uppercase;display:block}
+#menu #md{display:block;color:#becaf0;font-size:clamp(9px,1.15vw,16px)}
+#menu #t-raq{height:auto;margin-top:5px}
+#menu #t-raq canvas{width:min(13vw,150px);height:auto}
+#menu #yh{position:absolute;top:100%;background:#080b23}
+#menu .jobs{top:33%;bottom:19%;width:26%;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:1.6vh}
+#menu .activeJob{top:69%;left:64%;transform:translateX(-50%);max-width:64%;width:max-content}
+#menu #r-h{padding:5px 12px;min-height:32px;font-size:clamp(11px,1.6vw,17px);background:#33200af5}
+#menu .dock{right:var(--pad);bottom:3%;height:12.5%;display:grid;grid-template-columns:1fr 1fr 1.26fr 1.88fr;gap:1.3vw}
+#menu #ls .kt,#menu #ls #go{border:1px solid #a0abe2aa;background:var(--box);min-height:0!important;border-radius:clamp(10px,1.4vw,20px);gap:1vw;justify-content:center;padding:0 1vw;box-shadow:0 6px 15px #04051b55;color:white;grid-column:auto}
+#menu #ls .kt b{font:750 clamp(12px,1.9vw,30px)/1.08 system-ui}
+#menu #ls .kt svg{width:clamp(16px,2.6vw,39px);height:auto;flex:none;color:#dce6ff}
+#menu #ls .kt small{display:none}
+#menu #ls .jobs .kt{justify-content:start;padding:0 1.6vw;gap:1.4vw}
+#menu #ls .jobs b{font-size:clamp(14px,2.18vw,33px)}
+#menu #ls .jobs svg{width:3.7vw;color:var(--ac)}
+#menu #ls .jobs small{display:block;font-size:clamp(9px,1.35vw,18px);color:#c8ceef}
+#menu #ls #r-t{border:2px solid var(--ac);background:linear-gradient(110deg,#07445afa,#061c32fa);box-shadow:0 0 15px #00eaff55,inset 0 0 16px #04fff638}
+#menu #ls #r-k svg{color:#ffd059}
+#menu #ls #r-p{border-color:#c28cff}
+#menu #ls #r-p svg{color:#d4b2ff}
+#menu #ls #go{background:linear-gradient(110deg,#53fff1,#00e7f2);color:#061326;border:2px solid #bcfff9;box-shadow:0 0 21px #09fff955;text-align:center}
+#menu #gt{font:italic 900 clamp(14px,2.65vw,44px)/1 system-ui!important;text-transform:uppercase;letter-spacing:-.05em}
+#menu #gs{font-size:clamp(9px,1.2vw,16px);color:#143450;max-width:26vw}
+#menu #ls #go svg{width:2.8vw;color:inherit;flex:none}
+#menu #ls .tools .kt b{font-size:clamp(12px,1.55vw,22px)}
+#menu button:active{filter:brightness(1.38)}
+#menu .pl:has(#sub:not([hidden])){display:block;position:absolute;inset:0 auto 0 0;width:min(400px,100vw);height:100%;max-height:none;background:#090e24fa;z-index:4;box-shadow:0 0 0 110vw #03061a4d}
+#menu .bh{background:#090e24}
+#menu:has(#sub:not([hidden])) .tb,#menu:has(#sub:not([hidden])) .nm,#menu:has(#sub:not([hidden])) #b-fs{visibility:hidden}
+@media(orientation:landscape) and (min-aspect-ratio:2/1){#menu .driver{top:17%}#menu .jobs{top:32%}#menu #ls .jobs small{font-size:1.22vw}#menu #ls .jobs b{font-size:2.04vw}}
+@media(orientation:portrait){
+#menu{--pad:3.5vw;background:linear-gradient(#070920fa,transparent 40%,#07091b 69%)}
+#menu .tb{top:2.5%}#menu h1{font-size:5.2vw}
+#menu #rek{position:fixed;right:3vw;top:2%;font-size:3vw;max-width:28vw;white-space:normal;text-align:right}
+#menu .driver{width:43%;top:9%;height:7.5%}
+#menu #b-prof{padding:0 2vw}
+#menu #b-prof b{font-size:3vw}#menu #b-prof small{font-size:2.25vw}
+#menu .tools{top:9%;right:3.5vw;width:48vw;height:7.5%}
+#menu #ls .tools .kt{flex:1;flex-direction:column}
+#menu #ls .tools .kt b{font-size:2.9vw}
+#menu #b-fs{top:19%;width:9vw;height:9vw}
+#menu .nm{top:18%;left:50%;max-width:77%}
+#menu .gp button{height:6vh;min-width:10vw;padding:0 3vw}
+#menu #mn{font-size:4vw}
+#menu #t-raq{position:fixed;top:34vh}
+#menu #t-raq canvas{width:25vw}
+#menu .activeJob{top:56%;left:50%;max-width:96vw}
+#menu .jobs,#menu .dock{left:3.5vw;width:93vw;grid-template-columns:repeat(3,minmax(0,1fr));gap:2vw}
+#menu .jobs{top:62%;bottom:26%;grid-template-rows:1fr}
+#menu #ls .jobs .kt,#menu #ls .dock .kt{flex-direction:column;justify-content:center;text-align:center;gap:.7vh}
+#menu #ls .jobs .kt small{display:none}
+#menu #ls .jobs .kt b,#menu #ls .dock .kt b{font-size:clamp(11px,3.2vw,20px)}
+#menu #ls .jobs svg,#menu #ls .dock svg{width:min(7vw,4vh)}
+#menu .dock{bottom:2%;height:22.5%;grid-template-rows:1fr 1fr}
+#menu #ls #go{grid-column:1/-1}
+#menu #gt{font-size:5.4vw!important}
+#menu #gs{max-width:75vw;font-size:3vw}
+#menu #ls #go svg{width:6vw}
+}
+#menu #b-prof b{font-size:clamp(10px,1.37vw,21px)}
+#menu #b-prof small{color:#a6d4f4}
+#menu #ls #r-h{background:#33200af5;font-size:clamp(11px,1.6vw,17px)}
+@media(orientation:landscape){#menu .activeJob{top:72%}}
+@media(orientation:portrait){#menu #b-prof b{font-size:2.6vw}#menu #b-prof small{font-size:2.65vw}#menu #ls #r-h{min-height:0;padding:6px 10px}}
+</style>
 <div id="menu"><button id="b-fs" aria-label="To‘liq ekran" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>To‘liq ekran</span></button><div class="tb"><h1><svg class="lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l3.200 4.200 5.200-.6-.6 5.200L24 13l-4.200 3.200.6 5.200-5.200-.6L12 25l-3.200-4.200-5.200.6.6-5.200L0 13l4.200-3.200-.6-5.200 5.200.6z" transform="translate(1.500 .3) scale(.875)"/><circle cx="12" cy="11.700" r="3.200"/></svg><span>Beruniy <i>ko‘chalari</i></span></h1><div class="t" id="rek"></div></div>
-<div class="nm"><b id="mn"></b><small id="yh" hidden>Model yuklanmoqda…</small><div class="gp"><button id="p0" aria-label="Oldingi mashina"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><button id="t-tyun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/></svg><span id="md"></span></button><button id="p1" aria-label="Keyingi mashina"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button></div><button id="t-raq"><canvas id="rqc" width="493" height="107"></canvas></button></div>
-<div class="pl"><div id="ls"><button id="go"><span><span id="gt">Yuklanmoqda…</span><small id="gs"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 7-7 7M13 5l7 7-7 7"/></svg></button><button id="b-prof"><b id="bp-1"></b><small id="bp-2"></small><i><u id="bp-3"></u></i></button><button id="r-h" hidden></button><button id="r-t" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v12H3zM9 8V5h6v3M3 13h18"/></svg><span><b>Ishlar</b><small>Taksi, yuk, avtobus</small></span></button><button id="r-k" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c4-1.500 6-1 8 1 2-2 4-2.500 8-1v14c-4-1.500-6-1-8 1-2-2-4-2.500-8-1zM12 6v14"/></svg><span><b>Hikoya</b><small></small></span></button><button id="r-p" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3M5 4h14l-3 4.500 3 4.500H5"/></svg><span><b>Poyga</b><small>Trassa va drift</small></span></button><button id="t-rey" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3.500 3.500 0 100 7 3.500 3.500 0 000-7M2.500 20c0-6 13-6 13 0M16 5.500a3 3 0 010 6M18 15c2.500.6 3.500 2.500 3.500 5"/></svg><span><b>Onlayn</b><small>Do‘stlar bilan birga</small></span></button><button id="m-gar" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/></svg><span><b>Garaj</b><small>Tyuning va narxlar</small></span></button><button id="m-joy" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c5-6 7-9 7-12a7 7 0 10-14 0c0 3 2 6 7 12M12 6.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5"/></svg><span><b>Joylar</b><small>Shahar va qishloq</small></span></button><button id="m-xz" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-4 8 4v13M9 21v-6h6v6M8 11h.01M12 11h.01M16 11h.01"/></svg><span><b>Xizmatlar</b><small>Uy, bozor, o‘quv</small></span></button><button id="m-soz" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/></svg><span><b>Sozlamalar</b><small>Rul, hujjatlar</small></span></button></div>
+<div class="nm"><small id="yh" hidden>Model yuklanmoqda…</small><div class="gp"><button id="p0" aria-label="Oldingi mashina"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><button id="t-tyun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/></svg><span><b id="mn"></b><small id="md"></small></span></button><button id="p1" aria-label="Keyingi mashina"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button></div><button id="t-raq"><canvas id="rqc" width="493" height="107"></canvas></button></div>
+<div class="pl"><div id="ls"><div class="tools"><button id="m-joy" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c5-6 7-9 7-12a7 7 0 10-14 0c0 3 2 6 7 12M12 6.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5"/></svg><span><b>Joylar</b><small>Shahar va qishloq</small></span></button><button id="m-xz" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V8l8-4 8 4v13M9 21v-6h6v6M8 11h.01M12 11h.01M16 11h.01"/></svg><span><b>Xizmatlar</b><small>Uy, bozor, o‘quv</small></span></button></div><div class="driver"><button id="b-prof"><b id="bp-1"></b><small id="bp-2"></small><i><u id="bp-3"></u></i></button></div><div class="jobs"><button id="r-t" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v12H3zM9 8V5h6v3M3 13h18"/></svg><span><b>Ishlar</b><small>Taksi, yuk, avtobus</small></span></button><button id="r-k" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5c4-1.500 6-1 8 1 2-2 4-2.500 8-1v14c-4-1.500-6-1-8 1-2-2-4-2.500-8-1zM12 6v14"/></svg><span><b>Hikoya</b><small></small></span></button><button id="r-p" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3M5 4h14l-3 4.500 3 4.500H5"/></svg><span><b>Poyga va drift</b><small>Trassani tanlang</small></span></button></div><div class="activeJob"><button id="r-h" hidden></button></div><div class="dock"><button id="m-gar" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l9-5 9 5v12M7 21v-8h10v8M7 17h10"/></svg><span><b>Garaj</b><small>Tyuning va narxlar</small></span></button><button id="t-rey" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3.500 3.500 0 100 7 3.500 3.500 0 000-7M2.500 20c0-6 13-6 13 0M16 5.500a3 3 0 010 6M18 15c2.500.6 3.500 2.500 3.500 5"/></svg><span><b>Onlayn</b><small>Do‘stlar bilan birga</small></span></button><button id="m-soz" class="kt" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/></svg><span><b>Sozlamalar</b><small>Rul, hujjatlar</small></span></button><button id="go"><span><span id="gt">Yuklanmoqda…</span><small id="gs"></small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5l7 7-7 7M13 5l7 7-7 7"/></svg></button></div></div>
 <div id="sub" hidden><div class="bh"><button id="bk" aria-label="Orqaga"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><b id="bt"></b></div>
 <div id="w-tyun" class="pn" hidden><div id="gc"></div><div class="col" id="col"></div><div class="xs" id="xs"></div><div class="pn" id="p-tyun"></div></div>
 <div id="p-joy" class="pn" hidden></div>
@@ -596,7 +684,7 @@ const TONG={...TM[1],L:nrm([.78,.3,.36]),h:V3(1,.72,.5),z:V3(.22,.36,.66),N:.15}
 let havS=LS.get('havo',0);let fasl=LS.get('fasl',0),qor=0;const FSN=['Taqvim bo‘yicha','Bahor','Yoz','Kuz','Qish'],fs=()=>fasl||[4,4,1,1,1,2,2,2,3,3,3,4][new Date().getMonth()],FD=[430,250,120,230,78];
 let fsO=0;function barg(){const f=fs();if(fsO===f)return;fsO=f;qor=f===4?.7:0;const w=f===4;if(LEAF.w===w)return;LEAF.w=w;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,LEAF.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,w?LEAF.b:LEAF.a);gl.generateMipmap(gl.TEXTURE_2D);gl.activeTexture(gl.TEXTURE0)}barg();
 let tm=LS.get('vaqt2',3),E=structuredClone(TM[tm>2?0:tm]);const HN=['Ochiq havo','Yomg‘ir yog‘yapti','Chang bo‘roni! Sekinroq yuring','Qor yog‘yapti. Yaxmalakdan ehtiyot bo‘ling','Tuman tushdi. Farani yoqing'];
-const MQ={...TM[1]};function envD(){if(!play){const q=pl.h+2.3;MQ.L=nrm([sin(q),.42,cos(q)]);return MQ}let D;if(tm<3)D=TM[tm];else{let i=0;while(KEY[i+1][0]<soat)i++;const a=KEY[i][1],b=KEY[i+1][1],t=(soat-KEY[i][0])/(KEY[i+1][0]-KEY[i][0]);D={N:lerp(a.N,b.N,t)};for(const k of['L','S','A','g','h','z'])D[k]=a[k].map((v,j)=>lerp(v,b[k][j],t))}
+const MQ={...TM[1],h:V3(.52,.31,.8),z:V3(.05,.09,.28),N:.65};function envD(){if(!play){const q=pl.h+2.3;MQ.L=nrm([sin(q),.42,cos(q)]);return MQ}let D;if(tm<3)D=TM[tm];else{let i=0;while(KEY[i+1][0]<soat)i++;const a=KEY[i][1],b=KEY[i+1][1],t=(soat-KEY[i][0])/(KEY[i+1][0]-KEY[i][0]);D={N:lerp(a.N,b.N,t)};for(const k of['L','S','A','g','h','z'])D[k]=a[k].map((v,j)=>lerp(v,b[k][j],t))}
 if(!hav)return D;const n=1-D.N*.85,o={N:max(D.N,hav===2?.1:.25),L:D.L,A:D.A.map(v=>v*.9),g:D.g,S:D.S.map(v=>v*(hav===1?.3:hav===4?.22:hav===3?.5:.45))},H=[0,[.5,.55,.6],[.8,.62,.4],[.72,.76,.82],[.68,.7,.72]][hav],Z=[0,[.3,.34,.4],[.6,.47,.31],[.5,.56,.64],[.6,.62,.65]][hav];o.h=H.map((v,j)=>lerp(D.h[j],v*n,.85));o.z=Z.map((v,j)=>lerp(D.z[j],v*n,.85));return o}
 function sky2(dt){if(tm===3){soat+=dt/28;if(soat>=24)soat-=24}havT-=dt;if(havS){havT=60;if(hav!==havS-1){hav=havS-1;if(play)msg(HN[hav],2)}}else if(havT<0){{const u=Math.random();hav=hav?0:fsO===4?(u<.65?3:4):fsO===2?(u<.7?2:1):fsO===3?(u<.6?1:4):u<.85?1:2}havT=hav?rr(45,80):rr(120,220);if(play)msg(HN[hav],2)}wet+=clamp((hav===1?1:0)-wet,-dt*.03,dt*.12);fogD+=(FD[hav]-fogD)*min(1,dt*.5);if(fsO===4)qor+=clamp((hav===3?1:.6)-qor,-dt*.004,dt*.03);else qor=max(0,qor-dt*.05)}
 
@@ -816,7 +904,7 @@ gl.bindFramebuffer(gl.FRAMEBUFFER,KZ.f);gl.viewport(0,0,KZ.w,KZ.h);gl.clear(gl.D
 for(const c of tr){if(hypot(c.x-pl.x,c.z-pl.z)>120||!vis(VP,{x:c.x,y:.8,z:c.z,r:3}))continue;draw(PM,MT[c.t],TR(c.x,.12,c.z,c.h),c.k)}if(wk&&wk.kv)for(const f of wk.kv)draw(PM,MT[f.t],TR(f.x,.12,f.z,f.h),f.k);for(const o of peers.values())draw(PM,MT[o.c],TR(o.x,.12,o.z,o.h),pLin(o));gl.uniformMatrix4fv(u.M,false,ID);for(const c of chunks)if(hypot(c.x-e[0],c.z-e[2])<c.r+190&&vis(VP,c)){gl.bindVertexArray(c.va);gl.drawArrays(gl.TRIANGLES,0,c.n)}for(const m of[ground]){gl.bindVertexArray(m.va);gl.drawArrays(gl.TRIANGLES,0,m.n)}
 gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,KZ.t);gl.activeTexture(gl.TEXTURE0)}
 let mA=.66;const burch=u=>{mA=.66;let bor=0;const r=W<H?8.7:6.6;for(const a of[.66,-.66,2.5,-2.5,1.57,-1.57]){let ok=1;for(const o of[-.34,0,.34])for(let i=3;i<=r+1;i+=.6)if(oc(pl.x+sin(pl.h+a+o)*i,pl.z+cos(pl.h+a+o)*i)&6)ok=0;if(ok){mA=a;bor=1;break}}if(!bor&&!u){const q=near(pl.x,pl.z,ALL);pl.x=q.x-q.dz*q.e.w*.2;pl.z=q.z+q.dx*q.e.w*.2;pl.h=atan2(q.dx,q.dz);return burch(1)}ang=pl.h+mA;ot=9};function render(dt){const C=CAR[ci],[fx,fz]=fwd(pl.h);let t,fov=1.050,base=null;ot+=play?dt:0;if(play&&ot>1.6&&hypot(pl.vx,pl.vz)>2){const e=exp(-dt*2.6);oy*=e;op*=e}
-if(!play){ot+=dt;if(ot>2){let d=pl.h+mA+.34*sin(time*.2)-ang;d=atan2(sin(d),cos(d));ang+=d*min(1,dt*1.3)}const lw=W>=H,r=lw?6.6:8.7,cw=cv.clientWidth;ey=[pl.x+sin(ang)*r,1.55+op*4,pl.z+cos(ang)*r];fov=lw?.78:.95;t=[pl.x,.75,pl.z];const hh=2*r*tan(fov/2);if(lw){const k=.5*(cw>720?384:330)/cw*hh*W/H;t[0]+=cos(ang)*k;t[2]-=sin(ang)*k;t[1]=1.4}else t[1]=.75-.115*hh}
+if(!play){ot+=dt;if(ot>2){let d=pl.h+mA+.34*sin(time*.2)-ang;d=atan2(sin(d),cos(d));ang+=d*min(1,dt*1.3)}const lw=W>H,r=lw?6.6:8.7;ey=[pl.x+sin(ang)*r,1.55+op*4,pl.z+cos(ang)*r];fov=2*Math.atan(Math.max(lw?5.15:7.7,(lw?8.85:6.15)*H/W)/(2*r));t=[pl.x,.82,pl.z]}
 else if(wl){t=wlCam(dt);fov=W<H?1.2:1}
 else if(cam===3){const a=sin(pl.h),b=cos(pl.h),Z=SL[ci]?.e||[.36,1.17,-.1],q=Z[0],z=Z[2];{const hz=z-clamp(pl.ax,-9,9)*.006,hq=q-clamp(pl.ay,-9,9)*.005;ey=[pl.x+a*hz+b*hq,pl.y+pl.hv+Z[1]-pl.pit*z,pl.z+b*hz-a*hq]}const c=cos(oy),d=sin(oy);t=[ey[0]+(fx*c+fz*d)*10,ey[1]-(W>H?1.7:1.2)-op*6,ey[2]+(fz*c-fx*d)*10];fov=W>H?1.02:1.3}
 else if(cam===2){ey=[pl.x+fx*.55,pl.y+C.h+.12,pl.z+fz*.55];{const c=cos(oy),d=sin(oy);t=[ey[0]+(fx*c+fz*d)*10,ey[1]-.6-op*6,ey[2]+(fz*c-fx*d)*10]}fov=1.200}
@@ -825,7 +913,9 @@ base=ey;{const c=cos(oy),d=sin(oy),x=ey[0]-pl.x,z=ey[2]-pl.z,q=(1-.35*max(0,op))
 let k=1;for(let i=1;i<=6;i++){const u=i/6,X=lerp(pl.x,ey[0],u),Z=lerp(pl.z,ey[2],u);if(ey[1]<5&&oc(X,Z)&2){k=max(.45,(i-1)/6);break}}if(k<1){ey[1]=max(ey[1],pl.y+3.7+(1-k)*2.5);ey[0]=lerp(pl.x,ey[0],k);ey[2]=lerp(pl.z,ey[2],k)}
 const f=max(0,cos(oy))*3.5;t=[pl.x+fx*f,pl.y+1.15,pl.z+fz*f];nZ+=(nOn-nZ)*min(1,dt*4);fov=1.020+min(abs(pl.v),46)*.0048+nZ*.13;if(W<H)fov+=.12}
 if(shk>0){shk=max(0,shk-dt*2.6);const k=shk*shk*.5;t[0]+=(Math.random()-.5)*k;t[1]+=(Math.random()-.5)*k;t[2]+=(Math.random()-.5)*k}const D=wl&&wl.in?TM[0]:envD(),e=wl&&wl.in?1:1-exp(-dt*(tm<3?2.5:1.2));for(const k of['L','S','A','g','h','z'])for(let i=0;i<3;i++)E[k][i]=lerp(E[k][i],D[k][i],e);E.N=lerp(E.N,D.N,e);const L=nrm(E.L);
-if(play&&AV&&AV.st>2&&AV.st<5){const E=AV.u.find(q=>q.k==='e'),a=E.h+PI-.62+oy,d=12.5+op*4;ey=[E.x+sin(a)*d,5+op*5,E.z+cos(a)*d];t=[E.x,1.1,E.z];fov=.95}if(FT){[ey,t]=fotoC();fov=.9}if(REP){[ey,t]=repC();fov=.86}if(window.__o?.KM){const q=__o.KM;ey=q.slice(0,3);t=q.slice(3);fov=.95}const V=look(ey,t),pr=persp(fov,W/H,play&&cam===3||wl?.07:.35,2300),VP=mul(pr,V);VPm.m=VP;
+if(play&&AV&&AV.st>2&&AV.st<5){const E=AV.u.find(q=>q.k==='e'),a=E.h+PI-.62+oy,d=12.5+op*4;ey=[E.x+sin(a)*d,5+op*5,E.z+cos(a)*d];t=[E.x,1.1,E.z];fov=.95}if(FT){[ey,t]=fotoC();fov=.9}if(REP){[ey,t]=repC();fov=.86}if(window.__o?.KM){const q=__o.KM;ey=q.slice(0,3);t=q.slice(3);fov=.95}const V=look(ey,t),pr=persp(fov,W/H,play&&cam===3||wl?.07:.35,2300);
+if(!play&&!FT&&!REP){pr[8]=W>H?-.28:0;pr[9]=W>H?.01:-.29}
+const VP=mul(pr,V);VPm.m=VP;
 /* soya */
 let SM=ID;if(shOn){const c=wl?[wl.x,0,wl.z]:[pl.x+fx*22*(play?1:0),0,pl.z+fz*22*(play?1:0)],sz=play?62:26,x=nrm(crs([0,1,0],L)),y=crs(L,x),st=2*sz/SZ,a=round(dt3(c,x)/st)*st,b=round(dt3(c,y)/st)*st,d=dt3(c,L),o=[0,1,2].map(i=>x[i]*a+y[i]*b+L[i]*d);SM=mul(ortho(sz,1,420),look([o[0]+L[0]*210,o[1]+L[1]*210,o[2]+L[2]*210],o));
 gl.bindFramebuffer(gl.FRAMEBUFFER,smF);gl.viewport(0,0,SZ,SZ);gl.clear(gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(2,3);gl.useProgram(PD.p);gl.uniform1i(PD.u.uLf,3);gl.uniformMatrix4fv(PD.u.VP,false,SM);gl.uniformMatrix4fv(PD.u.M,false,ID);for(const c of chunks)if(vis(SM,c)){gl.bindVertexArray(c.va);gl.drawArrays(gl.TRIANGLES,0,c.n)}dyn(PD,null,75);gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
@@ -894,7 +984,7 @@ if(d<.3){fr.push(d);if(fr.length>70){const a=fr.reduce((x,y)=>x+y)/70;fr=[];if(a
 
 /* ---------- boshqaruv ---------- */
 function garaj(){const c=CAR[ci];setTimeout(rqB,0);$('mn').textContent=c.n;$('md').textContent='Garaj '+(GAR.indexOf(ci)+1)+' / '+GAR.length;yukla(ci);holat();$('gc').childElementCount||GAR.forEach(i=>{const b=document.createElement('button');b.textContent=CAR[i].n;b.dataset.i=i;b.onclick=()=>{ci=i;garaj()};$('gc').append(b)});for(const b of $('gc').children){const q=+b.dataset.i===ci;b.setAttribute('aria-pressed',q);if(q)$('gc').scrollLeft=b.offsetLeft-$('gc').offsetLeft-$('gc').clientWidth/2+b.offsetWidth/2}[...$('col').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===cl));LS.set('mash',ci);LS.set('rang',cl);
-const own=G5.own.includes(ci);$('gt').textContent=began?'Davom etish':'Boshlash';$('gs').textContent=qamoq(ci)?'Jarima maydonchasida':'Joyingiz: '+(near(pl.x,pl.z,ALL,1)?.e.n||'Beruniy')+(wk?', '+IS[wk.k][0].toLowerCase():rj==='t'?', taksi':'');$('rek').textContent=som(money);profL();{const h=$('r-h');h.hidden=!(taxi||wk);h.textContent=wk?'Hozirgi ish: '+IS[wk.k][0]+'. Tugatish':'Taksi rejimi yoqilgan. O‘chirish';const i=hkI();$('r-k').querySelector('small').textContent=i<HK.length?(i+1)+'-bob: '+HK[i].n:'Tugatilgan'}
+const own=G5.own.includes(ci);$('gt').textContent=!own?'Sotib olish':began?'Davom etish':'Haydash';$('gs').textContent=!own?som(NARX[ci]):qamoq(ci)?'Jarima maydonchasida':'Joyingiz: '+(near(pl.x,pl.z,ALL,1)?.e.n||'Beruniy')+(wk?', '+IS[wk.k][0].toLowerCase():rj==='t'?', taksi':'');$('rek').textContent=som(money);profL();{const h=$('r-h');h.hidden=!(taxi||wk);h.textContent=wk?'Hozirgi ish: '+IS[wk.k][0]+'. Tugatish':'Taksi rejimi yoqilgan. O‘chirish';const i=hkI();$('r-k').querySelector('small').textContent=i<HK.length?(i+1)+'-bob: '+HK[i].n:'Tugatilgan'}
 {const[hi,t]=sinov(),h=cst(ci),x=$('xs');x.replaceChildren();for(const[a,b,c]of[['Tezligi',round(hi),'km/soat'],['0–100 km/soat',t?t.toFixed(1).replace('.',','):'—',t?'s':''],[ci===6?'Batareya':'Yoqilg‘i',round(h.f),'%'],['Holati',round(h.h),'%'],['Bozor narxi',NX[ci]>=1e7?String((NX[ci]/1e6).toFixed(1)).replace('.',','):'—','mln so‘m'],['To‘la bak',round((ci===6?45*TOK:(BAK[ci]||47)*BNZ)/1e3),'ming so‘m']]){const e=document.createElement('div'),l=document.createElement('span'),n=document.createElement('b'),u=document.createElement('i');l.textContent=a;n.textContent=b;u.textContent=c;n.append(u);e.append(l,n);x.append(e)}};tyun()}
 let began=false,rj=taxi?'t':'h';const TY=[['m','Motor','Tezlik va kuch',[3e6,7e6,15e6]],['t','Tormoz','Tezroq to‘xtaydi',[12e5,25e5,5e6]],['s','Shina','Yo‘lni yaxshi ushlaydi',[16e5,32e5,6e6]]],DN=['Zavod diski','Qora disk','Oltin disk','Qizil disk'];
 function tyun(){const p=$('p-tyun'),own=G5.own.includes(ci),u=upg(ci),c=cst(ci),mk=(n,d,e,ok,f)=>{const b=document.createElement('button');b.className='mb';b.id='ty-'+p.childElementCount;for(const[t,x]of[['b',n],['span',d],['em',e]]){const q=document.createElement(t);q.textContent=x;b.append(q)}b.disabled=!ok;b.onclick=f;p.append(b)};p.replaceChildren();if(!own){const q=document.createElement('div');q.className='sm';q.textContent='Avval bu mashinani sotib oling.';p.append(q);return}
@@ -1347,7 +1437,7 @@ async function svBosh(){if(!svOn())return;try{const r=await svP('/yukla',{id:PID
 async function svClaude(d){if(!uid)return;try{svDoc=d.doc('data/users/'+uid+'/saqlash');const s=await svDoc.get();if(s.exists){const q=s.data();if(!s.metadata?.fromCache&&svTk(q.v,q.m))return}if(s.metadata?.fromCache&&!s.exists)return;svQ=1;svY()}catch{}}
 setInterval(()=>{if(!document.hidden)svY()},45e3);addEventListener('pagehide',()=>{if(!svX&&began)save();svY(1)});document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!svX&&began)save();svY(1)}});
 const svT=()=>svB==='baza'?'Telefonda va serverda saqlanmoqda':svB==='xato'?'Shu telefonda saqlanmoqda (server kodi mos kelmadi)':'Shu telefonda saqlanmoqda';
-function profL(){lvH();$('bp-1').textContent=ismM()+' · ID '+idY(PID);$('bp-2').textContent=lvl()+'-daraja, '+lvA()+' · '+svT();const l=lvl(),a=lvX(l),b=lvX(l+1);$('bp-3').style.width=round(((G5.xp||0)-a)/(b-a)*100)+'%'}
+function profL(){lvH();$('bp-1').textContent=ismM()+' · '+lvl()+'-daraja';$('bp-2').textContent='ID '+idY(PID);const l=lvl(),a=lvX(l),b=lvX(l+1);$('bp-3').style.width=round(((G5.xp||0)-a)/(b-a)*100)+'%'}
 function profil(){const l=lvl(),fs=svO();yps('ID',ismM()+', ID '+idY(PID),svT()+'. O‘yin har 15 soniyada o‘zi saqlanadi.');const d=G5.xp||0;$('yl').append(bq('ID raqamingiz',idY(PID)),...(window.claude?[]:[bq('Maxfiy kod (hech kimga aytmang)',PKD)]),bq('Daraja',l+', '+lvA()),bq('Keyingi darajagacha',(lvX(l+1)-d)+' tajriba'),bq('Yo‘lovchilar bahosi',bahoM()+(G5.bh?.n?' ★ ('+G5.bh.n+' ta)':'')),bq('Safarlar',String(trips)),bq('Hamyon',som(money)),bq('Jami topilgan',som(jami)),bq('Hikoya',hkI()+' / '+HK.length),bq('Topilgan joylar',seen.size+' / '+LM.length));
 ypB(...(window.claude?[]:[['Boshqa telefonda davom etish','a',svK]]),['Saqlash fayli','',svF],['Yopish',window.claude?'a':'',ypYop]);$('yl').scrollTop=0}
 function svK(){yps('ID','Boshqa telefonda davom etish','Yangi telefonda shu oynani ochib, eski telefondagi ID va maxfiy kodni yozing.');const w=el('div','rqw'),i=el('input','rqi'),k=el('input','rqi'),x=el('div','rqx',svB==='baza'?'Shu telefondagi o‘yin ID '+idY(PID)+', kod '+PKD+' ostida qoladi.':'Server bazasi hali ulanmagan. Ishonchlisi: “Saqlash fayli” orqali o‘tkazing.');for(const[n,p,m]of[[i,'ID: 8 raqam',9],[k,'Kod: 6 raqam',6]]){n.placeholder=p;n.maxLength=m;n.inputMode='numeric';n.autocomplete='off';n.setAttribute('aria-label',p);n.onkeydown=e=>e.stopPropagation()}w.append(i,k);$('yl').append(w,x);const xt={kod:'Kod noto‘g‘ri.',yoq:'Bunday ID topilmadi.',kop:'Ko‘p urinildi. Bir soatdan keyin qayta urining.'};
