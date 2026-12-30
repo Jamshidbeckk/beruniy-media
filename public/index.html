@@ -2,7 +2,7 @@
 <html lang="uz">
 <head>
 <meta charset="utf-8">
-<title>Beruniy ko‘chalari 10.0</title>
+<title>Beruniy ko‘chalari 10.1</title>
 <meta name="claude:search" content="3D driving game in Uzbek on the real street map of the town of Beruniy, built from OpenStreetMap streets and buildings. The player picks one of three sedans, cruises, and drives taxi passengers with a live route on the minimap. Low-poly look with day, sunset and night. Also a car simulator, open-world city driving, taxi game.">
 <meta property="og:title" content="Beruniy ko‘chalari"><meta property="og:description" content="Beruniy shahrining haqiqiy ko‘chalarida 3D haydash o‘yini: 11 mashina, taksi, YPX, avtomaktab, to‘y karvoni"><meta name="theme-color" content="#090f1a"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090f1a'/%3E%3Cpath d='M12 5L8 27M20 5l4 22M16 6v5M16 14v5M16 22v5' stroke='%2322dcc0' stroke-width='3' fill='none'/%3E%3C/svg%3E"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Beruniy"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><script>if(/onrender\.com$/.test(location.hostname))document.write('<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="ikon192.png">')</script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fira+Sans:ital,wght@0,500;0,700;0,800;0,900;1,800;1,900&display=swap">
@@ -52,7 +52,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
 #live8{left:10px;top:139px}#stars8{color:#ffdc68;top:18%;left:50%;transform:translateX(-50%);font-size:18px}
 #life7 input{background:#0b2537;border:1px solid #40919b;color:white;min-height:46px;flex:none;padding:10px;border-radius:12px;font:16px system-ui;touch-action:auto;user-select:text}
 #yuk{background:radial-gradient(ellipse at 50% 100%,#19596b,transparent 64%),linear-gradient(140deg,#061226,#171139);overflow:hidden}
-#yuk:before{content:"BERUNIY   /   10.0";letter-spacing:.32em;color:#62fbd9;font:700 13px system-ui;position:absolute;top:10%}
+#yuk:before{content:"BERUNIY   /   10.1";letter-spacing:.32em;color:#62fbd9;font:700 13px system-ui;position:absolute;top:10%}
 #yuk:after{content:"";position:absolute;bottom:0;left:-20%;width:140%;height:22%;transform:perspective(110px) rotateX(46deg);background:linear-gradient(#5befdb44 1px,transparent 1px),linear-gradient(90deg,#5befdb44 1px,transparent 1px);background-size:34px 21px;animation:street8 1s linear infinite;pointer-events:none}
 @keyframes street8{to{background-position:0 21px}}
 #yl .doc8{background:linear-gradient(115deg,#e0faf3,#bddafc);color:#0e2943;max-width:290px;margin:8px auto;padding:14px;border-radius:14px;font-weight:bold;animation:hand8 .6s both}
@@ -147,7 +147,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-l
 </style><style>#gc{display:flex;gap:7px;overflow-x:auto;touch-action:pan-x;padding:2px 1px 4px}#menu #gc button{flex:none;height:44px;padding:0 14px;border-radius:14px;background:#131c2c;border:1px solid var(--ln);font-weight:700;font-size:15px;color:#fff}#menu #gc button[aria-pressed=true]{background:#0d3a3b;border:2px solid var(--ac);color:#7df3e1}#yh{font-size:14px;font-weight:700;background:var(--ti);border-radius:10px;padding:3px 10px}</style>
 <style>#W{left:10px;bottom:16px;width:132px;height:132px;pointer-events:auto;touch-action:none;cursor:grab;border-radius:50%}#W[hidden]{display:none!important}#W svg{width:100%;height:100%;filter:drop-shadow(0 2px 5px #0009)}#hud.rul #L,#hud.rul #R{visibility:hidden}#hud.rul #more{bottom:156px}#hud.rul #more:not([hidden])~#act{bottom:262px}
 @media(orientation:landscape) and (max-height:560px){#W{width:126px;height:126px;bottom:14px}#hud.rul #more{left:148px;bottom:75px}#hud.rul #more:not([hidden])~#act{bottom:16px}}</style>
-<canvas id="glass7" hidden></canvas><div id="life7" hidden role="dialog" aria-label="Telefon"><section><header><button aria-label="Orqaga">‹</button><strong></strong><button aria-label="Yopish">×</button></header><output></output><main></main></section></div><div id="hud" hidden><span id="live8">Ulanmoqda…</span><span hidden id="stars8"></span>
+<canvas id="glass7" hidden></canvas><div id="life7" hidden role="dialog" aria-label="Telefon"><section><header><button aria-label="Orqaga">‹</button><strong></strong><button aria-label="Yopish">×</button></header><small id="status11" style="text-align:center;padding:4px;color:#8ae8d6;font-size:11px"></small><output></output><main></main></section></div><div id="hud" hidden><span id="live8">Ulanmoqda…</span><span hidden id="stars8"></span>
 <canvas id="map" width="224" height="224" role="button" tabindex="0" aria-label="Katta xaritani ochish"></canvas>
 <div id="ti"><div class="t" id="bf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V4h9v17M2.500 21h12M4 11h9M13 8l4 3v6.500a1.700 1.700 0 003.400 0V9l-3-3"/></svg><span id="bft">100%</span><small id="bfn">Benzin</small></div><div class="t" id="bh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6.500a4.200 4.200 0 005 5.200l-8.500 8.500-3.200-3.200L15.800 8.500"/></svg><span id="bht">100%</span><small>Holati</small></div><button class="t" id="b-mus" aria-label="Musiqa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21a3 3 0 100-6 3 3 0 000 6M10 18V6l10-2v12M17 19a3 3 0 100-6 3 3 0 000 6"/></svg><small>Musiqa</small></button></div>
 <div class="t" id="str"></div><div class="t" id="pul"></div>
@@ -858,7 +858,7 @@ const D=new Map([[A.e.a,A.s],[A.e.b,A.e.l-A.s]]),pv=new Map(),H=[],dn=new Set,Hx
 if(end<0)return{len:hypot(x1-x0,z1-z0),p:[[x0,z0],[x1,z1]]};let P=part(B.e,B.e.a===end?0:B.e.l,B.s),n=end;while(pv.has(n)){const[q,e]=pv.get(n);P=(e.a===q?e.p:[...e.p].reverse()).concat(P);n=q}P=part(A.e,A.s,n===A.e.a?0:A.e.l).concat(P);return{len:best,p:P}}
 function jobStep(dt){if(!job||md||AV||EX||wk||wl)return;const g=job.st?job.b:job.a,d=hypot(g.x-pl.x,g.z-pl.z),v=hypot(pl.vx,pl.vz);if(job.st)job.t-=dt;
 if(d<6.500&&v<2.500){if(!job.st){job.st=1;gpB(job.n);job.t=job.lim;msg(job.n+': “'+job.b.n+' haydang!”',3);rT=0;tone(660,.15,.1,'triangle');tone(880,.25,.1,'triangle',.12)}else{const tip=job.t>0?round(job.pay*.25*max(0,1-job.k*.34)*(1-cst(ci).k*.6)/500)*500:0,pay=job.t>0?job.pay:round(job.pay*.6/500)*500;trips++;const R=gpT(job.t>0),q9=round((pay+tip)*R.k/500)*500;earn(q9);msg(R.s+'★ '+(job.t>0?'Rahmat! +'+som(q9)+(tip?' choychaqasi bilan':''):'Kechikdingiz. +'+som(q9)),3.5);[523,659,784,1046].forEach((f,i)=>tone(f,.22,.1,'triangle',i*.09));newJob()}}}
-function save(){if(svX)return;money=max(0,round(money));LS.set('pul',money);LS.set('jami',jami);LS.set('garaj',G5);LS.set('soat',soat);LS.set('safar',trips);LS.set('joy',[...seen]);LS.set('svt',Date.now());if(!EX&&!md&&!AV&&!V10.ride&&!V10.road)LS.set('joyi',[+pl.x.toFixed(1),+pl.z.toFixed(1),+pl.h.toFixed(3)])}
+function save(){write11()}
 
 /* ---------- fizika ---------- */
 let skidOn=0,lastX=0,lastZ=0,fineT=0;
@@ -1081,7 +1081,7 @@ if(d<.3){fr.push(d);if(fr.length>70){const a=fr.reduce((x,y)=>x+y)/70;fr=[];if(a
 
 /* ---------- boshqaruv ---------- */
 function garaj(){const c=CAR[ci];setTimeout(rqB,0);$('mn').textContent=c.n;$('md').textContent='Garaj '+(GAR.indexOf(ci)+1)+' / '+GAR.length;yukla(ci);holat();$('gc').childElementCount||GAR.forEach(i=>{const b=document.createElement('button');b.textContent=CAR[i].n;b.dataset.i=i;b.onclick=()=>{ci=i;garaj()};$('gc').append(b)});for(const b of $('gc').children){const q=+b.dataset.i===ci;b.setAttribute('aria-pressed',q);if(q)$('gc').scrollLeft=b.offsetLeft-$('gc').offsetLeft-$('gc').clientWidth/2+b.offsetWidth/2}[...$('col').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===cl));LS.set('mash',ci);LS.set('rang',cl);
-const own=G5.own.includes(ci);$('gt').textContent=!own?'Sotib olish':began?'Davom etish':'Haydash';$('gs').textContent=!own?som(NARX[ci]):qamoq(ci)?'Jarima maydonchasida':'Joyingiz: '+(near(pl.x,pl.z,ALL,1)?.e.n||'Beruniy')+(wk?', '+IS[wk.k][0].toLowerCase():rj==='t'?', taksi':'');$('rek').textContent=som(money);profL();{const h=$('r-h');h.hidden=!(taxi||wk);h.textContent=wk?'Hozirgi ish: '+IS[wk.k][0]+'. Tugatish':'Taksi rejimi yoqilgan. O‘chirish';const i=hkI();$('r-k').querySelector('small').textContent=i<HK.length?(i+1)+'-bob: '+HK[i].n:'Tugatilgan'}
+const own=G5.own.includes(ci);$('gt').textContent=!own?'Sotib olish':(began||LS.get('resume11',null))?'Davom etish':'Haydash';$('gs').textContent=!own?som(NARX[ci]):qamoq(ci)?'Jarima maydonchasida':'Joyingiz: '+(near(pl.x,pl.z,ALL,1)?.e.n||'Beruniy')+(wk?', '+IS[wk.k][0].toLowerCase():rj==='t'?', taksi':'');$('rek').textContent=som(money);profL();{const h=$('r-h');h.hidden=!(taxi||wk);h.textContent=wk?'Hozirgi ish: '+IS[wk.k][0]+'. Tugatish':'Taksi rejimi yoqilgan. O‘chirish';const i=hkI();$('r-k').querySelector('small').textContent=i<HK.length?(i+1)+'-bob: '+HK[i].n:'Tugatilgan'}
 {const[hi,t]=sinov(),h=cst(ci),x=$('xs');x.replaceChildren();for(const[a,b,c]of[['Tezligi',round(hi),'km/soat'],['0–100 km/soat',t?t.toFixed(1).replace('.',','):'—',t?'s':''],[ci===6?'Batareya':'Yoqilg‘i',round(h.f),'%'],['Holati',round(h.h),'%'],['Bozor narxi',NX[ci]>=1e7?String((NX[ci]/1e6).toFixed(1)).replace('.',','):'—','mln so‘m'],['To‘la bak',round((ci===6?45*TOK:(BAK[ci]||47)*BNZ)/1e3),'ming so‘m']]){const e=document.createElement('div'),l=document.createElement('span'),n=document.createElement('b'),u=document.createElement('i');l.textContent=a;n.textContent=b;u.textContent=c;n.append(u);e.append(l,n);x.append(e)}};tyun()}
 let began=false,rj=taxi?'t':'h';const TY=[['m','Motor','Tezlik va kuch',[3e6,7e6,15e6]],['t','Tormoz','Tezroq to‘xtaydi',[12e5,25e5,5e6]],['s','Shina','Yo‘lni yaxshi ushlaydi',[16e5,32e5,6e6]]],DN=['Zavod diski','Qora disk','Oltin disk','Qizil disk'];
 function tyun(){const p=$('p-tyun'),own=G5.own.includes(ci),u=upg(ci),c=cst(ci),mk=(n,d,e,ok,f)=>{const b=document.createElement('button');b.className='mb';b.id='ty-'+p.childElementCount;for(const[t,x]of[['b',n],['span',d],['em',e]]){const q=document.createElement(t);q.textContent=x;b.append(q)}b.disabled=!ok;b.onclick=f;p.append(b)};p.replaceChildren();if(!own){const q=document.createElement('div');q.className='sm';q.textContent='Avval bu mashinani sotib oling.';p.append(q);return}
@@ -1101,8 +1101,8 @@ const KAM=['Orqadan','Uzoqdan','Kapotdan','Ichkaridan'];function soz(){const p=$
 function joylar(){const D=l=>hypot(l.x-pl.x,l.z-pl.z),km=l=>{const d=D(l);return d<950?round(d/10)*10+' m':(d/1e3).toFixed(1).replace('.',',')+' km'},G=[['Shahar markazi',l=>!l.t2&&!l.uy],['Shahar atrofi',l=>l.t2&&!l.v],['Qishloqlar',l=>l.v],['Uylar',l=>l.uy]];$('p-joy').replaceChildren(...G.flatMap(([gn,gf])=>[el('h3','gh',gn),...LM.filter(gf).sort((a,b)=>D(a)-D(b)).map(l=>{const b=document.createElement('button');b.className='mb';for(const[t,x]of[['b',l.n],['span',seen.has(l.n)?'Topilgan':'Birinchi borsangiz +50 000 so‘m'],['em',km(l)]]){const q=document.createElement(t);q.textContent=x;b.append(q)}b.onclick=()=>{if(job?.st){job=null}const q=near(l.x,l.z,ALL);pl.x=q.x-q.dz*q.e.w*.24;pl.z=q.z+q.dx*q.e.w*.24;pl.h=atan2(q.dx,q.dz);pl.vx=pl.vz=pl.v=0;rt=null;if(rj==='p')rj=taxi?'t':'h';back();start0()};return b})]))}
 const RN=['Oq','Ko‘k','Qizil','Qora','Kulrang','Sariq','Yashil'];COL.forEach((c,i)=>{const b=document.createElement('button');b.style.background='#'+c.toString(16).padStart(6,'0');b.setAttribute('aria-label',RN[i]);b.onclick=()=>{cl=i;garaj()};$('col').append(b)});
 $('p0').onclick=()=>{ci=GAR[(GAR.indexOf(ci)+GAR.length-1)%GAR.length];garaj()};$('p1').onclick=()=>{ci=GAR[(GAR.indexOf(ci)+1)%GAR.length];garaj()};
-$('go').onclick=()=>{au();if(!G5.own.includes(ci)){if(money>=NARX[ci]){money-=NARX[ci];G5.own.push(ci);save();chg();garaj();$('rek').textContent=CAR[ci].n+' sizniki! Hamyon: '+som(money)}else $('rek').textContent='Yana '+som(NARX[ci]-money)+' kerak. Taksi, poyga va drift bilan ishlang.';return}oy=op=0;began=true;play=true;if(!LS.get('tur',0)&&!window.__sinov)setTimeout(tur,900);$('menu').hidden=true;$('hud').hidden=false;if(!job&&!md)newJob();const[a,b]=fwd(pl.h);ey=[pl.x-a*7,3,pl.z-b*7];if(!wk&&!EX)msg(taxi?'Sariq ustunga borib, yo‘lovchini oling':'Erkin haydash',3)};
-$('b-menu').onclick=()=>{if(V10.ride)leave10();if(V10.mic)stopMic10();if(ON)onEnd();if(EX)exEnd();if(wl)min0();if(wk&&wk.sp)wkEnd();if(AV){if(AV.lock)return;const sb=AV;avTugat();G5.q=(G5.q||0)+3*BHM/2;msg('YTH jarimasi '+som(3*BHM/2)+' qarzga yozildi',3)}play=false;for(const k in K)K[k]=0;pl.vx=pl.vz=pl.v=0;pl.st=0;pol.ch=0;if(md)endMode();save();$('menu').hidden=false;$('hud').hidden=true;burch();back();garaj()};
+$('go').onclick=()=>{au();if(!G5.own.includes(ci)){if(money>=NARX[ci]){money-=NARX[ci];G5.own.push(ci);save();chg();garaj();$('rek').textContent=CAR[ci].n+' sizniki! Hamyon: '+som(money)}else $('rek').textContent='Yana '+som(NARX[ci]-money)+' kerak. Taksi, poyga va drift bilan ishlang.';return}oy=op=0;if(A11.stale){location.reload();return}const first11=!began;began=true;play=true;LS.set('active11',A11.tab);if(!LS.get('tur',0)&&!window.__sinov)setTimeout(tur,900);$('menu').hidden=true;$('hud').hidden=false;if(!job&&!md)newJob();const[a,b]=fwd(pl.h);ey=[pl.x-a*7,3,pl.z-b*7];if(!wk&&!EX)msg(taxi?'Sariq ustunga borib, yo‘lovchini oling':'Erkin haydash',3);if(first11||A11.old)resume11();save()};
+$('b-menu').onclick=()=>{if(V10.ride)leave10();if(V10.mic)stopMic10();if(ON)onEnd();if(EX)exEnd();if(wl)min0();if(wk&&wk.sp){if(wk.extra&&!AV){save();A11.old=LS.get('resume11',null);A11.loading=true;try{wkEnd()}finally{A11.loading=false}}else wkEnd()}if(AV){if(AV.lock)return;const sb=AV;avTugat();G5.q=(G5.q||0)+3*BHM/2;msg('YTH jarimasi '+som(3*BHM/2)+' qarzga yozildi',3)}play=false;for(const k in K)K[k]=0;pl.vx=pl.vz=pl.v=0;pl.st=0;pol.ch=0;if(md)endMode();save();$('menu').hidden=false;$('hud').hidden=true;burch();back();garaj()};
 $('mu').onclick=()=>shift(1);$('mz').onclick=()=>shift(-1);$('b-kam').onclick=()=>{oy=op=0;cam=(cam+1)%4;LS.set('kam',cam);msg(['Orqadan','Uzoqdan','Kapotdan','Ichkaridan'][cam],1)};
 $('b-sig').onclick=()=>{au();horn()};
 for(const[i,k]of[['L','l'],['R','r'],['G','g'],['B','b'],['H','h'],['N','n'],['mc','c']]){const b=$(i),s=v=>e=>{e.preventDefault();if(v)try{b.setPointerCapture(e.pointerId)}catch{}K[k]=v;b.classList.toggle('on',!!v)};b.onpointerdown=s(1);b.onpointerup=b.onpointercancel=b.onlostpointercapture=s(0);b.oncontextmenu=e=>e.preventDefault()}
@@ -1540,20 +1540,109 @@ function repV(){const P=REP,ty=['video/mp4;codecs=avc1.42E01E','video/mp4','vide
 async function repF(){const f=repV.f;if(!f)return;if(window.claude){try{const d=await claude.use('downloads');if(d){await d.save({filename:f.name,data:f});$('rp-t').textContent='Saqlandi';return}}catch(e){if(e.code==='declined')return}}try{if(navigator.canShare?.({files:[f]})&&matchMedia('(pointer:coarse)').matches){await navigator.share({files:[f],title:'Beruniy ko‘chalari'});return}}catch(e){if(e.name==='AbortError')return}const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);$('rp-t').textContent='Yuklab olindi'}
 $('tkr').onclick=()=>repO(0);$('rp-x').onclick=repX;$('rp-q').onclick=()=>{repX();repO(0)};$('rp-v').onclick=()=>{repX();repO(1)};$('rp-s').onclick=repF;
 /* ================= 9. O‘YINCHI ID VA SAQLASH ================= */
-const SVK=['pul','jami','garaj','soat','safar','joy','mash','rang','poyga','drift','ism','taksi','joyi','mex','tur','bosh'];let svN='',svB=null,svX=0,svQ=0;
+const SVK=['pul','jami','garaj','soat','safar','joy','mash','rang','poyga','drift','ism','taksi','joyi','mex','tur','bosh','resume11','kam'];let svN='',svB=null,svX=0,svQ=0;
 let PID=LS.get('pid',0),PKD=String(LS.get('pkod',''));{const r=(a,n)=>a+crypto.getRandomValues(new Uint32Array(1))[0]%n;if(!(PID>=1e7&&PID<=99999999)||!/^\d{6}$/.test(PKD)){PID=r(1e7,9e7);PKD=String(r(1e5,9e5));LS.set('pid',PID);LS.set('pkod',PKD)}}
 const idY=i=>String(i).replace(/(\d{4})(\d{4})/,'$1 $2'),ismM=()=>nmx(ism)==='O‘yinchi'?'O‘yinchi '+String(PID).slice(-4):nmx(ism),svO=()=>{const o={};for(const k of SVK){const v=LS.get(k,null);if(v!==null)o[k]=v}return o};
 /* saqlangan o‘yinni tekshirib yozish */
-function svQo(j){const o=typeof j==='string'?JSON.parse(j):j;if(!o||typeof o!=='object'||typeof o.pul!=='number'||!o.garaj||typeof o.garaj!=='object')throw Error('format');svX=1;for(const k of SVK){if(o[k]===undefined){try{localStorage.removeItem('bk-'+k)}catch{}}else LS.set(k,o[k])}}
+function svQo(j){const o=typeof j==='string'?JSON.parse(j):j;if(!o||typeof o!=='object'||typeof o.pul!=='number'||!o.garaj||typeof o.garaj!=='object')throw Error('format');svX=1;LS.set('svt',Date.now());for(const k of SVK){if(o[k]===undefined){try{localStorage.removeItem('bk-'+k)}catch{}}else LS.set(k,o[k])}}
 const SRH=()=>window.__srh||SRV.replace('wss:','https:'),svOn=()=>!window.claude&&/onrender\.com$|^localhost$/.test(location.hostname),svP=async(y,b,ka)=>{const r=await fetch(SRH()+y,{method:'POST',body:JSON.stringify(b),keepalive:!!ka});return{c:r.status,...await r.json()}};
-async function svY(ka){if(svX||!svQ||svB==='xato')return;const m=JSON.stringify(svO());if(m===svN)return;const v=LS.get('svt',Date.now());try{if(window.claude){if(!svDoc)return;await svDoc.set({m,v});svN=m;svB='baza'}else{const r=await svP('/saqla',{id:PID,kod:PKD,vaqt:v,malumot:m},ka&&m.length<6e4);if(!r.ok){if(r.xato==='kod')svB='xato';return}svN=m;svB=r.baza?'baza':'vaqt'}LS.set('svs',v)}catch{}profL()}
-let svDoc=null;const svTk=(v,m)=>{const s=LS.get('svs',0);if(!(v>s+1500)||s===0&&!(trips===0&&seen.size===0))return 0;let o;try{o=JSON.parse(m)}catch{return 0}yps('O‘YIN','Boshqa qurilmada davom etgansiz','Shu ID bilan boshqa telefonda yangiroq o‘yin saqlangan. Qaysi biri qolsin?');$('yl').append(bq('U yerda',som(o.pul||0)+', '+LVN(o.garaj?.xp||0)+'-daraja'),bq('Shu telefonda',som(money)+', '+lvl()+'-daraja'));ypB(['Yangisini ochish','a',()=>{svQo(o);LS.set('svs',v);location.reload()}],['Shu telefondagi qolsin','',()=>{LS.set('svs',v);ypYop();svQ=1;svN='';svY()}]);return 1};
-async function svBosh(){if(!svOn())return;try{const r=await svP('/yukla',{id:PID,kod:PKD});if(r.ok&&svTk(r.vaqt,r.malumot))return;if(r.xato==='kod')svB='xato';else if(r.baza!==undefined)svB=r.baza?'baza':'vaqt';svQ=1;svY()}catch{setTimeout(svBosh,4e4)}}
+const A11={ready:false,loading:false,busy:false,conflict:false,failed:false,last:LS.get('svt',0),old:LS.get('resume11',null),prev:LS.get('svs',0),tab:crypto.randomUUID(),writer:LS.get('writer11','')||crypto.randomUUID()};
+LS.set('writer11',A11.writer);
+function status11(){
+ const line=$('status11');if(!line)return;
+ line.textContent=A11.stale?'Boshqa oynada o‘yin ochilgan':A11.failed?'Telefonga saqlanmadi · joyni tekshiring':A11.conflict?'Serverda boshqa nusxa bor':A11.last?'✓ Telefon · '+new Date(A11.last).toLocaleTimeString('uz-UZ')+(svB==='baza'&&svN===JSON.stringify(svO())?' · Server ✓':svB==='xato'?' · ID kodi mos emas':navigator.onLine?' · Serverga navbatda':' · Oflayn'):'Avtomatik saqlash yoqilgan'
+}
+function write11(){
+ if(svX||A11.stale||LS.get('pid',PID)!==PID)return;
+ money=max(0,round(money));
+ const data={pul:money,jami,garaj:G5,soat,safar:trips,joy:[...seen]};
+ if(!EX&&!md&&!AV&&!V10.ride&&!V10.road)data.joyi=[+pl.x.toFixed(2),+pl.z.toFixed(2),+pl.h.toFixed(4)];
+ if(A11.ready&&began&&!A11.loading&&(play||!A11.old)){
+ if(!wk&&!V10.ride&&!md&&!EX&&!ON&&GAR.includes(ci))Object.assign(data,{mash:ci,rang:cl,taksi:taxi,kam:cam});
+ const s={writer:A11.writer,wp:wp&&!V10.line?{x:wp.x,z:wp.z,n:wp.n}:null};
+ if(!md&&!EX&&!AV&&!ON&&!V10.ride){
+ if(!wk&&job&&taxi){s.job=job;if(job.st)s.gp=GP}
+ if(wk?.extra&&wk.i<wk.q.length){s.work={k:wk.k,i:wk.i,j:wk.city11};if(V10.road){s.road={back:V10.road.back,pos:[pl.x,pl.z,pl.h]};data.joyi=V10.road.back}}
+ }
+ data.resume11=s
+ }
+ try{
+ for(const [k,v] of Object.entries(data))localStorage.setItem('bk-'+k,JSON.stringify(v));
+ A11.last=Date.now();localStorage.setItem('bk-svt',String(A11.last));A11.failed=false;
+ }catch{A11.failed=true}
+ status11()
+}
+function resume11(){
+ const s=A11.old;A11.old=null;if(!s||md||EX||wk||ON)return;
+ const valid=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)&&inB(p.x,p.z);
+ A11.loading=true;
+ try{
+ if(s.wp&&valid(s.wp)){wp=s.wp;rt=null;rT=0}
+ const a=s.job,w=s.work;
+ if(a&&taxi&&valid(a.a)&&valid(a.b)&&Number.isFinite(a.pay)&&Number.isInteger(a.m)&&MM[a.m]){
+ job=a;if(a.st){gpB(a.n);if(s.gp?.cd)GP=s.gp}
+ }else if(w&&Number.isInteger(w.i)&&w.i>=0){
+ if(['cab10','truck10'].includes(w.k)&&[0,1,2].includes(w.j)){
+ highway10(w.j,w.k==='truck10');
+ if(wk&&w.i===2&&s.road?.pos?.length===3&&s.road.pos.every(Number.isFinite)&&s.road.back?.length===3&&s.road.back.every(Number.isFinite)){
+ wk.q[1].f();V10.road.back=s.road.back;jumpTo10(...s.road.pos)
+ }
+ }else if(Object.hasOwn(jobs8,w.k))begin8(w.k);
+ if(wk&&wk.q[w.i]&&(w.i!==2||V10.road||wk.city11==null)){wk.i=w.i;wkG()}
+ }
+ if(s.wp||a||wk)msg('Saqlangan safar davom etmoqda',3)
+ }finally{A11.loading=false}
+}
+function flush11(exit=false){
+ if(svX||A11.stale)return;
+ if(began)save();
+ if(began||A11.last)svY(exit);
+}
+async function svY(ka){
+ if(svX||!svQ||svB==='xato'||A11.stale||A11.conflict||A11.failed||A11.busy)return;
+ const m=JSON.stringify(svO());if(m===svN||!LS.get('garaj',null))return;
+ const v=LS.get('svt',Date.now());A11.busy=true;
+ try{
+ let revision=v;
+ if(window.claude){if(!svDoc)return;await svDoc.set({m,v});svB='baza'}
+ else{
+ const r=await svP('/saqla',{id:PID,kod:PKD,vaqt:v,prev:A11.prev,malumot:m},!!ka&&m.length<55000);
+ if(svX||A11.stale)return;
+ if(r.c===409){svQ=0;if(!svTk(r.vaqt,r.malumot)){svQ=1;A11.prev=r.vaqt}return}
+ if(!r.ok){svB=r.xato==='kod'?'xato':'oflayn';return}
+ revision=r.vaqt||v;svB=r.baza?'baza':'vaqt'
+ }
+ svN=m;A11.prev=revision;LS.set('svs',revision)
+ }catch{svB='oflayn'}finally{A11.busy=false;profL();status11()}
+}
+async function svBosh(){
+ if(!svOn()||A11.stale||A11.conflict||A11.check||svQ)return;
+ A11.check=true;
+ try{
+ const r=await svP('/yukla',{id:PID,kod:PKD});
+ if(svX||A11.stale)return;
+ if(r.xato==='kod'){svB='xato';return}
+ if(!r.ok&&r.c!==404)throw Error('offline');
+ if(r.ok&&svTk(r.vaqt,r.malumot))return;
+ A11.prev=r.ok?r.vaqt:0;svN=r.malumot||'';svB=r.baza?'baza':'vaqt';svQ=1;svY()
+ }catch{svB='oflayn';setTimeout(svBosh,15000)}finally{A11.check=false;status11()}
+}
+
+let svDoc=null;const svTk=(v,m)=>{const s=LS.get('svs',0);if(v===s||m===JSON.stringify(svO()))return 0;let o;try{o=JSON.parse(m)}catch{return 0}if(o?.resume11?.writer===A11.writer&&v<=A11.last){LS.set('svs',v);return 0}
+ A11.conflict=true;yps('O‘YIN','Boshqa qurilmada davom etgansiz','Shu ID bilan boshqa telefonda yangiroq o‘yin saqlangan. Qaysi biri qolsin?');$('yl').append(bq('U yerda',som(o.pul||0)+', '+LVN(o.garaj?.xp||0)+'-daraja'),bq('Shu telefonda',som(money)+', '+lvl()+'-daraja'));ypB(['Yangisini ochish','a',()=>{svQo(o);LS.set('svs',v);location.reload()}],['Shu telefondagi qolsin','',()=>{A11.conflict=false;A11.prev=v;LS.set('svs',v);ypYop();svQ=1;svN='';svY()}]);return 1};
+
 async function svClaude(d){if(!uid)return;try{svDoc=d.doc('data/users/'+uid+'/saqlash');const s=await svDoc.get();if(s.exists){const q=s.data();if(!s.metadata?.fromCache&&svTk(q.v,q.m))return}if(s.metadata?.fromCache&&!s.exists)return;svQ=1;svY()}catch{}}
-setInterval(()=>{if(!document.hidden)svY()},45e3);addEventListener('pagehide',()=>{if(!svX&&began)save();svY(1)});document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!svX&&began)save();svY(1)}});
+setInterval(()=>{if(!document.hidden&&play&&!svX)save()},5000);
+setInterval(()=>{if(!document.hidden)flush11()},20000);
+function exit11(){if(!began||svX||A11.stale)return;flush11(true);backup10()}
+addEventListener('pagehide',exit11);
+addEventListener('online',()=>svQ?flush11():svBosh());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)exit11();else if(!svQ)svBosh()});
+addEventListener('storage',e=>{if((e.key==='bk-active11'&&e.newValue!==A11.tab)||e.key==='bk-pid'){A11.stale=true;svX=1;msg('O‘yin boshqa oynada ochildi. Davom etish uchun yangilang',20);status11()}});
+
 const svT=()=>svB==='baza'?'Telefonda va serverda saqlanmoqda':svB==='xato'?'Shu telefonda saqlanmoqda (server kodi mos kelmadi)':'Shu telefonda saqlanmoqda';
 function profL(){lvH();$('bp-1').textContent=ismM()+' · '+lvl()+'-daraja';$('bp-2').textContent='ID '+idY(PID);const l=lvl(),a=lvX(l),b=lvX(l+1);$('bp-3').style.width=round(((G5.xp||0)-a)/(b-a)*100)+'%'}
-function profil(){const l=lvl(),fs=svO();yps('ID',ismM()+', ID '+idY(PID),svT()+'. O‘yin har 15 soniyada o‘zi saqlanadi.');const d=G5.xp||0;$('yl').append(bq('ID raqamingiz',idY(PID)),...(window.claude?[]:[bq('Maxfiy kod (hech kimga aytmang)',PKD)]),bq('Daraja',l+', '+lvA()),bq('Keyingi darajagacha',(lvX(l+1)-d)+' tajriba'),bq('Yo‘lovchilar bahosi',bahoM()+(G5.bh?.n?' ★ ('+G5.bh.n+' ta)':'')),bq('Safarlar',String(trips)),bq('Hamyon',som(money)),bq('Jami topilgan',som(jami)),bq('Hikoya',hkI()+' / '+HK.length),bq('Topilgan joylar',seen.size+' / '+LM.length));
+function profil(){const l=lvl(),fs=svO();yps('ID',ismM()+', ID '+idY(PID),svT()+'. O‘yin telefonga har 5 soniyada avtomatik saqlanadi.');const d=G5.xp||0;$('yl').append(bq('ID raqamingiz',idY(PID)),...(window.claude?[]:[bq('Maxfiy kod (hech kimga aytmang)',PKD)]),bq('Daraja',l+', '+lvA()),bq('Keyingi darajagacha',(lvX(l+1)-d)+' tajriba'),bq('Yo‘lovchilar bahosi',bahoM()+(G5.bh?.n?' ★ ('+G5.bh.n+' ta)':'')),bq('Safarlar',String(trips)),bq('Hamyon',som(money)),bq('Jami topilgan',som(jami)),bq('Hikoya',hkI()+' / '+HK.length),bq('Topilgan joylar',seen.size+' / '+LM.length));
 ypB(...(window.claude?[]:[['Boshqa telefonda davom etish','a',svK]]),['Saqlash fayli','',svF],['Yopish',window.claude?'a':'',ypYop]);$('yl').scrollTop=0}
 function svK(){yps('ID','Boshqa telefonda davom etish','Yangi telefonda shu oynani ochib, eski telefondagi ID va maxfiy kodni yozing.');const w=el('div','rqw'),i=el('input','rqi'),k=el('input','rqi'),x=el('div','rqx',svB==='baza'?'Shu telefondagi o‘yin ID '+idY(PID)+', kod '+PKD+' ostida qoladi.':'Server bazasi hali ulanmagan. Ishonchlisi: “Saqlash fayli” orqali o‘tkazing.');for(const[n,p,m]of[[i,'ID: 8 raqam',9],[k,'Kod: 6 raqam',6]]){n.placeholder=p;n.maxLength=m;n.inputMode='numeric';n.autocomplete='off';n.setAttribute('aria-label',p);n.onkeydown=e=>e.stopPropagation()}w.append(i,k);$('yl').append(w,x);const xt={kod:'Kod noto‘g‘ri.',yoq:'Bunday ID topilmadi.',kop:'Ko‘p urinildi. Bir soatdan keyin qayta urining.'};
 ypB(['Kirish','a',async()=>{const id=+i.value.replace(/\D/g,''),kd=k.value.replace(/\D/g,'');if(!(id>=1e7&&id<=99999999)||kd.length!==6){x.textContent='ID 8 ta, kod 6 ta raqamdan iborat.';return}x.textContent='Tekshirilmoqda…';try{const r=await svP('/yukla',{id,kod:kd});if(!r.ok){x.textContent=xt[r.xato]||'Xatolik. Qayta urining.';return}const o=JSON.parse(r.malumot);await svY();x.textContent='Topildi: '+som(o.pul||0)+', '+LVN(o.garaj?.xp||0)+'-daraja.';ypB(['Shu o‘yinni ochish','a',()=>{try{svQo(o);LS.set('pid',id);LS.set('pkod',kd);LS.set('svs',r.vaqt);location.reload()}catch{x.textContent='Saqlangan o‘yin buzilgan.'}}],['Bekor qilish','',profil])}catch{x.textContent='Server javob bermadi. Bir daqiqadan keyin urining.'}}],['Orqaga','',profil])}
@@ -1567,7 +1656,7 @@ function qosh4(dt){hyS(dt);chqT(dt);fmS(dt);gpS(dt);if(!play)return;shahS();zpS(
 setTimeout(svBosh,window.__sinov||location.hash==='#sinov'?50:1500);
 
 {const ul=async x=>{const d={title:'Beruniy ko‘chalari',text:'Beruniy ko‘chalarida birga haydaymizmi?',url:location.origin+location.pathname+(x?'?xona='+x:'')};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);$('onl').textContent='Havola nusxalandi'}}catch{}};if(window.claude)$('o-ul').hidden=$('o-xo').hidden=true;$('o-ul').onclick=()=>ul(xonaK());$('o-xo').onclick=()=>{const x=xonaK()||Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>(b%36).toString(36)).join('');if(!xonaK()){try{history.replaceState(null,'',location.pathname+'?xona='+x)}catch{}if(WSK){wsT=.1;WSK.close()}}ul(x)};$('o-oy').onclick=onlaynM}ulan();
-if(!G5.nb){G5.nb=1;money+=3e6;save()}reyt();setInterval(()=>play&&save(),15000);world0();garaj();
+if(!G5.nb){G5.nb=1;money+=3e6;save()}reyt();world0();garaj();
 // Beruniy 7 • personal progress is part of the existing garage save
 const life7=G5.life7??={bank:0,food:100,water:100,rest:100,hp:100,shirt:0,hair:0,wipe:1,biz:{},sms:[],park:0};
 const L7=life7, car7=()=>cst(ci).care??={oil:100,temp:35,bat:100,hot:false};
@@ -1595,7 +1684,7 @@ function row7(n,d,a,f){
 }
 const trade7=[['b','Zapravka',3500000,120000],['m','Avtomoyka',250000,50000],['u','Ustaxona',950000,85000]];
 const rush7=()=>tm===3&&((soat>=7&&soat<9.5)||(soat>=17&&soat<19.5));
-function screen7(){
+function screen7(){status11();
  const D=L7,c=car7(),R=row7,stop=hypot(pl.vx,pl.vz)<.6;
  phone7.querySelector('strong').textContent=caps7[page7]+'  ·  '+clock7();feed7.replaceChildren();
  if(!page7){
@@ -2121,7 +2210,7 @@ function highway10(j,cargo){
  const key=cargo?'truck10':'cab10',n=towns10[j],dist=[1800,2760,3960][j],pay=(cargo?180000:100000)+dist*40;
  IS[key]=[n+(cargo?' · Yuk':' · Taksi')];
  const g=Lm(cargo?'Dehqon bozori':'Beruniy xiyoboni'),exit=near(j===2?-2400:-1380,j===2?-1800:1370,ALL);
- wk={k:key,c0:ci,n:IS[key][0],jm:0,sp:true,odam:[],kv:null,T:0,hd:0,extra:true,rig:cargo};
+ wk={k:key,city11:j,c0:ci,n:IS[key][0],jm:0,sp:true,odam:[],kv:null,T:0,hd:0,extra:true,rig:cargo};
  const dest={n,x:start10+dist,z:z10(start10+dist,j)};
  wq({g,t:cargo?'Yukni oling':'Yo‘lovchini oling',h:2,p:'Tayyorlanmoqda'},{g:{x:exit.x,z:exit.z,n},t:'Shahar chiqishida to‘xtang',h:1,r:16,p:'Magistralga chiqish',f:()=>{
  V10.road={j,dist,back:[pl.x,pl.z,pl.h]};jumpTo10(start10,z10(start10,j)+2,1.25);msg(n+' · qisqartirilgan trassa',3)
@@ -2253,7 +2342,7 @@ function mosqueRoom10(){
  })
 }
 
-let local10;
+let local10;A11.ready=true;
 function backup10(){
  if(!local10||!began||svX)return;
  const data=svO();if(!data.garaj)return;
@@ -2263,7 +2352,7 @@ try{
  const request=indexedDB.open('beruniy10',1);
  request.onupgradeneeded=()=>request.result.createObjectStore('games');
  request.onsuccess=()=>{local10=request.result};
- setInterval(backup10,60000);addEventListener('pagehide',backup10)
+ setInterval(backup10,60000)
 }catch{}
 function restore10(){
  if(!local10)return done7('Qurilma bazasi yopiq');
